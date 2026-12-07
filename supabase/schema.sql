@@ -46,3 +46,9 @@ create policy "Users can manage their own documents"
   to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.user_documents to authenticated;
+
+notify pgrst, 'reload schema';
+
