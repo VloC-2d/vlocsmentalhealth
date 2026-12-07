@@ -1,0 +1,877 @@
+{
+  "totalLessons": 81,
+  "tracks": [
+    {
+      "id": "A",
+      "title": "Math foundations",
+      "lessonCount": 14
+    },
+    {
+      "id": "B",
+      "title": "Python for data",
+      "lessonCount": 9
+    },
+    {
+      "id": "C",
+      "title": "Classical ML",
+      "lessonCount": 17
+    },
+    {
+      "id": "D",
+      "title": "Deep learning",
+      "lessonCount": 8
+    },
+    {
+      "id": "E",
+      "title": "Computer vision",
+      "lessonCount": 7
+    },
+    {
+      "id": "F",
+      "title": "NLP and sequences",
+      "lessonCount": 11
+    },
+    {
+      "id": "G",
+      "title": "Advanced generative and multimodal",
+      "lessonCount": 3
+    },
+    {
+      "id": "J",
+      "title": "Audio",
+      "lessonCount": 2
+    },
+    {
+      "id": "I",
+      "title": "Reinforcement learning",
+      "lessonCount": 7
+    },
+    {
+      "id": "H",
+      "title": "Contest skills",
+      "lessonCount": 3
+    }
+  ],
+  "lessons": [
+    {
+      "id": "A1",
+      "title": "Functions, graphs and slope",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 2
+    },
+    {
+      "id": "A2",
+      "title": "Vectors: geometry, norm, dot product, cosine similarity",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 4
+    },
+    {
+      "id": "A3",
+      "title": "Matrices I: shapes, matrix-vector, matrix product, transpose",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 5
+    },
+    {
+      "id": "A4",
+      "title": "Matrices II: inverse, determinant, linear systems, rank",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 9
+    },
+    {
+      "id": "A5",
+      "title": "Derivative: intuition and rules",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 14
+    },
+    {
+      "id": "A6",
+      "title": "Chain rule and the derivatives ML uses (sigmoid, tanh, ReLU, log, exp)",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 15
+    },
+    {
+      "id": "A7",
+      "title": "Partial derivatives and the gradient",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 16
+    },
+    {
+      "id": "A8",
+      "title": "Gradient descent (1D and multivariable, learning rate)",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 17
+    },
+    {
+      "id": "A9",
+      "title": "Numerical gradient checking",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "C",
+      "studyOrder": 18
+    },
+    {
+      "id": "A10",
+      "title": "Probability: events, conditional, Bayes",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 19
+    },
+    {
+      "id": "A11",
+      "title": "Random variables, distributions, expectation, variance",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 20
+    },
+    {
+      "id": "A12",
+      "title": "Statistics: sampling, estimation, MLE, standardization, correlation",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 21
+    },
+    {
+      "id": "A13",
+      "title": "Entropy and cross-entropy (KL and mutual information as optional extras)",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "C",
+      "studyOrder": 22
+    },
+    {
+      "id": "A14",
+      "title": "Eigenvalues, eigenvectors and SVD (geometric intuition)",
+      "track": "A",
+      "trackTitle": "Math foundations",
+      "category": "M",
+      "source": "M",
+      "studyOrder": 31
+    },
+    {
+      "id": "B1",
+      "title": "Workflow: Colab, Kaggle, Jupyter, VS Code with notebooks",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 1
+    },
+    {
+      "id": "B2",
+      "title": "Python essentials review (functions, comprehensions, classes, files, debugging) — before NumPy and pandas",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 3
+    },
+    {
+      "id": "B3",
+      "title": "NumPy I: arrays, shape, dtype, indexing, `axis`",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 6
+    },
+    {
+      "id": "B4",
+      "title": "NumPy II: broadcasting, vectorization, linear algebra, random",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 7
+    },
+    {
+      "id": "B5",
+      "title": "`matplotlib`",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 8
+    },
+    {
+      "id": "B6",
+      "title": "pandas I: loading, selection, types",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 10
+    },
+    {
+      "id": "B7",
+      "title": "pandas II: missing data, `groupby`, `merge`, time series",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 11
+    },
+    {
+      "id": "B8",
+      "title": "`plotly` and `seaborn`",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 12
+    },
+    {
+      "id": "B9",
+      "title": "Terminal, Git and SSH (`ls`, `grep`, `chmod`, `nvidia-smi`, `htop`; `add/commit/push/diff/restore`)",
+      "track": "B",
+      "trackTitle": "Python for data",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 13
+    },
+    {
+      "id": "C1",
+      "title": "ML framing: tasks, generalization, underfitting, overfitting, bias-variance",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "T",
+      "source": "S",
+      "studyOrder": 23
+    },
+    {
+      "id": "C2",
+      "title": "Loss functions (MSE, MAE, Huber, BCE, cross-entropy) and the MLE view",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 24
+    },
+    {
+      "id": "C3",
+      "title": "Metrics: confusion matrix, precision/recall/F1, ROC-AUC, PR curves; regression metrics",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 25
+    },
+    {
+      "id": "C4",
+      "title": "scikit-learn: `fit/transform/predict`, `Pipeline`, `ColumnTransformer`",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 26
+    },
+    {
+      "id": "C5",
+      "title": "Linear regression, L1/L2 regularization",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 27
+    },
+    {
+      "id": "C6",
+      "title": "Logistic regression and softmax",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 28
+    },
+    {
+      "id": "C7",
+      "title": "K-nearest neighbors, distances, curse of dimensionality",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 29
+    },
+    {
+      "id": "C8",
+      "title": "Clustering: k-means (B), DBSCAN, hierarchical, spectral (P)",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 30
+    },
+    {
+      "id": "C9",
+      "title": "PCA (B) and t-SNE / UMAP (P)",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 32
+    },
+    {
+      "id": "C10",
+      "title": "Decision trees",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 33
+    },
+    {
+      "id": "C11",
+      "title": "Bagging and Random Forest",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 34
+    },
+    {
+      "id": "C12",
+      "title": "Boosting: gradient boosting, XGBoost, LightGBM, CatBoost",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 35
+    },
+    {
+      "id": "C13",
+      "title": "Support vector machines and kernels",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 36
+    },
+    {
+      "id": "C14",
+      "title": "Feature engineering (sliding windows, pooling, one-hot, statistical moments, embeddings)",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 37
+    },
+    {
+      "id": "C15",
+      "title": "Data processing across modalities (imputation, padding, ragged data, normalization, splits, augmentation, vocabularies, patching; text, tabular, image, audio, video, time series)",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 38
+    },
+    {
+      "id": "C16",
+      "title": "Validation: cross-validation, leakage, stratification, time splits, hyperparameter tuning",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 39
+    },
+    {
+      "id": "C17",
+      "title": "Competition workflow: EDA, baseline, iteration, ensembling",
+      "track": "C",
+      "trackTitle": "Classical ML",
+      "category": "P",
+      "source": "C",
+      "studyOrder": 40
+    },
+    {
+      "id": "D1",
+      "title": "Perceptron and MLP: forward pass",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 41
+    },
+    {
+      "id": "D2",
+      "title": "Backpropagation from scratch",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 42
+    },
+    {
+      "id": "D3",
+      "title": "Activations, weight initialization, loss landscape",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 43
+    },
+    {
+      "id": "D4",
+      "title": "Optimizers: SGD, mini-batch, momentum, Adam/AdamW, learning-rate schedules, convergence",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 44
+    },
+    {
+      "id": "D5",
+      "title": "Regularization and normalization: Dropout, weight decay, early stopping, BatchNorm/LayerNorm",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 45
+    },
+    {
+      "id": "D6",
+      "title": "PyTorch I: tensors and autograd",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 46
+    },
+    {
+      "id": "D7",
+      "title": "PyTorch II: `nn.Module`, `Dataset`/`DataLoader`, training loop, CPU/GPU, saving",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 47
+    },
+    {
+      "id": "D8",
+      "title": "Debugging training runs",
+      "track": "D",
+      "trackTitle": "Deep learning",
+      "category": "P",
+      "source": "C",
+      "studyOrder": 48
+    },
+    {
+      "id": "E1",
+      "title": "Convolutions, pooling and CNNs",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 49
+    },
+    {
+      "id": "E2",
+      "title": "Architectures (LeNet to ResNet and modern) and image augmentation",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 50
+    },
+    {
+      "id": "E3",
+      "title": "Transfer learning, pre-trained vision encoders, image embeddings",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 51
+    },
+    {
+      "id": "E4",
+      "title": "Segmentation (U-Net, IoU/Dice)",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 52
+    },
+    {
+      "id": "E5",
+      "title": "Object detection (YOLO, SSD, DETR) — after F5",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 59
+    },
+    {
+      "id": "E6",
+      "title": "GANs",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 60
+    },
+    {
+      "id": "E7",
+      "title": "Self-supervised learning for vision",
+      "track": "E",
+      "trackTitle": "Computer vision",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 61
+    },
+    {
+      "id": "F1",
+      "title": "Text basics: preprocessing, bag-of-words, TF-IDF, n-grams, text classification",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 53
+    },
+    {
+      "id": "F2",
+      "title": "Embeddings: concept, word2vec/GloVe, similarity (image and audio embeddings return in E3 and J2)",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 54
+    },
+    {
+      "id": "F3",
+      "title": "RNN, LSTM, GRU, sequence-to-sequence, time series",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "C",
+      "studyOrder": 55
+    },
+    {
+      "id": "F4",
+      "title": "Tokenization and vocabularies (BPE)",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 56
+    },
+    {
+      "id": "F5",
+      "title": "Attention and the Transformer, built from scratch",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 57
+    },
+    {
+      "id": "F6",
+      "title": "Encoder, decoder, encoder-decoder; pre-trained text encoders; Hugging Face",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 58
+    },
+    {
+      "id": "F7",
+      "title": "Language modeling (n-grams, perplexity, causal LM)",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 62
+    },
+    {
+      "id": "F8",
+      "title": "Decoding and conditional generation (greedy, beam, sampling, temperature)",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 63
+    },
+    {
+      "id": "F9",
+      "title": "Pre-trained LMs: open-source and API-based; limits in contest mode",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 64
+    },
+    {
+      "id": "F10",
+      "title": "Full fine-tuning and parameter-efficient fine-tuning (LoRA, adapters)",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 65
+    },
+    {
+      "id": "F11",
+      "title": "Retrieval: embedding search, reranking, RAG",
+      "track": "F",
+      "trackTitle": "NLP and sequences",
+      "category": "P",
+      "source": "C",
+      "studyOrder": 66
+    },
+    {
+      "id": "G1",
+      "title": "Autoencoders and VAE",
+      "track": "G",
+      "trackTitle": "Advanced generative and multimodal",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 67
+    },
+    {
+      "id": "G2",
+      "title": "Diffusion models",
+      "track": "G",
+      "trackTitle": "Advanced generative and multimodal",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 68
+    },
+    {
+      "id": "G3",
+      "title": "ViT, CLIP and vision-language models",
+      "track": "G",
+      "trackTitle": "Advanced generative and multimodal",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 69
+    },
+    {
+      "id": "J1",
+      "title": "Audio fundamentals: waveform, STFT, mel spectrogram, features",
+      "track": "J",
+      "trackTitle": "Audio",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 70
+    },
+    {
+      "id": "J2",
+      "title": "Pre-trained audio models: HuBERT, Whisper, Qwen-Audio, Voxtral; audio embeddings",
+      "track": "J",
+      "trackTitle": "Audio",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 71
+    },
+    {
+      "id": "I1",
+      "title": "MDPs: states, actions, rewards, transitions, returns, episodes, discount",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 72,
+      "bookSections": "3.1–3.3"
+    },
+    {
+      "id": "I2",
+      "title": "Policies, value functions V and Q, Bellman equations, optimality",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 73,
+      "bookSections": "3.5–3.6"
+    },
+    {
+      "id": "I3",
+      "title": "Dynamic programming: policy evaluation and improvement",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 74,
+      "bookSections": "4.1–4.2"
+    },
+    {
+      "id": "I4",
+      "title": "Monte Carlo estimation and temporal-difference prediction",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "B",
+      "source": "S",
+      "studyOrder": 75,
+      "bookSections": "5.1–5.2, 6.1"
+    },
+    {
+      "id": "I5",
+      "title": "Q-learning, off-policy learning, epsilon-greedy",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 76,
+      "bookSections": "6.5"
+    },
+    {
+      "id": "I6",
+      "title": "Function approximation, semi-gradient updates, DQN (replay, target networks; Mnih et al., 2015)",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 77,
+      "bookSections": "9.1–9.3, 11.1"
+    },
+    {
+      "id": "I7",
+      "title": "Parameterized policies and REINFORCE",
+      "track": "I",
+      "trackTitle": "Reinforcement learning",
+      "category": "P",
+      "source": "S",
+      "studyOrder": 78,
+      "bookSections": "13.1, 13.3"
+    },
+    {
+      "id": "H1",
+      "title": "Reading documentation under pressure; working without internet",
+      "track": "H",
+      "trackTitle": "Contest skills",
+      "category": "H",
+      "source": "S",
+      "studyOrder": 79
+    },
+    {
+      "id": "H2",
+      "title": "Notebook templates and time management for 6-hour sessions",
+      "track": "H",
+      "trackTitle": "Contest skills",
+      "category": "H",
+      "source": "S",
+      "studyOrder": 80
+    },
+    {
+      "id": "H3",
+      "title": "Studying past IOAI tasks (2024–2026) and timed mock sessions",
+      "track": "H",
+      "trackTitle": "Contest skills",
+      "category": "H",
+      "source": "S",
+      "studyOrder": 81
+    }
+  ],
+  "studyOrder": [
+    "B1",
+    "A1",
+    "B2",
+    "A2",
+    "A3",
+    "B3",
+    "B4",
+    "B5",
+    "A4",
+    "B6",
+    "B7",
+    "B8",
+    "B9",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9",
+    "A10",
+    "A11",
+    "A12",
+    "A13",
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "A14",
+    "C9",
+    "C10",
+    "C11",
+    "C12",
+    "C13",
+    "C14",
+    "C15",
+    "C16",
+    "C17",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "E5",
+    "E6",
+    "E7",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "G1",
+    "G2",
+    "G3",
+    "J1",
+    "J2",
+    "I1",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "H1",
+    "H2",
+    "H3"
+  ],
+  "rawMarkdown": "# IOAI Curriculum — Master Map (v1)\n\n> Planning document only. No lesson is written yet.\n> Owner: IOAI preparation agent. Web design and platform: orchestrator.\n> Source of coverage: official **IOAI 2027 Syllabus** (`/Users/angeld/WebProyect/IOAI_Syllabus.pdf`) + topics Angel's course teaches. The course's weekly tasks, deadlines and ranking are ignored.\n> Lessons are written in English. Chat with Angel is in Spanish.\n\n## Legend\n- **Cat** (syllabus category): **T** Theory · **P** Practice · **B** Both · **M** math support (not listed in the syllabus, needed by \"Both\" topics) · **H** contest skills.\n- **Src**: **S** official syllabus · **C** taught in Angel's course only (not in syllabus) · **M** math support.\n- Depth by category: **T/B** = full derivations + from-scratch code · **P** = when/how to use, parameters, interpreting outputs, failure modes (still a complete, long lesson) · **M** = only what the later topics need.\n\n## Track A — Math foundations (14)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| A1 | Functions, graphs and slope | M | M |\n| A2 | Vectors: geometry, norm, dot product, cosine similarity | M | M |\n| A3 | Matrices I: shapes, matrix-vector, matrix product, transpose | M | M |\n| A4 | Matrices II: inverse, determinant, linear systems, rank | M | M |\n| A5 | Derivative: intuition and rules | M | M |\n| A6 | Chain rule and the derivatives ML uses (sigmoid, tanh, ReLU, log, exp) | M | M |\n| A7 | Partial derivatives and the gradient | M | M |\n| A8 | Gradient descent (1D and multivariable, learning rate) | B | S |\n| A9 | Numerical gradient checking | M | C |\n| A10 | Probability: events, conditional, Bayes | M | M |\n| A11 | Random variables, distributions, expectation, variance | M | M |\n| A12 | Statistics: sampling, estimation, MLE, standardization, correlation | M | M |\n| A13 | Entropy and cross-entropy (KL and mutual information as optional extras) | M | C |\n| A14 | Eigenvalues, eigenvectors and SVD (geometric intuition) | M | M |\n\n## Track B — Python for data (9)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| B1 | Workflow: Colab, Kaggle, Jupyter, VS Code with notebooks | P | S |\n| B2 | Python essentials review (functions, comprehensions, classes, files, debugging) — before NumPy and pandas | P | S |\n| B3 | NumPy I: arrays, shape, dtype, indexing, `axis` | P | S |\n| B4 | NumPy II: broadcasting, vectorization, linear algebra, random | P | S |\n| B5 | `matplotlib` | P | S |\n| B6 | pandas I: loading, selection, types | P | S |\n| B7 | pandas II: missing data, `groupby`, `merge`, time series | P | S |\n| B8 | `plotly` and `seaborn` | P | S |\n| B9 | Terminal, Git and SSH (`ls`, `grep`, `chmod`, `nvidia-smi`, `htop`; `add/commit/push/diff/restore`) | P | S |\n\n## Track C — Classical ML (17)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| C1 | ML framing: tasks, generalization, underfitting, overfitting, bias-variance | T | S |\n| C2 | Loss functions (MSE, MAE, Huber, BCE, cross-entropy) and the MLE view | B | S |\n| C3 | Metrics: confusion matrix, precision/recall/F1, ROC-AUC, PR curves; regression metrics | B | S |\n| C4 | scikit-learn: `fit/transform/predict`, `Pipeline`, `ColumnTransformer` | P | S |\n| C5 | Linear regression, L1/L2 regularization | B | S |\n| C6 | Logistic regression and softmax | B | S |\n| C7 | K-nearest neighbors, distances, curse of dimensionality | B | S |\n| C8 | Clustering: k-means (B), DBSCAN, hierarchical, spectral (P) | B | S |\n| C9 | PCA (B) and t-SNE / UMAP (P) | B | S |\n| C10 | Decision trees | B | S |\n| C11 | Bagging and Random Forest | P | S |\n| C12 | Boosting: gradient boosting, XGBoost, LightGBM, CatBoost | P | S |\n| C13 | Support vector machines and kernels | B | S |\n| C14 | Feature engineering (sliding windows, pooling, one-hot, statistical moments, embeddings) | P | S |\n| C15 | Data processing across modalities (imputation, padding, ragged data, normalization, splits, augmentation, vocabularies, patching; text, tabular, image, audio, video, time series) | P | S |\n| C16 | Validation: cross-validation, leakage, stratification, time splits, hyperparameter tuning | P | S |\n| C17 | Competition workflow: EDA, baseline, iteration, ensembling | P | C |\n\n## Track D — Deep learning (8)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| D1 | Perceptron and MLP: forward pass | B | S |\n| D2 | Backpropagation from scratch | B | S |\n| D3 | Activations, weight initialization, loss landscape | B | S |\n| D4 | Optimizers: SGD, mini-batch, momentum, Adam/AdamW, learning-rate schedules, convergence | B | S |\n| D5 | Regularization and normalization: Dropout, weight decay, early stopping, BatchNorm/LayerNorm | P | S |\n| D6 | PyTorch I: tensors and autograd | P | S |\n| D7 | PyTorch II: `nn.Module`, `Dataset`/`DataLoader`, training loop, CPU/GPU, saving | P | S |\n| D8 | Debugging training runs | P | C |\n\n## Track E — Computer vision (7)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| E1 | Convolutions, pooling and CNNs | B | S |\n| E2 | Architectures (LeNet to ResNet and modern) and image augmentation | P | S |\n| E3 | Transfer learning, pre-trained vision encoders, image embeddings | P | S |\n| E4 | Segmentation (U-Net, IoU/Dice) | P | S |\n| E5 | Object detection (YOLO, SSD, DETR) — after F5 | P | S |\n| E6 | GANs | P | S |\n| E7 | Self-supervised learning for vision | P | S |\n\n## Track F — NLP and sequences (11)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| F1 | Text basics: preprocessing, bag-of-words, TF-IDF, n-grams, text classification | P | S |\n| F2 | Embeddings: concept, word2vec/GloVe, similarity (image and audio embeddings return in E3 and J2) | B | S |\n| F3 | RNN, LSTM, GRU, sequence-to-sequence, time series | P | C |\n| F4 | Tokenization and vocabularies (BPE) | P | S |\n| F5 | Attention and the Transformer, built from scratch | B | S |\n| F6 | Encoder, decoder, encoder-decoder; pre-trained text encoders; Hugging Face | B | S |\n| F7 | Language modeling (n-grams, perplexity, causal LM) | B | S |\n| F8 | Decoding and conditional generation (greedy, beam, sampling, temperature) | P | S |\n| F9 | Pre-trained LMs: open-source and API-based; limits in contest mode | P | S |\n| F10 | Full fine-tuning and parameter-efficient fine-tuning (LoRA, adapters) | P | S |\n| F11 | Retrieval: embedding search, reranking, RAG | P | C |\n\n## Track G — Advanced generative and multimodal (3)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| G1 | Autoencoders and VAE | P | S |\n| G2 | Diffusion models | P | S |\n| G3 | ViT, CLIP and vision-language models | P | S |\n\n## Track J — Audio (2)\n| ID | Lesson | Cat | Src |\n|---|---|---|---|\n| J1 | Audio fundamentals: waveform, STFT, mel spectrogram, features | P | S |\n| J2 | Pre-trained audio models: HuBERT, Whisper, Qwen-Audio, Voxtral; audio embeddings | P | S |\n\n## Track I — Reinforcement learning (7)\nReference from the syllabus: Sutton & Barto, *Reinforcement Learning: An Introduction* (2nd ed.).\n| ID | Lesson | Book sections | Cat |\n|---|---|---|---|\n| I1 | MDPs: states, actions, rewards, transitions, returns, episodes, discount | 3.1–3.3 | B |\n| I2 | Policies, value functions V and Q, Bellman equations, optimality | 3.5–3.6 | B |\n| I3 | Dynamic programming: policy evaluation and improvement | 4.1–4.2 | B |\n| I4 | Monte Carlo estimation and temporal-difference prediction | 5.1–5.2, 6.1 | B |\n| I5 | Q-learning, off-policy learning, epsilon-greedy | 6.5 | P |\n| I6 | Function approximation, semi-gradient updates, DQN (replay, target networks; Mnih et al., 2015) | 9.1–9.3, 11.1 | P |\n| I7 | Parameterized policies and REINFORCE | 13.1, 13.3 | P |\n\n## Track H — Contest skills (3)\n| ID | Lesson | Cat |\n|---|---|---|\n| H1 | Reading documentation under pressure; working without internet | H |\n| H2 | Notebook templates and time management for 6-hour sessions | H |\n| H3 | Studying past IOAI tasks (2024–2026) and timed mock sessions | H |\n\n**Total: 81 lessons** (A14 · B9 · C17 · D8 · E7 · F11 · G3 · J2 · I7 · H3).\nEstimate at 3–6 h each: roughly 245–490 h. Angel sets the pace; the Spanish Olympiad Stage 1 (13–14 Feb 2027) is a milestone, not a deadline.\n\n## Study order (by dependency, not by week)\n1. **Tools + first math**: B1 → A1 → B2 → A2 → A3 → B3 → B4 → B5 → A4 → B6 → B7 → B8 → B9\n2. **Calculus**: A5 → A6 → A7 → A8 → A9\n3. **Probability and statistics**: A10 → A11 → A12 → A13\n4. **Classical ML**: C1 → C2 → C3 → C4 → C5 → C6 → C7 → C8 → (A14) → C9 → C10 → C11 → C12 → C13 → C14 → C15 → C16 → C17\n5. **Deep learning**: D1 → D2 → D3 → D4 → D5 → D6 → D7 → D8\n6. **Vision and language**: E1 → E2 → E3 → E4 · F1 → F2 → F3 → F4 → F5 → F6 → E5 → E6 → E7 → F7 → F8 → F9 → F10 → F11\n7. **Advanced, audio, RL**: G1 → G2 → G3 · J1 → J2 · I1 → … → I7\n8. **Contest skills**: H1–H3 run in parallel from Track C onward; H3 closes the plan.\n\n## Coverage notes\n- Ethics and safety are **not** in the official syllabus and are excluded.\n- Topics not in the syllabus but kept because the course teaches them: A9, A13 (mutual information), C17, D8, F3 (RNN/LSTM/GRU), F11 (RAG).\n- \"Video\" appears as a data type in the syllabus without dedicated topics: handled inside C15 (frames as images, sampling) and E-track lessons.\n- The syllabus can change each year; re-check when the 2028 version is published.\n"
+}

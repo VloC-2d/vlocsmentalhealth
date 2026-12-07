@@ -1,17 +1,38 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { fetchMeta, getSyncState, subscribeSync } from '../lib/api'
+import { fetchMeta, getStorageMode, getSyncState, subscribeSync } from '../lib/api'
+import { getSupabaseClient, isCloudMode } from '../lib/supabase'
 import { ROUTES, type RouteId } from '../routes'
 
 function SyncIndicator() {
   const sync = useSyncExternalStore(subscribeSync, getSyncState)
-  const [dataDir, setDataDir] = useState<string>('~/DailyOS-Data')
+  const mode = getStorageMode()
+  const [locationLabel, setLocationLabel] = useState<string>(() =>
+    mode === 'cloud' ? 'SUPABASE CLOUD' : '~/DailyOS-Data',
+  )
   const [offline, setOffline] = useState(false)
 
   useEffect(() => {
+    let active = true
     fetchMeta()
-      .then((m) => setDataDir(m.dataDir.replace(/^\/Users\/[^/]+/, '~')))
-      .catch(() => setOffline(true))
-  }, [])
+      .then((m) => {
+        if (!active) return
+        if (m.mode === 'cloud') {
+          setLocationLabel('SUPABASE CLOUD')
+        } else {
+          setLocationLabel(m.dataDir.replace(/^\/Users\/[^/]+/, '~'))
+        }
+        setOffline(false)
+      })
+      .catch(() => {
+        if (!active) return
+        if (mode === 'local') {
+          setOffline(true)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [mode])
 
   let state: 'ok' | 'saving' | 'error' = 'ok'
   let label = 'SYNCED'
@@ -26,19 +47,30 @@ function SyncIndicator() {
     label = 'SAVING'
   }
 
+  const detailText = offline ? 'File bridge offline' : locationLabel
+  const tooltip = sync.error
+    ? sync.error
+    : offline
+      ? 'File bridge offline'
+      : mode === 'cloud'
+        ? 'All data synced via Supabase Cloud'
+        : `All data stored in ${locationLabel}`
+
   return (
-    <div className={`sync sync--${state}`} title={sync.error ?? `All data stored in ${dataDir}`}>
+    <div className={`sync sync--${state}`} title={tooltip}>
       <span className="sync__square" aria-hidden="true" />
       <span className="sync__label">{label}</span>
       <span className="sync__sep" aria-hidden="true">
         ·
       </span>
-      <span className="sync__path">{dataDir}</span>
+      <span className="sync__path">{detailText}</span>
     </div>
   )
 }
 
 export function TopNav({ active }: { active: RouteId }) {
+  const cloud = isCloudMode()
+
   return (
     <header className="topnav">
       <a className="topnav__brand" href="#/home" aria-label="Daily OS home">
@@ -47,7 +79,7 @@ export function TopNav({ active }: { active: RouteId }) {
           <rect x="6" y="6" width="4" height="4" fill="var(--accent)" />
         </svg>
         <span className="topnav__name">DAILY_OS</span>
-        <span className="topnav__env">[ LOCAL ]</span>
+        <span className="topnav__env">{cloud ? '[ CLOUD ]' : '[ LOCAL ]'}</span>
       </a>
 
       <nav className="topnav__tabs" aria-label="Workspace sections">
@@ -68,7 +100,18 @@ export function TopNav({ active }: { active: RouteId }) {
         ))}
       </nav>
 
-      <SyncIndicator />
+      <div className="topnav__right">
+        <SyncIndicator />
+        {cloud && (
+          <button
+            type="button"
+            className="bracket-btn topnav__signout"
+            onClick={() => void getSupabaseClient()?.auth.signOut()}
+          >
+            [ SIGN OUT ]
+          </button>
+        )}
+      </div>
     </header>
   )
 }

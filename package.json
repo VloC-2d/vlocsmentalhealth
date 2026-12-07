@@ -7,9 +7,11 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync:learning": "node scripts/sync-learning.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@types/katex": "^0.16.8",
     "katex": "^0.19.1",
     "react": "^19.3.1",

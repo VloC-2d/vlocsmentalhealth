@@ -1,0 +1,78 @@
+import type {
+  CalendarFile,
+  FinancesFile,
+  HabitsFile,
+  LearningProgressFile,
+  ScheduleFile,
+  TasksFile,
+  WishlistFile,
+} from '../types'
+import type { FileKey } from './api'
+
+const DEFAULT_SCHEDULE: ScheduleFile = {
+  title: '2ºB Bach',
+  days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+  slots: [
+    { start: '08:30', end: '09:25' },
+    { start: '09:25', end: '10:20' },
+    { start: '10:20', end: '11:15' },
+    { start: '11:15', end: '11:45', label: 'Break' },
+    { start: '11:45', end: '12:40' },
+    { start: '12:40', end: '13:35' },
+    { start: '13:35', end: '14:30' },
+  ],
+  subjects: {
+    'Dibujo Técnico': { color: 'brown' },
+    'Informática y Digitalización': { color: 'orange' },
+    'Inglés': { color: 'blue' },
+    'Filosofía': { color: 'yellow' },
+    'Lengua': { color: 'green' },
+    'Física': { color: 'red' },
+    'Historia de España': { color: 'pink' },
+    'Matemáticas II': { color: 'sage' },
+    'Tutoría': { color: 'gray' },
+  },
+  // grid[slotIndex][dayIndex]  (Monday -> Friday)
+  grid: [
+    ['Dibujo Técnico', 'Historia de España', 'Filosofía', 'Historia de España', 'Dibujo Técnico'],
+    ['Informática y Digitalización', 'Dibujo Técnico', 'Informática y Digitalización', 'Física', 'Lengua'],
+    ['Inglés', 'Matemáticas II', 'Historia de España', 'Matemáticas II', 'Historia de España'],
+    [null, null, null, null, null],
+    ['Filosofía', 'Inglés', 'Lengua', 'Filosofía', 'Matemáticas II'],
+    ['Lengua', 'Física', 'Matemáticas II', 'Inglés', 'Inglés'],
+    ['Física', 'Lengua', 'Física', 'Dibujo Técnico', 'Tutoría'],
+  ],
+}
+
+function createInitialValue(key: FileKey): unknown {
+  switch (key) {
+    case 'schedule':
+      return structuredClone(DEFAULT_SCHEDULE)
+    case 'tasks':
+      return { tasks: [] } satisfies TasksFile
+    case 'habits':
+      return { habits: [], log: {} } satisfies HabitsFile
+    case 'calendar':
+      return { events: [] } satisfies CalendarFile
+    case 'finances':
+      return { currency: 'EUR', transactions: [] } satisfies FinancesFile
+    case 'wishlist':
+      return { items: [] } satisfies WishlistFile
+    case 'quick-notes':
+      return ''
+    case 'learning-progress':
+      return {
+        currentLesson: null,
+        currentLessonId: null,
+        completedLessons: [],
+        lessons: {},
+        reviewQueue: [],
+        errorLog: [],
+      } satisfies LearningProgressFile
+  }
+}
+
+/** Returns a fresh clean initial document for the given storage key. */
+export function getInitialDocument<T>(key: FileKey): T {
+  return createInitialValue(key) as T
+}

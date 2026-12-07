@@ -78,5 +78,26 @@ export function useDiskFile<T>(key: FileKey, kind: FileKind, fallback: T) {
     }
   }, [key, kind])
 
+  // Silently refresh when the tab becomes visible again so mobile edits appear without clobbering dirty edits.
+  useEffect(() => {
+    let cancelled = false
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState !== 'visible') return
+      if (statusRef.current !== 'ready' || dirtyRef.current) return
+      void readFile<T>(key, kind)
+        .then((loaded) => {
+          if (cancelled || dirtyRef.current) return
+          latestRef.current = loaded
+          setData(loaded)
+        })
+        .catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [key, kind])
+
   return { data, update, status, error }
 }

@@ -1,0 +1,48 @@
+-- DailyOS Supabase Cloud Sync schema
+-- Run once in the Supabase SQL Editor for your project.
+
+create table if not exists public.user_documents (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  doc_key text not null check (
+    doc_key in (
+      'schedule',
+      'tasks',
+      'habits',
+      'calendar',
+      'finances',
+      'wishlist',
+      'quick-notes',
+      'learning-progress'
+    )
+  ),
+  kind text not null check (kind in ('json', 'text')),
+  content jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, doc_key)
+);
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists set_updated_at on public.user_documents;
+create trigger set_updated_at
+  before update on public.user_documents
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.user_documents enable row level security;
+
+drop policy if exists "Users can manage their own documents" on public.user_documents;
+create policy "Users can manage their own documents"
+  on public.user_documents
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);

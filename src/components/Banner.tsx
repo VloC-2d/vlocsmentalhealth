@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchMeta } from '../lib/api'
+import { fetchMeta, getStorageMode } from '../lib/api'
 import { longDate } from '../lib/dates'
 import { useNow } from '../lib/useNow'
 import { CornerTicks } from './Card'
@@ -12,17 +12,28 @@ function greeting(hour: number): string {
 }
 
 /**
- * Loads ~/DailyOS-Data/assets/banner.(png|jpg|gif|webp|avif|svg) if present;
+ * Loads ~/DailyOS-Data/assets/banner.(png|jpg|gif|webp|avif|svg) in local mode if present;
  * otherwise renders the Field-Guide Hero with dual-tone heading and polar SVG diagram.
  */
 export function Banner() {
   const now = useNow(60_000)
   const [hasImage, setHasImage] = useState(false)
+  const isCloud = getStorageMode() === 'cloud'
 
   useEffect(() => {
+    let active = true
     fetchMeta()
-      .then((m) => setHasImage(Boolean(m.hasBanner)))
-      .catch(() => setHasImage(false))
+      .then((m) => {
+        if (!active) return
+        setHasImage(m.mode !== 'cloud' && Boolean(m.hasBanner))
+      })
+      .catch(() => {
+        if (!active) return
+        setHasImage(false)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   const dateLabel = longDate.format(now).toUpperCase()
@@ -63,7 +74,9 @@ export function Banner() {
           <span className="hero__title-sub">2º Bachillerato · IOAI Preparation</span>
         </h1>
         <p className="hero__summary">
-          Local-first daily hub and machine learning mathematics workspace. All state persists directly to disk.
+          {isCloud
+            ? 'Private daily hub and machine learning mathematics workspace. Synced via Supabase Cloud.'
+            : 'Local-first daily hub and machine learning mathematics workspace. All state persists directly to disk.'}
         </p>
         <a className="bracket-link" href="#/learning">
           [ Open Learning Track -&gt; ]
