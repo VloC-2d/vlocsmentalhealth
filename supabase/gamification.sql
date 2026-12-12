@@ -1,0 +1,304 @@
+-- DailyOS Gamification RPG schema (Phase 1: Core)
+-- Idempotent migration: safe to run repeatedly in the Supabase SQL Editor.
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+-- 1. RPG Profiles
+create table if not exists public.rpg_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  credits_balance integer not null default 0,
+  weekly_quota integer not null default 180,
+  quota_streak integer not null default 0,
+  is_debtor boolean not null default false,
+  free_balance numeric(10, 2) not null default 0,
+  free_cap numeric(10, 2) not null default 20,
+  interrail_vault numeric(10, 2) not null default 65,
+  interrail_goal numeric(10, 2) not null default 850,
+  interrail_target_date date not null default '2027-07-01',
+  physical_battery integer not null default 85,
+  mental_battery integer not null default 85,
+  last_closed_week_key text null,
+  seeded_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists set_updated_at_rpg_profiles on public.rpg_profiles;
+create trigger set_updated_at_rpg_profiles
+  before update on public.rpg_profiles
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.rpg_profiles enable row level security;
+
+drop policy if exists "Users can manage their own rpg_profiles" on public.rpg_profiles;
+create policy "Users can manage their own rpg_profiles"
+  on public.rpg_profiles
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 2. Daily Check-ins
+create table if not exists public.rpg_daily_checkins (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date date not null,
+  sleep_hours numeric(4, 2) null,
+  body_state text null check (body_state in ('fresh', 'loaded', 'injured')),
+  injured_zones jsonb not null default '[]'::jsonb,
+  physical_battery integer not null default 85,
+  mental_battery integer not null default 85,
+  social_minutes integer not null default 0,
+  social_burned_credits integer not null default 0,
+  gaming_hours numeric(4, 2) not null default 0,
+  reading_done boolean not null default false,
+  day_type text null check (day_type in ('gym', 'club', 'rest', 'mobility', 'mixed')),
+  micro_mission_done boolean not null default false,
+  night_closed boolean not null default false,
+  discipline_score integer null,
+  notes text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (user_id, date)
+);
+
+drop trigger if exists set_updated_at_rpg_daily_checkins on public.rpg_daily_checkins;
+create trigger set_updated_at_rpg_daily_checkins
+  before update on public.rpg_daily_checkins
+  for each row
+  execute function public.set_updated_at();
+
+create index if not exists idx_rpg_daily_checkins_user_date
+  on public.rpg_daily_checkins (user_id, date desc);
+
+alter table public.rpg_daily_checkins enable row level security;
+
+drop policy if exists "Users can manage their own rpg_daily_checkins" on public.rpg_daily_checkins;
+create policy "Users can manage their own rpg_daily_checkins"
+  on public.rpg_daily_checkins
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 3. Credit Ledger
+create table if not exists public.rpg_credit_ledger (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  date date not null,
+  amount integer not null,
+  kind text not null check (
+    kind in (
+      'earn',
+      'spend',
+      'quota_close',
+      'social_leak',
+      'gaming',
+      'reading',
+      'collateral',
+      'comeback',
+      'adjustment'
+    )
+  ),
+  label text not null,
+  meta jsonb not null default '{}'::jsonb
+);
+
+create index if not exists idx_rpg_credit_ledger_user_date
+  on public.rpg_credit_ledger (user_id, date desc, created_at desc);
+
+alter table public.rpg_credit_ledger enable row level security;
+
+drop policy if exists "Users can manage their own rpg_credit_ledger" on public.rpg_credit_ledger;
+create policy "Users can manage their own rpg_credit_ledger"
+  on public.rpg_credit_ledger
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 4. Gem Transactions (EUR)
+create table if not exists public.rpg_gem_transactions (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  date date not null,
+  amount numeric(10, 2) not null,
+  category text not null check (
+    category in ('referee', 'allowance', 'gift', 'outing', 'expense', 'other')
+  ),
+  to_free numeric(10, 2) not null default 0,
+  to_vault numeric(10, 2) not null default 0,
+  note text not null default ''
+);
+
+create index if not exists idx_rpg_gem_transactions_user_date
+  on public.rpg_gem_transactions (user_id, date desc, created_at desc);
+
+alter table public.rpg_gem_transactions enable row level security;
+
+drop policy if exists "Users can manage their own rpg_gem_transactions" on public.rpg_gem_transactions;
+create policy "Users can manage their own rpg_gem_transactions"
+  on public.rpg_gem_transactions
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 5. Weekly Cycles
+create table if not exists public.rpg_weekly_cycles (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  week_key text not null,
+  closed_at timestamptz not null default now(),
+  quota integer not null,
+  balance_before integer not null,
+  collateral_used integer not null default 0,
+  balance_after integer not null,
+  rollover_kept integer not null default 0,
+  expired_surplus integer not null default 0,
+  passed boolean not null,
+  streak_after integer not null,
+  unique (user_id, week_key)
+);
+
+create index if not exists idx_rpg_weekly_cycles_user_closed
+  on public.rpg_weekly_cycles (user_id, closed_at desc);
+
+alter table public.rpg_weekly_cycles enable row level security;
+
+drop policy if exists "Users can manage their own rpg_weekly_cycles" on public.rpg_weekly_cycles;
+create policy "Users can manage their own rpg_weekly_cycles"
+  on public.rpg_weekly_cycles
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 6. Comeback Contracts
+create table if not exists public.rpg_comebacks (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('quota', 'exam')),
+  status text not null check (status in ('active', 'completed', 'failed')),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  clean_days_logged integer not null default 0,
+  clean_dates jsonb not null default '[]'::jsonb,
+  exam_id text null,
+  mistakes jsonb not null default '[]'::jsonb,
+  redone_exercise boolean not null default false,
+  resolved_at timestamptz null
+);
+
+create index if not exists idx_rpg_comebacks_user_status
+  on public.rpg_comebacks (user_id, status, created_at desc);
+
+alter table public.rpg_comebacks enable row level security;
+
+drop policy if exists "Users can manage their own rpg_comebacks" on public.rpg_comebacks;
+create policy "Users can manage their own rpg_comebacks"
+  on public.rpg_comebacks
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 7. Academic Subjects
+create table if not exists public.rpg_academic_subjects (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  slug text not null,
+  name text not null,
+  eval1_grade numeric(4, 2) not null,
+  current_grade numeric(4, 2) not null,
+  is_boss boolean not null default false,
+  unique (user_id, slug)
+);
+
+alter table public.rpg_academic_subjects enable row level security;
+
+drop policy if exists "Users can manage their own rpg_academic_subjects" on public.rpg_academic_subjects;
+create policy "Users can manage their own rpg_academic_subjects"
+  on public.rpg_academic_subjects
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 8. Exams
+create table if not exists public.rpg_exams (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject_slug text not null,
+  title text not null,
+  exam_date date not null,
+  frozen_credits integer not null default 0,
+  used_as_quota_collateral integer not null default 0,
+  grade numeric(4, 2) null,
+  settled_at timestamptz null,
+  risk_tag text null
+);
+
+create index if not exists idx_rpg_exams_user_date
+  on public.rpg_exams (user_id, exam_date asc);
+
+alter table public.rpg_exams enable row level security;
+
+drop policy if exists "Users can manage their own rpg_exams" on public.rpg_exams;
+create policy "Users can manage their own rpg_exams"
+  on public.rpg_exams
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 9. Skill Nodes (GAM & IOAI)
+create table if not exists public.rpg_skill_nodes (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  tree text not null check (tree in ('gam', 'ioai')),
+  branch text not null,
+  slug text not null,
+  title text not null,
+  level integer not null default 0 check (level between 0 and 3),
+  is_weak_point boolean not null default false,
+  is_monthly_boss boolean not null default false,
+  metric_note text not null default '',
+  unique (user_id, slug)
+);
+
+create index if not exists idx_rpg_skill_nodes_user_tree
+  on public.rpg_skill_nodes (user_id, tree, branch);
+
+alter table public.rpg_skill_nodes enable row level security;
+
+drop policy if exists "Users can manage their own rpg_skill_nodes" on public.rpg_skill_nodes;
+create policy "Users can manage their own rpg_skill_nodes"
+  on public.rpg_skill_nodes
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Grants
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.rpg_profiles to authenticated;
+grant select, insert, update, delete on table public.rpg_daily_checkins to authenticated;
+grant select, insert, update, delete on table public.rpg_credit_ledger to authenticated;
+grant select, insert, update, delete on table public.rpg_gem_transactions to authenticated;
+grant select, insert, update, delete on table public.rpg_weekly_cycles to authenticated;
+grant select, insert, update, delete on table public.rpg_comebacks to authenticated;
+grant select, insert, update, delete on table public.rpg_academic_subjects to authenticated;
+grant select, insert, update, delete on table public.rpg_exams to authenticated;
+grant select, insert, update, delete on table public.rpg_skill_nodes to authenticated;
+
+notify pgrst, 'reload schema';

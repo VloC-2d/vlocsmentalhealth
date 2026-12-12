@@ -5,16 +5,16 @@ import { MathText } from './MathText'
 import { compileMathExpr, safeMathEval, type MathVars } from './safeMathEval'
 
 const PALETTE = {
-  bg: '#0a0c0b',
-  panel: '#0d100f',
-  elev: '#121614',
-  headerWash: '#111d18',
-  border: '#1c211f',
-  borderStrong: '#2b332f',
+  bg: '#09090b',
+  panel: '#0d0d10',
+  elev: '#131317',
+  headerWash: '#121216',
+  border: '#1c1c21',
+  borderStrong: '#2a2a31',
   accentBorder: '#264a3b',
-  text: '#ecefed',
-  secondary: '#7d8681',
-  faint: '#4e5652',
+  text: '#f1f1f3',
+  secondary: '#84848c',
+  faint: '#52525b',
   accent: '#63c195',
   neg: '#cf6a6a',
   warn: '#cca45a',
@@ -1912,6 +1912,48 @@ function LossLandscapeSvg({ visual, vars }: { visual: VisualSpec; vars: MathVars
  * 6. DIAGRAM-FLOW RENDERER
  * ============================================================================ */
 
+interface FlowRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+interface FlowPoint {
+  x: number
+  y: number
+}
+
+function rectsHaveClearance(a: FlowRect, b: FlowRect, clearance: number): boolean {
+  return (
+    a.x + a.w + clearance <= b.x ||
+    b.x + b.w + clearance <= a.x ||
+    a.y + a.h + clearance <= b.y ||
+    b.y + b.h + clearance <= a.y
+  )
+}
+
+function rectOverlapAreaWithMargin(a: FlowRect, b: FlowRect, clearance: number): number {
+  const dx = Math.min(a.x + a.w + clearance, b.x + b.w + clearance) - Math.max(a.x, b.x)
+  const dy = Math.min(a.y + a.h + clearance, b.y + b.h + clearance) - Math.max(a.y, b.y)
+  if (dx <= 0 || dy <= 0) return 0
+  return dx * dy
+}
+
+function sampleCubicBezier(p0: FlowPoint, p1: FlowPoint, p2: FlowPoint, p3: FlowPoint, t: number): FlowPoint {
+  const u = 1 - t
+  const u2 = u * u
+  const t2 = t * t
+  const b0 = u2 * u
+  const b1 = 3 * u2 * t
+  const b2 = 3 * u * t2
+  const b3 = t2 * t
+  return {
+    x: b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
+    y: b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y,
+  }
+}
+
 function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
   const uid = useId().replace(/:/g, '_')
   const cfg = visual.config ?? {}
@@ -1924,24 +1966,86 @@ function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
     return <p className="mono-status">NO DIAGRAM NODES DEFINED</p>
   }
 
-  // Assign topological layer ranks gracefully even if back-edges/cycles exist
+  const nodeOrder = new Map<string, number>()
+  const nodeIds = new Set<string>()
+  nodes.forEach((n, idx) => {
+    nodeOrder.set(n.id, idx)
+    nodeIds.add(n.id)
+  })
+
+  // 1. Identify true cycle-closing back-edges via DFS (never misclassify forward dashed edges)
+  const outEdges = new Map<string, Array<{ idx: number; to: string; dashed: boolean }>>()
+  const totalInDeg = new Map<string, number>()
+  const solidInDeg = new Map<string, number>()
+  for (const n of nodes) {
+    outEdges.set(n.id, [])
+    totalInDeg.set(n.id, 0)
+    solidInDeg.set(n.id, 0)
+  }
+  edges.forEach((e, idx) => {
+    if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) return
+    const dashed = e.style === 'dashed'
+    outEdges.get(e.from)!.push({ idx, to: e.to, dashed })
+    totalInDeg.set(e.to, (totalInDeg.get(e.to) ?? 0) + 1)
+    if (!dashed) {
+      solidInDeg.set(e.to, (solidInDeg.get(e.to) ?? 0) + 1)
+    }
+  })
+
+  // Traverse solid spine edges before dashed edges when breaking cycles
+  for (const list of outEdges.values()) {
+    list.sort((a, b) => Number(a.dashed) - Number(b.dashed) || a.idx - b.idx)
+  }
+
+  const backEdgeIndices = new Set<number>()
+  const state = new Map<string, 0 | 1 | 2>() // 0 = unvisited, 1 = onStack, 2 = done
+  for (const n of nodes) state.set(n.id, 0)
+
+  const dfs = (u: string) => {
+    state.set(u, 1)
+    for (const edge of outEdges.get(u) ?? []) {
+      const st = state.get(edge.to) ?? 0
+      if (st === 1) {
+        backEdgeIndices.add(edge.idx)
+      } else if (st === 0) {
+        dfs(edge.to)
+      }
+    }
+    state.set(u, 2)
+  }
+
+  // Visit true sources first, then remaining nodes ordered by lowest solid-in-degree
+  const rootOrder = [...nodes].sort((a, b) => {
+    const aZero = (totalInDeg.get(a.id) ?? 0) === 0 ? 0 : 1
+    const bZero = (totalInDeg.get(b.id) ?? 0) === 0 ? 0 : 1
+    if (aZero !== bZero) return aZero - bZero
+    const aSolid = solidInDeg.get(a.id) ?? 0
+    const bSolid = solidInDeg.get(b.id) ?? 0
+    if (aSolid !== bSolid) return aSolid - bSolid
+    return (nodeOrder.get(a.id) ?? 0) - (nodeOrder.get(b.id) ?? 0)
+  })
+  for (const n of rootOrder) {
+    if (state.get(n.id) === 0) dfs(n.id)
+  }
+
+  // 2. Longest-path topological rank assignment on the acyclic DAG
   const rank = new Map<string, number>()
   for (const n of nodes) rank.set(n.id, 0)
   for (let pass = 0; pass < nodes.length; pass += 1) {
     let changed = false
-    for (const e of edges) {
-      if (e.style === 'dashed') continue // treat dashed feedback loops as back-edges for layering
+    edges.forEach((e, idx) => {
+      if (backEdgeIndices.has(idx)) return
       const rFrom = rank.get(e.from)
       const rTo = rank.get(e.to)
       if (rFrom !== undefined && rTo !== undefined && rFrom + 1 > rTo && rFrom + 1 < nodes.length) {
         rank.set(e.to, rFrom + 1)
         changed = true
       }
-    }
+    })
     if (!changed) break
   }
 
-  const layers = new Map<number, typeof nodes>()
+  const layers = new Map<number, Array<(typeof nodes)[number]>>()
   let maxRank = 0
   for (const n of nodes) {
     const r = rank.get(n.id) ?? 0
@@ -1951,20 +2055,76 @@ function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
     layers.set(r, list)
   }
 
+  // Order nodes within each layer by predecessor barycenter to minimize crossings
+  const layerIdxMap = new Map<string, number>()
+  for (let r = 0; r <= maxRank; r += 1) {
+    const list = layers.get(r) ?? []
+    if (r > 0) {
+      list.sort((a, b) => {
+        const avgPred = (id: string) => {
+          const preds: number[] = []
+          edges.forEach((e, idx) => {
+            if (backEdgeIndices.has(idx) || e.to !== id) return
+            const pr = rank.get(e.from) ?? 0
+            if (pr < r) preds.push(layerIdxMap.get(e.from) ?? 0)
+          })
+          if (preds.length === 0) return Number.POSITIVE_INFINITY
+          return preds.reduce((acc, v) => acc + v, 0) / preds.length
+        }
+        const pa = avgPred(a.id)
+        const pb = avgPred(b.id)
+        if (pa !== pb) return pa - pb
+        return (nodeOrder.get(a.id) ?? 0) - (nodeOrder.get(b.id) ?? 0)
+      })
+    }
+    list.forEach((n, idx) => layerIdxMap.set(n.id, idx))
+  }
+
   const maxPerLayer = Math.max(...Array.from(layers.values()).map((l) => l.length), 1)
 
-  const nodeW = direction === 'LR' ? 136 : 164
-  const nodeH = 54
-  const colGap = direction === 'LR' ? 68 : 34
-  const rowGap = direction === 'LR' ? 28 : 58
-  const padX = 28
-  const padY = 28
+  // 3. Compute node box sizes & inter-layer gaps from actual text/label dimensions
+  const PILL_H = 18
+  const LABEL_CLEARANCE = 10
+  const pillWidthFor = (label: string) => Math.max(54, Math.ceil(label.length * 6.4) + 16)
+
+  const maxNodeTextW = nodes.reduce((acc, n) => {
+    const titleW = n.label.length * 6.9
+    const subW = (n.sublabel?.length ?? 0) * 5.9
+    return Math.max(acc, titleW, subW)
+  }, 0)
+
+  const nodeW = Math.min(232, Math.max(direction === 'LR' ? 164 : 176, Math.ceil(maxNodeTextW) + 32))
+  const nodeH = 58
+
+  let maxForwardLabelW = 0
+  let maxSameRankLabelW = 0
+  if (showEdgeLabels) {
+    for (const e of edges) {
+      if (!e.label) continue
+      const rFrom = rank.get(e.from) ?? 0
+      const rTo = rank.get(e.to) ?? 0
+      const pw = pillWidthFor(e.label)
+      if (rFrom < rTo) {
+        maxForwardLabelW = Math.max(maxForwardLabelW, pw)
+      } else if (rFrom === rTo && e.from !== e.to) {
+        maxSameRankLabelW = Math.max(maxSameRankLabelW, pw)
+      }
+    }
+  }
+
+  const colGap =
+    direction === 'LR'
+      ? Math.max(116, maxForwardLabelW > 0 ? maxForwardLabelW + 32 : 80)
+      : Math.max(68, maxForwardLabelW > 0 ? Math.min(124, Math.ceil(maxForwardLabelW * 0.6) + 28) : 56)
+  const rowGap =
+    direction === 'LR'
+      ? Math.max(44, maxSameRankLabelW > 0 ? PILL_H + 34 : 44)
+      : Math.max(80, PILL_H + 46)
 
   const numCols = direction === 'LR' ? maxRank + 1 : maxPerLayer
   const numRows = direction === 'LR' ? maxPerLayer : maxRank + 1
-
-  const w = Math.max(480, padX * 2 + numCols * nodeW + Math.max(0, numCols - 1) * colGap)
-  const h = Math.max(190, padY * 2 + numRows * nodeH + Math.max(0, numRows - 1) * rowGap)
+  const gridW = numCols * nodeW + Math.max(0, numCols - 1) * colGap
+  const gridH = numRows * nodeH + Math.max(0, numRows - 1) * rowGap
 
   interface NodePos {
     x: number
@@ -1981,23 +2141,344 @@ function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
     list.forEach((node, idx) => {
       if (direction === 'LR') {
         const totalLayerH = spanCount * nodeH + Math.max(0, spanCount - 1) * rowGap
-        const startY = (h - totalLayerH) / 2
-        const x = padX + r * (nodeW + colGap)
+        const startY = (gridH - totalLayerH) / 2
+        const x = r * (nodeW + colGap)
         const y = startY + idx * (nodeH + rowGap)
         posMap.set(node.id, { x, y, cx: x + nodeW / 2, cy: y + nodeH / 2, node })
       } else {
         const totalLayerW = spanCount * nodeW + Math.max(0, spanCount - 1) * colGap
-        const startX = (w - totalLayerW) / 2
+        const startX = (gridW - totalLayerW) / 2
         const x = startX + idx * (nodeW + colGap)
-        const y = padY + r * (nodeH + rowGap)
+        const y = r * (nodeH + rowGap)
         posMap.set(node.id, { x, y, cx: x + nodeW / 2, cy: y + nodeH / 2, node })
       }
     })
   }
 
+  const allNodePositions = Array.from(posMap.values())
+  const nodeRects: FlowRect[] = allNodePositions.map((p) => ({ x: p.x, y: p.y, w: nodeW, h: nodeH }))
+
+  // 4. Route edges cleanly around intermediate nodes and resolve label collisions
+  const pairCounts = new Map<string, number>()
+  const pairSeen = new Map<string, number>()
+  for (const e of edges) {
+    const key = `${e.from}-->${e.to}`
+    pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1)
+  }
+
+  let bottomLaneCount = 0
+  let topLaneCount = 0
+  let rightLaneCount = 0
+  let leftLaneCount = 0
+
+  interface RenderedEdge {
+    idx: number
+    pathD: string
+    isDashed: boolean
+    samplePoints: FlowPoint[]
+    label?: string
+    labelCx: number
+    labelCy: number
+    pillW: number
+  }
+
+  const renderedEdges: RenderedEdge[] = []
+  const placedLabelRects: FlowRect[] = []
+
+  edges.forEach((e, idx) => {
+    const pFrom = posMap.get(e.from)
+    const pTo = posMap.get(e.to)
+    if (!pFrom || !pTo) return
+
+    const pairKey = `${e.from}-->${e.to}`
+    const totalParallel = pairCounts.get(pairKey) ?? 1
+    const seenIdx = pairSeen.get(pairKey) ?? 0
+    pairSeen.set(pairKey, seenIdx + 1)
+    const portOffset = totalParallel > 1 ? (seenIdx - (totalParallel - 1) / 2) * 14 : 0
+
+    const isDashed = e.style === 'dashed'
+    const rFrom = rank.get(e.from) ?? 0
+    const rTo = rank.get(e.to) ?? 0
+    const isSelf = e.from === e.to
+    const isBackward = !isSelf && rTo < rFrom
+    const isSameRank = !isSelf && rTo === rFrom
+
+    let p0: FlowPoint
+    let p1: FlowPoint
+    let p2: FlowPoint
+    let p3: FlowPoint
+
+    if (direction === 'LR') {
+      if (isBackward || isSelf) {
+        const x1 = pFrom.cx + (isSelf ? 16 : 0)
+        const y1 = pFrom.y + nodeH
+        const x2 = pTo.cx - (isSelf ? 16 : 0)
+        const y2 = pTo.y + nodeH + 2
+        const spanMinX = Math.min(x1, x2) - 24
+        const spanMaxX = Math.max(x1, x2) + 24
+        const localMaxBottom = allNodePositions.reduce((acc, np) => {
+          if (np.x + nodeW >= spanMinX && np.x <= spanMaxX) {
+            return Math.max(acc, np.y + nodeH)
+          }
+          return acc
+        }, Math.max(y1, y2))
+        const lane = bottomLaneCount++
+        const apexY = localMaxBottom + 44 + lane * 34
+        const ctrlY = (apexY - 0.125 * (y1 + y2)) / 0.75
+        p0 = { x: x1, y: y1 }
+        p1 = { x: x1, y: ctrlY }
+        p2 = { x: x2, y: ctrlY }
+        p3 = { x: x2, y: y2 }
+      } else if (isSameRank) {
+        const x1 = pFrom.x + nodeW
+        const y1 = pFrom.cy
+        const x2 = pTo.x + nodeW + 2
+        const y2 = pTo.cy
+        const spanMinY = Math.min(y1, y2) - 20
+        const spanMaxY = Math.max(y1, y2) + 20
+        const localMaxRight = allNodePositions.reduce((acc, np) => {
+          if (np.y + nodeH >= spanMinY && np.y <= spanMaxY && Math.abs(np.x - pFrom.x) < 4) {
+            return Math.max(acc, np.x + nodeW)
+          }
+          return acc
+        }, Math.max(x1, x2))
+        const lane = rightLaneCount++
+        const apexX = localMaxRight + 56 + lane * 38
+        const ctrlX = (apexX - 0.125 * (x1 + x2)) / 0.75
+        p0 = { x: x1, y: y1 }
+        p1 = { x: ctrlX, y: y1 }
+        p2 = { x: ctrlX, y: y2 }
+        p3 = { x: x2, y: y2 }
+      } else {
+        // Forward edge: check if a skip-layer edge passes through an intermediate node
+        const directMinY = Math.min(pFrom.cy, pTo.cy) - 24
+        const directMaxY = Math.max(pFrom.cy, pTo.cy) + 24
+        const blocked =
+          rTo - rFrom > 1 &&
+          allNodePositions.some((np) => {
+            const nr = rank.get(np.node.id) ?? 0
+            return nr > rFrom && nr < rTo && np.y + nodeH >= directMinY && np.y <= directMaxY
+          })
+
+        if (blocked) {
+          const x1 = pFrom.cx
+          const y1 = pFrom.y
+          const x2 = pTo.cx
+          const y2 = pTo.y - 2
+          const spanMinX = Math.min(x1, x2) - 24
+          const spanMaxX = Math.max(x1, x2) + 24
+          const localMinTop = allNodePositions.reduce((acc, np) => {
+            if (np.x + nodeW >= spanMinX && np.x <= spanMaxX) {
+              return Math.min(acc, np.y)
+            }
+            return acc
+          }, Math.min(y1, y2))
+          const lane = topLaneCount++
+          const apexY = localMinTop - 44 - lane * 34
+          const ctrlY = (apexY - 0.125 * (y1 + y2)) / 0.75
+          p0 = { x: x1, y: y1 }
+          p1 = { x: x1, y: ctrlY }
+          p2 = { x: x2, y: ctrlY }
+          p3 = { x: x2, y: y2 }
+        } else {
+          const x1 = pFrom.x + nodeW
+          const y1 = pFrom.cy + portOffset
+          const x2 = pTo.x - 2
+          const y2 = pTo.cy + portOffset
+          const mx = (x1 + x2) / 2
+          p0 = { x: x1, y: y1 }
+          p1 = { x: mx, y: y1 }
+          p2 = { x: mx, y: y2 }
+          p3 = { x: x2, y: y2 }
+        }
+      }
+    } else {
+      // TD direction
+      if (isBackward || isSelf) {
+        const x1 = pFrom.x + nodeW
+        const y1 = pFrom.cy + (isSelf ? 12 : 0)
+        const x2 = pTo.x + nodeW + 2
+        const y2 = pTo.cy - (isSelf ? 12 : 0)
+        const spanMinY = Math.min(y1, y2) - 24
+        const spanMaxY = Math.max(y1, y2) + 24
+        const localMaxRight = allNodePositions.reduce((acc, np) => {
+          if (np.y + nodeH >= spanMinY && np.y <= spanMaxY) {
+            return Math.max(acc, np.x + nodeW)
+          }
+          return acc
+        }, Math.max(x1, x2))
+        const lane = rightLaneCount++
+        const apexX = localMaxRight + 64 + lane * 44
+        const ctrlX = (apexX - 0.125 * (x1 + x2)) / 0.75
+        p0 = { x: x1, y: y1 }
+        p1 = { x: ctrlX, y: y1 }
+        p2 = { x: ctrlX, y: y2 }
+        p3 = { x: x2, y: y2 }
+      } else if (isSameRank) {
+        const x1 = pFrom.cx
+        const y1 = pFrom.y + nodeH
+        const x2 = pTo.cx
+        const y2 = pTo.y + nodeH + 2
+        const lane = bottomLaneCount++
+        const apexY = Math.max(y1, y2) + 42 + lane * 32
+        const ctrlY = (apexY - 0.125 * (y1 + y2)) / 0.75
+        p0 = { x: x1, y: y1 }
+        p1 = { x: x1, y: ctrlY }
+        p2 = { x: x2, y: ctrlY }
+        p3 = { x: x2, y: y2 }
+      } else {
+        const directMinX = Math.min(pFrom.cx, pTo.cx) - 24
+        const directMaxX = Math.max(pFrom.cx, pTo.cx) + 24
+        const blocked =
+          rTo - rFrom > 1 &&
+          allNodePositions.some((np) => {
+            const nr = rank.get(np.node.id) ?? 0
+            return nr > rFrom && nr < rTo && np.x + nodeW >= directMinX && np.x <= directMaxX
+          })
+
+        if (blocked) {
+          const x1 = pFrom.x
+          const y1 = pFrom.cy
+          const x2 = pTo.x - 2
+          const y2 = pTo.cy
+          const spanMinY = Math.min(y1, y2) - 24
+          const spanMaxY = Math.max(y1, y2) + 24
+          const localMinLeft = allNodePositions.reduce((acc, np) => {
+            if (np.y + nodeH >= spanMinY && np.y <= spanMaxY) {
+              return Math.min(acc, np.x)
+            }
+            return acc
+          }, Math.min(x1, x2))
+          const lane = leftLaneCount++
+          const apexX = localMinLeft - 64 - lane * 44
+          const ctrlX = (apexX - 0.125 * (x1 + x2)) / 0.75
+          p0 = { x: x1, y: y1 }
+          p1 = { x: ctrlX, y: y1 }
+          p2 = { x: ctrlX, y: y2 }
+          p3 = { x: x2, y: y2 }
+        } else {
+          const x1 = pFrom.cx + portOffset
+          const y1 = pFrom.y + nodeH
+          const x2 = pTo.cx + portOffset
+          const y2 = pTo.y - 2
+          const my = (y1 + y2) / 2
+          p0 = { x: x1, y: y1 }
+          p1 = { x: x1, y: my }
+          p2 = { x: x2, y: my }
+          p3 = { x: x2, y: y2 }
+        }
+      }
+    }
+
+    const pathD = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} C ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}, ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`
+    const samplePoints = [0, 0.25, 0.5, 0.75, 1].map((t) => sampleCubicBezier(p0, p1, p2, p3, t))
+
+    let labelCx = samplePoints[2]!.x
+    let labelCy = samplePoints[2]!.y
+    let pillW = 0
+
+    if (showEdgeLabels && e.label) {
+      pillW = pillWidthFor(e.label)
+      const candidates: FlowPoint[] = [
+        sampleCubicBezier(p0, p1, p2, p3, 0.5),
+        sampleCubicBezier(p0, p1, p2, p3, 0.44),
+        sampleCubicBezier(p0, p1, p2, p3, 0.56),
+        sampleCubicBezier(p0, p1, p2, p3, 0.38),
+        sampleCubicBezier(p0, p1, p2, p3, 0.62),
+      ]
+      const mid = candidates[0]!
+      const stepPerp = PILL_H + 10
+      for (const mult of [1, -1, 2, -2]) {
+        candidates.push(
+          direction === 'LR'
+            ? { x: mid.x, y: mid.y + mult * stepPerp }
+            : { x: mid.x + mult * (pillW * 0.55 + 10), y: mid.y },
+        )
+      }
+
+      let chosen = candidates[0]!
+      let bestPenalty = Number.POSITIVE_INFINITY
+
+      for (const cand of candidates) {
+        const rect: FlowRect = {
+          x: cand.x - pillW / 2,
+          y: cand.y - PILL_H / 2,
+          w: pillW,
+          h: PILL_H,
+        }
+        const clearNodes = nodeRects.every((nr) => rectsHaveClearance(rect, nr, LABEL_CLEARANCE))
+        const clearLabels = placedLabelRects.every((lr) => rectsHaveClearance(rect, lr, LABEL_CLEARANCE))
+        if (clearNodes && clearLabels) {
+          chosen = cand
+          bestPenalty = 0
+          break
+        }
+        const penalty =
+          nodeRects.reduce((acc, nr) => acc + rectOverlapAreaWithMargin(rect, nr, LABEL_CLEARANCE), 0) +
+          placedLabelRects.reduce((acc, lr) => acc + rectOverlapAreaWithMargin(rect, lr, LABEL_CLEARANCE), 0)
+        if (penalty < bestPenalty) {
+          bestPenalty = penalty
+          chosen = cand
+        }
+      }
+
+      labelCx = chosen.x
+      labelCy = chosen.y
+      placedLabelRects.push({
+        x: labelCx - pillW / 2,
+        y: labelCy - PILL_H / 2,
+        w: pillW,
+        h: PILL_H,
+      })
+    }
+
+    renderedEdges.push({
+      idx,
+      pathD,
+      isDashed,
+      samplePoints,
+      label: showEdgeLabels ? e.label : undefined,
+      labelCx,
+      labelCy,
+      pillW,
+    })
+  })
+
+  // 5. Compute exact union bounding box + padding so nothing clips at SVG boundaries
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+
+  const expandRect = (r: FlowRect) => {
+    minX = Math.min(minX, r.x)
+    minY = Math.min(minY, r.y)
+    maxX = Math.max(maxX, r.x + r.w)
+    maxY = Math.max(maxY, r.y + r.h)
+  }
+
+  for (const nr of nodeRects) expandRect(nr)
+  for (const lr of placedLabelRects) expandRect(lr)
+  for (const re of renderedEdges) {
+    for (const pt of re.samplePoints) {
+      minX = Math.min(minX, pt.x - 4)
+      minY = Math.min(minY, pt.y - 4)
+      maxX = Math.max(maxX, pt.x + 4)
+      maxY = Math.max(maxY, pt.y + 4)
+    }
+  }
+
+  const margin = 24
+  const contentW = maxX - minX + margin * 2
+  const contentH = maxY - minY + margin * 2
+  const vbW = Math.max(480, Math.ceil(contentW))
+  const vbH = Math.max(190, Math.ceil(contentH))
+  const vbX = Math.floor(minX - margin - (vbW - contentW) / 2)
+  const vbY = Math.floor(minY - margin - (vbH - contentH) / 2)
+
   return (
     <div className="visual-card__body-inner">
-      <svg className="visual-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={visual.title}>
+      <svg className="visual-svg" viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`} role="img" aria-label={visual.title}>
         <defs>
           <marker id={`flow_arr_${uid}`} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
             <polygon points="0 1, 7 3.5, 0 6" fill={PALETTE.secondary} />
@@ -2007,107 +2488,21 @@ function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
           </marker>
         </defs>
 
-        {/* Edges */}
-        {edges.map((e, idx) => {
-          const pFrom = posMap.get(e.from)
-          const pTo = posMap.get(e.to)
-          if (!pFrom || !pTo) return null
+        {/* Edge paths (drawn beneath node boxes and label pills) */}
+        {renderedEdges.map((re) => (
+          <path
+            key={`edge-path-${re.idx}`}
+            d={re.pathD}
+            fill="none"
+            stroke={re.isDashed ? PALETTE.secondary : PALETTE.borderStrong}
+            strokeWidth={1.3}
+            strokeDasharray={re.isDashed ? '4 3' : undefined}
+            markerEnd={`url(#${re.isDashed ? `flow_arr_${uid}` : `flow_arr_acc_${uid}`})`}
+          />
+        ))}
 
-          const isDashed = e.style === 'dashed'
-          const rFrom = rank.get(e.from) ?? 0
-          const rTo = rank.get(e.to) ?? 0
-          const isBackward = rTo <= rFrom
-
-          let x1: number
-          let y1: number
-          let x2: number
-          let y2: number
-          let pathD: string
-          let labelX: number
-          let labelY: number
-
-          if (direction === 'LR') {
-            if (!isBackward) {
-              x1 = pFrom.x + nodeW
-              y1 = pFrom.cy
-              x2 = pTo.x - 2
-              y2 = pTo.cy
-              const mx = (x1 + x2) / 2
-              pathD = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`
-              labelX = mx
-              labelY = (y1 + y2) / 2
-            } else {
-              x1 = pFrom.cx
-              y1 = pFrom.y + nodeH
-              x2 = pTo.cx
-              y2 = pTo.y + nodeH + 2
-              const dip = Math.max(y1, y2) + 28
-              pathD = `M ${x1} ${y1} Q ${(x1 + x2) / 2} ${dip}, ${x2} ${y2}`
-              labelX = (x1 + x2) / 2
-              labelY = dip - 8
-            }
-          } else {
-            if (!isBackward) {
-              x1 = pFrom.cx
-              y1 = pFrom.y + nodeH
-              x2 = pTo.cx
-              y2 = pTo.y - 2
-              const my = (y1 + y2) / 2
-              pathD = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`
-              labelX = (x1 + x2) / 2
-              labelY = my
-            } else {
-              x1 = pFrom.x + nodeW
-              y1 = pFrom.cy
-              x2 = pTo.x + nodeW + 2
-              y2 = pTo.cy
-              const swing = Math.max(x1, x2) + 32
-              pathD = `M ${x1} ${y1} Q ${swing} ${(y1 + y2) / 2}, ${x2} ${y2}`
-              labelX = swing - 8
-              labelY = (y1 + y2) / 2
-            }
-          }
-
-          return (
-            <g key={`e-${idx}`}>
-              <path
-                d={pathD}
-                fill="none"
-                stroke={isDashed ? PALETTE.secondary : PALETTE.borderStrong}
-                strokeWidth={1.3}
-                strokeDasharray={isDashed ? '4 3' : undefined}
-                markerEnd={`url(#${isDashed ? `flow_arr_${uid}` : `flow_arr_acc_${uid}`})`}
-              />
-              {showEdgeLabels && e.label && (
-                <g transform={`translate(${labelX}, ${labelY})`}>
-                  <rect
-                    x={-Math.max(24, e.label.length * 3.1 + 6)}
-                    y={-9}
-                    width={Math.max(48, e.label.length * 6.2 + 12)}
-                    height={16}
-                    rx={1}
-                    fill={PALETTE.bg}
-                    stroke={PALETTE.border}
-                    strokeWidth={1}
-                  />
-                  <text
-                    x={0}
-                    y={2.5}
-                    textAnchor="middle"
-                    fill={PALETTE.secondary}
-                    fontSize={9}
-                    fontFamily="var(--font-mono)"
-                  >
-                    {e.label}
-                  </text>
-                </g>
-              )}
-            </g>
-          )
-        })}
-
-        {/* Nodes */}
-        {Array.from(posMap.values()).map(({ x, y, cx, cy, node }) => {
+        {/* Node boxes */}
+        {allNodePositions.map(({ x, y, cx, cy, node }) => {
           const borderCol =
             node.tone === 'accent'
               ? PALETTE.accent
@@ -2140,7 +2535,7 @@ function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
                 y={node.sublabel ? cy - 3 : cy + 4}
                 textAnchor="middle"
                 fill={PALETTE.text}
-                fontSize={11.5}
+                fontSize={12.5}
                 fontWeight={500}
                 fontFamily="var(--font-sans)"
               >
@@ -2149,15 +2544,44 @@ function DiagramFlowSvg({ visual }: { visual: VisualSpec }) {
               {node.sublabel && (
                 <text
                   x={cx}
-                  y={cy + 13}
+                  y={cy + 14}
                   textAnchor="middle"
                   fill={PALETTE.secondary}
-                  fontSize={9.5}
+                  fontSize={10}
                   fontFamily="var(--font-mono)"
                 >
                   {node.sublabel}
                 </text>
               )}
+            </g>
+          )
+        })}
+
+        {/* Edge label pills (drawn on top of paths with >= 10px clearance from all nodes) */}
+        {renderedEdges.map((re) => {
+          if (!re.label) return null
+          return (
+            <g key={`edge-label-${re.idx}`} transform={`translate(${re.labelCx}, ${re.labelCy})`}>
+              <rect
+                x={-re.pillW / 2}
+                y={-PILL_H / 2}
+                width={re.pillW}
+                height={PILL_H}
+                rx={1}
+                fill={PALETTE.bg}
+                stroke={PALETTE.border}
+                strokeWidth={1}
+              />
+              <text
+                x={0}
+                y={3.5}
+                textAnchor="middle"
+                fill={PALETTE.secondary}
+                fontSize={10.5}
+                fontFamily="var(--font-mono)"
+              >
+                {re.label}
+              </text>
             </g>
           )
         })}

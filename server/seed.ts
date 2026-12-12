@@ -1,6 +1,8 @@
 // Initial content written to ~/DailyOS-Data on first run.
 // Files are only created if they do not exist yet — existing data is never overwritten.
 
+import { createInitialGamificationState } from '../src/gamification/seed.ts'
+
 const schedule = {
   title: '2ºB Bach',
   days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
@@ -48,6 +50,25 @@ export const SEED_FILES: Record<string, string> = {
   'dashboard/wishlist.json': json({ items: [] }),
   'dashboard/quick-notes.md': '',
   'learning/progress.json': json({ currentLesson: null, completedLessons: [] }),
+  'personal/workouts.json': json({ splits: [], sessions: [] }),
+  'personal/subject-notes.json': json({ notes: {} }),
+  'practice/typing.json': json({
+    keyStats: {},
+    sessions: [],
+    bestWpm: 0,
+    currentStep: 0,
+    totalCharsTyped: 0,
+    streak: { lastDate: null, count: 0 },
+  }),
+  'gamification/state.json': json(createInitialGamificationState()),
 }
 
-export const SEED_DIRS = ['dashboard', 'learning/lessons', 'notes', 'assets']
+export const SEED_DIRS = [
+  'dashboard',
+  'learning/lessons',
+  'notes',
+  'assets',
+  'personal',
+  'practice',
+  'gamification',
+]

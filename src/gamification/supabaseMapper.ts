@@ -1,0 +1,435 @@
+// Pure bidirectional mappers between Supabase `rpg_*` rows and GamificationState types.
+
+import type {
+  AcademicSubject,
+  BodyState,
+  BodyZone,
+  ComebackContract,
+  CreditLedgerEntry,
+  CreditLedgerKind,
+  DailyCheckin,
+  DayActivityType,
+  ExamRecord,
+  GemCategory,
+  GemTransaction,
+  RpgProfile,
+  SkillNode,
+  WeeklyCycleRecord,
+} from './types'
+
+export interface RpgProfileRow {
+  user_id: string
+  credits_balance: number
+  weekly_quota: number
+  quota_streak: number
+  is_debtor: boolean
+  free_balance: number | string
+  free_cap: number | string
+  interrail_vault: number | string
+  interrail_goal: number | string
+  interrail_target_date: string
+  physical_battery: number
+  mental_battery: number
+  last_closed_week_key: string | null
+  seeded_at: string
+  updated_at: string
+}
+
+export interface RpgDailyCheckinRow {
+  id?: string
+  user_id: string
+  date: string
+  sleep_hours: number | string | null
+  body_state: BodyState | null
+  injured_zones: BodyZone[]
+  physical_battery: number
+  mental_battery: number
+  social_minutes: number
+  social_burned_credits: number
+  gaming_hours: number | string
+  reading_done: boolean
+  day_type: DayActivityType | null
+  micro_mission_done: boolean
+  night_closed: boolean
+  discipline_score: number | null
+  notes: string
+  updated_at: string
+}
+
+export interface RpgCreditLedgerRow {
+  id: string
+  user_id: string
+  created_at: string
+  date: string
+  amount: number
+  kind: CreditLedgerKind
+  label: string
+  meta: Record<string, unknown>
+}
+
+export interface RpgGemTransactionRow {
+  id: string
+  user_id: string
+  created_at: string
+  date: string
+  amount: number | string
+  category: GemCategory
+  to_free: number | string
+  to_vault: number | string
+  note: string
+}
+
+export interface RpgWeeklyCycleRow {
+  id: string
+  user_id: string
+  week_key: string
+  closed_at: string
+  quota: number
+  balance_before: number
+  collateral_used: number
+  balance_after: number
+  rollover_kept: number
+  expired_surplus: number
+  passed: boolean
+  streak_after: number
+}
+
+export interface RpgComebackRow {
+  id: string
+  user_id: string
+  kind: 'quota' | 'exam'
+  status: 'active' | 'completed' | 'failed'
+  created_at: string
+  expires_at: string
+  clean_days_logged: number
+  clean_dates: string[]
+  exam_id: string | null
+  mistakes: string[]
+  redone_exercise: boolean
+  resolved_at: string | null
+}
+
+export interface RpgAcademicSubjectRow {
+  id: string
+  user_id: string
+  slug: string
+  name: string
+  eval1_grade: number | string
+  current_grade: number | string
+  is_boss: boolean
+}
+
+export interface RpgExamRow {
+  id: string
+  user_id: string
+  subject_slug: string
+  title: string
+  exam_date: string
+  frozen_credits: number
+  used_as_quota_collateral: number
+  grade: number | string | null
+  settled_at: string | null
+  risk_tag: string | null
+}
+
+export interface RpgSkillNodeRow {
+  id: string
+  user_id: string
+  tree: 'gam' | 'ioai'
+  branch: string
+  slug: string
+  title: string
+  level: number
+  is_weak_point: boolean
+  is_monthly_boss: boolean
+  metric_note: string
+}
+
+const num = (v: number | string | null | undefined, fallback = 0): number => {
+  if (v === null || v === undefined) return fallback
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : fallback
+}
+
+export function profileFromRow(row: RpgProfileRow): RpgProfile {
+  return {
+    creditsBalance: row.credits_balance,
+    weeklyQuota: row.weekly_quota,
+    quotaStreak: row.quota_streak,
+    isDebtor: row.is_debtor,
+    freeBalance: num(row.free_balance, 0),
+    freeCap: num(row.free_cap, 20),
+    interrailVault: num(row.interrail_vault, 65),
+    interrailGoal: num(row.interrail_goal, 850),
+    interrailTargetDate: row.interrail_target_date,
+    physicalBattery: row.physical_battery,
+    mentalBattery: row.mental_battery,
+    lastClosedWeekKey: row.last_closed_week_key,
+    seededAt: row.seeded_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export function profileToRow(userId: string, p: RpgProfile): RpgProfileRow {
+  return {
+    user_id: userId,
+    credits_balance: p.creditsBalance,
+    weekly_quota: p.weeklyQuota,
+    quota_streak: p.quotaStreak,
+    is_debtor: p.isDebtor,
+    free_balance: p.freeBalance,
+    free_cap: p.freeCap,
+    interrail_vault: p.interrailVault,
+    interrail_goal: p.interrailGoal,
+    interrail_target_date: p.interrailTargetDate,
+    physical_battery: p.physicalBattery,
+    mental_battery: p.mentalBattery,
+    last_closed_week_key: p.lastClosedWeekKey,
+    seeded_at: p.seededAt,
+    updated_at: p.updatedAt,
+  }
+}
+
+export function checkinFromRow(row: RpgDailyCheckinRow): DailyCheckin {
+  return {
+    id: row.id ?? `chk-${row.date}`,
+    date: row.date,
+    sleepHours: row.sleep_hours === null ? null : num(row.sleep_hours, 0),
+    bodyState: row.body_state,
+    injuredZones: Array.isArray(row.injured_zones) ? row.injured_zones : [],
+    physicalBattery: row.physical_battery,
+    mentalBattery: row.mental_battery,
+    socialMinutes: row.social_minutes,
+    socialBurnedCredits: row.social_burned_credits,
+    gamingHours: num(row.gaming_hours, 0),
+    readingDone: row.reading_done,
+    dayType: row.day_type,
+    microMissionDone: row.micro_mission_done,
+    nightClosed: row.night_closed,
+    disciplineScore: row.discipline_score,
+    notes: row.notes ?? '',
+    updatedAt: row.updated_at,
+  }
+}
+
+export function checkinToRow(userId: string, c: DailyCheckin): Omit<RpgDailyCheckinRow, 'id'> {
+  return {
+    user_id: userId,
+    date: c.date,
+    sleep_hours: c.sleepHours,
+    body_state: c.bodyState,
+    injured_zones: c.injuredZones,
+    physical_battery: c.physicalBattery,
+    mental_battery: c.mentalBattery,
+    social_minutes: c.socialMinutes,
+    social_burned_credits: c.socialBurnedCredits,
+    gaming_hours: c.gamingHours,
+    reading_done: c.readingDone,
+    day_type: c.dayType,
+    micro_mission_done: c.microMissionDone,
+    night_closed: c.nightClosed,
+    discipline_score: c.disciplineScore,
+    notes: c.notes,
+    updated_at: c.updatedAt,
+  }
+}
+
+export function ledgerFromRow(row: RpgCreditLedgerRow): CreditLedgerEntry {
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    date: row.date,
+    amount: row.amount,
+    kind: row.kind,
+    label: row.label,
+    meta: row.meta ?? {},
+  }
+}
+
+export function ledgerToRow(userId: string, e: CreditLedgerEntry): RpgCreditLedgerRow {
+  return {
+    id: e.id,
+    user_id: userId,
+    created_at: e.createdAt,
+    date: e.date,
+    amount: e.amount,
+    kind: e.kind,
+    label: e.label,
+    meta: e.meta ?? {},
+  }
+}
+
+export function gemFromRow(row: RpgGemTransactionRow): GemTransaction {
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    date: row.date,
+    amount: num(row.amount, 0),
+    category: row.category,
+    toFree: num(row.to_free, 0),
+    toVault: num(row.to_vault, 0),
+    note: row.note ?? '',
+  }
+}
+
+export function gemToRow(userId: string, t: GemTransaction): RpgGemTransactionRow {
+  return {
+    id: t.id,
+    user_id: userId,
+    created_at: t.createdAt,
+    date: t.date,
+    amount: t.amount,
+    category: t.category,
+    to_free: t.toFree,
+    to_vault: t.toVault,
+    note: t.note,
+  }
+}
+
+export function weeklyCycleFromRow(row: RpgWeeklyCycleRow): WeeklyCycleRecord {
+  return {
+    id: row.id,
+    weekKey: row.week_key,
+    closedAt: row.closed_at,
+    quota: row.quota,
+    balanceBefore: row.balance_before,
+    collateralUsed: row.collateral_used,
+    balanceAfter: row.balance_after,
+    rolloverKept: row.rollover_kept,
+    expiredSurplus: row.expired_surplus,
+    passed: row.passed,
+    streakAfter: row.streak_after,
+  }
+}
+
+export function weeklyCycleToRow(userId: string, w: WeeklyCycleRecord): RpgWeeklyCycleRow {
+  return {
+    id: w.id,
+    user_id: userId,
+    week_key: w.weekKey,
+    closed_at: w.closedAt,
+    quota: w.quota,
+    balance_before: w.balanceBefore,
+    collateral_used: w.collateralUsed,
+    balance_after: w.balanceAfter,
+    rollover_kept: w.rolloverKept,
+    expired_surplus: w.expiredSurplus,
+    passed: w.passed,
+    streak_after: w.streakAfter,
+  }
+}
+
+export function comebackFromRow(row: RpgComebackRow): ComebackContract {
+  return {
+    id: row.id,
+    kind: row.kind,
+    status: row.status,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    cleanDaysLogged: row.clean_days_logged,
+    cleanDates: Array.isArray(row.clean_dates) ? row.clean_dates : [],
+    examId: row.exam_id,
+    mistakes: Array.isArray(row.mistakes) ? row.mistakes : [],
+    redoneExercise: row.redone_exercise,
+    resolvedAt: row.resolved_at,
+  }
+}
+
+export function comebackToRow(userId: string, c: ComebackContract): RpgComebackRow {
+  return {
+    id: c.id,
+    user_id: userId,
+    kind: c.kind,
+    status: c.status,
+    created_at: c.createdAt,
+    expires_at: c.expiresAt,
+    clean_days_logged: c.cleanDaysLogged,
+    clean_dates: c.cleanDates,
+    exam_id: c.examId,
+    mistakes: c.mistakes,
+    redone_exercise: c.redoneExercise,
+    resolved_at: c.resolvedAt,
+  }
+}
+
+export function subjectFromRow(row: RpgAcademicSubjectRow): AcademicSubject {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    eval1Grade: num(row.eval1_grade, 0),
+    currentGrade: num(row.current_grade, 0),
+    isBoss: row.is_boss,
+  }
+}
+
+export function subjectToRow(userId: string, s: AcademicSubject): RpgAcademicSubjectRow {
+  return {
+    id: s.id,
+    user_id: userId,
+    slug: s.slug,
+    name: s.name,
+    eval1_grade: s.eval1Grade,
+    current_grade: s.currentGrade,
+    is_boss: s.isBoss,
+  }
+}
+
+export function examFromRow(row: RpgExamRow): ExamRecord {
+  return {
+    id: row.id,
+    subjectSlug: row.subject_slug,
+    title: row.title,
+    examDate: row.exam_date,
+    frozenCredits: row.frozen_credits,
+    usedAsQuotaCollateral: row.used_as_quota_collateral,
+    grade: row.grade === null ? null : num(row.grade, 0),
+    settledAt: row.settled_at,
+    riskTag: row.risk_tag,
+  }
+}
+
+export function examToRow(userId: string, e: ExamRecord): RpgExamRow {
+  return {
+    id: e.id,
+    user_id: userId,
+    subject_slug: e.subjectSlug,
+    title: e.title,
+    exam_date: e.examDate,
+    frozen_credits: e.frozenCredits,
+    used_as_quota_collateral: e.usedAsQuotaCollateral,
+    grade: e.grade,
+    settled_at: e.settledAt,
+    risk_tag: e.riskTag,
+  }
+}
+
+export function skillNodeFromRow(row: RpgSkillNodeRow): SkillNode {
+  const clamped = Math.max(0, Math.min(3, Math.round(row.level))) as 0 | 1 | 2 | 3
+  return {
+    id: row.id,
+    tree: row.tree,
+    branch: row.branch,
+    slug: row.slug,
+    title: row.title,
+    level: clamped,
+    isWeakPoint: row.is_weak_point,
+    isMonthlyBoss: row.is_monthly_boss,
+    metricNote: row.metric_note ?? '',
+  }
+}
+
+export function skillNodeToRow(userId: string, n: SkillNode): RpgSkillNodeRow {
+  return {
+    id: n.id,
+    user_id: userId,
+    tree: n.tree,
+    branch: n.branch,
+    slug: n.slug,
+    title: n.title,
+    level: n.level,
+    is_weak_point: n.isWeakPoint,
+    is_monthly_boss: n.isMonthlyBoss,
+    metric_note: n.metricNote,
+  }
+}

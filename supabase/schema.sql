@@ -12,7 +12,11 @@ create table if not exists public.user_documents (
       'finances',
       'wishlist',
       'quick-notes',
-      'learning-progress'
+      'learning-progress',
+      'workouts',
+      'subject-notes',
+      'typing',
+      'gamification'
     )
   ),
   kind text not null check (kind in ('json', 'text')),
@@ -20,6 +24,27 @@ create table if not exists public.user_documents (
   updated_at timestamptz not null default now(),
   primary key (user_id, doc_key)
 );
+
+alter table public.user_documents
+  drop constraint if exists user_documents_doc_key_check;
+
+alter table public.user_documents
+  add constraint user_documents_doc_key_check check (
+    doc_key in (
+      'schedule',
+      'tasks',
+      'habits',
+      'calendar',
+      'finances',
+      'wishlist',
+      'quick-notes',
+      'learning-progress',
+      'workouts',
+      'subject-notes',
+      'typing',
+      'gamification'
+    )
+  );
 
 create or replace function public.set_updated_at()
 returns trigger

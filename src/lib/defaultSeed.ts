@@ -1,11 +1,15 @@
+import { createInitialGamificationState } from '../gamification/seed'
 import type {
   CalendarFile,
   FinancesFile,
   HabitsFile,
   LearningProgressFile,
   ScheduleFile,
+  SubjectNotesFile,
   TasksFile,
+  TypingProgressFile,
   WishlistFile,
+  WorkoutsFile,
 } from '../types'
 import type { FileKey } from './api'
 
@@ -69,6 +73,21 @@ function createInitialValue(key: FileKey): unknown {
         reviewQueue: [],
         errorLog: [],
       } satisfies LearningProgressFile
+    case 'workouts':
+      return { splits: [], sessions: [] } satisfies WorkoutsFile
+    case 'subject-notes':
+      return { notes: {} } satisfies SubjectNotesFile
+    case 'typing':
+      return {
+        keyStats: {},
+        sessions: [],
+        bestWpm: 0,
+        currentStep: 0,
+        totalCharsTyped: 0,
+        streak: { lastDate: null, count: 0 },
+      } satisfies TypingProgressFile
+    case 'gamification':
+      return createInitialGamificationState()
   }
 }
 

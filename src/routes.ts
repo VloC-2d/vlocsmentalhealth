@@ -1,12 +1,14 @@
-export type RouteId =
-  | 'home'
-  | 'learning'
+export type SectionRouteId = 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats'
+
+export type LegacyRouteId =
   | 'tasks'
   | 'notes'
   | 'habits'
   | 'projects'
   | 'finances'
   | 'typing'
+
+export type RouteId = SectionRouteId | 'learning' | 'design-lab' | LegacyRouteId
 
 export interface RouteDef {
   id: RouteId
@@ -17,7 +19,17 @@ export interface RouteDef {
 }
 
 export const ROUTES: RouteDef[] = [
-  { id: 'home', label: 'Home', wip: false, description: 'Daily command dashboard.' },
+  { id: 'home', label: 'Home', wip: false, description: 'Daily OS home workspace.' },
+  { id: 'study', label: 'Study', wip: false, description: 'IOAI curriculum, classes, and study hub.' },
+  { id: 'planning', label: 'Planning', wip: false, description: 'Today tasks, monthly calendar, and timetable.' },
+  { id: 'personal', label: 'Personal', wip: false, description: 'Notes, habits, finances, and workouts.' },
+  { id: 'practice', label: 'Practice', wip: false, description: 'Technical drills and experiments.' },
+  {
+    id: 'stats',
+    label: 'Stats',
+    wip: false,
+    description: 'Personal telemetry, weekly quota, anti-burnout, and Interrail vault.',
+  },
   {
     id: 'learning',
     label: 'Learning',
@@ -25,44 +37,95 @@ export const ROUTES: RouteDef[] = [
     description:
       'Math for Machine Learning & IOAI prep — visual intuition, interactive coordinate labs, Colab notebooks, and reveal-after-attempt solutions.',
   },
-  {
-    id: 'tasks',
-    label: 'Tasks',
-    wip: true,
-    description: 'Full task manager and backlog beyond the dashboard daily list.',
-  },
-  {
-    id: 'notes',
-    label: 'Notes',
-    wip: true,
-    description: 'Markdown knowledge base with inbox, categories, and filterable index.',
-  },
-  {
-    id: 'habits',
-    label: 'Habits',
-    wip: true,
-    description: 'Longitudinal habit history, adherence streaks, and weekly reviews.',
-  },
-  {
-    id: 'projects',
-    label: 'Projects',
-    wip: true,
-    description: 'Long-running engineering and study projects with milestones and linked tasks.',
-  },
-  {
-    id: 'finances',
-    label: 'Finances',
-    wip: true,
-    description: 'Detailed income & expense ledger, categories, and monthly summaries.',
-  },
-  {
-    id: 'typing',
-    label: 'Typing',
-    wip: true,
-    description: 'Keyboard cadence practice with speed and accuracy telemetry.',
-  },
 ]
 
+const ALL_ROUTE_IDS: ReadonlySet<string> = new Set<RouteId>([
+  'home',
+  'study',
+  'planning',
+  'personal',
+  'practice',
+  'stats',
+  'learning',
+  'design-lab',
+  'tasks',
+  'notes',
+  'habits',
+  'projects',
+  'finances',
+  'typing',
+])
+
 export function isRouteId(value: string): value is RouteId {
-  return ROUTES.some((r) => r.id === value)
+  return ALL_ROUTE_IDS.has(value)
+}
+
+export function resolveSectionRoute(route: RouteId): SectionRouteId {
+  switch (route) {
+    case 'study':
+    case 'learning':
+      return 'study'
+    case 'planning':
+    case 'tasks':
+      return 'planning'
+    case 'personal':
+    case 'notes':
+    case 'habits':
+    case 'finances':
+      return 'personal'
+    case 'practice':
+    case 'projects':
+    case 'typing':
+      return 'practice'
+    case 'stats':
+      return 'stats'
+    default:
+      return 'home'
+  }
+}
+
+export type StatsSubView = 'hub' | 'checkin' | 'night'
+
+export interface ParsedAppHash {
+  route: RouteId
+  lessonId: string | null
+  statsSubView: StatsSubView | null
+}
+
+/** Parses `window.location.hash` including `#/learning`, `#/learning/<ID>`, and `#/stats/*` deep links. */
+export function parseAppHash(rawHash: string): ParsedAppHash {
+  const cleaned = rawHash.replace(/^#\/?/, '').replace(/\/+$/, '')
+  if (!cleaned) return { route: 'home', lessonId: null, statsSubView: null }
+
+  if (cleaned === 'stats') {
+    return { route: 'stats', lessonId: null, statsSubView: 'hub' }
+  }
+
+  if (cleaned === 'stats/checkin') {
+    return { route: 'stats', lessonId: null, statsSubView: 'checkin' }
+  }
+
+  if (cleaned === 'stats/night') {
+    return { route: 'stats', lessonId: null, statsSubView: 'night' }
+  }
+
+  if (cleaned === 'learning') {
+    return { route: 'learning', lessonId: null, statsSubView: null }
+  }
+
+  if (cleaned.startsWith('learning/')) {
+    const rawId = cleaned.slice('learning/'.length)
+    let decoded = rawId
+    try {
+      decoded = decodeURIComponent(rawId)
+    } catch {
+      decoded = rawId
+    }
+    const trimmed = decoded.trim()
+    return { route: 'learning', lessonId: trimmed || null, statsSubView: null }
+  }
+
+  return isRouteId(cleaned)
+    ? { route: cleaned, lessonId: null, statsSubView: null }
+    : { route: 'home', lessonId: null, statsSubView: null }
 }

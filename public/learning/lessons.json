@@ -1,3 +1,171 @@
 {
-  "lessons": []
+  "lessons": [
+    {
+      "folder": "B1-workflow-notebooks",
+      "meta": {
+        "schemaVersion": 1,
+        "id": "B1",
+        "slug": "workflow-notebooks",
+        "title": "Workflow: Colab, Kaggle, Jupyter, VS Code with notebooks",
+        "track": "B",
+        "trackTitle": "Python for data",
+        "studyOrder": 1,
+        "category": "P",
+        "source": "S",
+        "status": "ready",
+        "prerequisites": [],
+        "estimatedReadingMinutes": 55,
+        "estimatedPracticeMinutes": 150,
+        "datasets": [
+          {
+            "id": "workflow-runtime-architecture",
+            "label": "Illustrative execution architecture and platform capability scores across Local VS Code, Google Colab, Kaggle Notebooks, and IOAI Offline Contest VMs",
+            "provenance": "Illustrative",
+            "sourceUrl": null
+          },
+          {
+            "id": "cpu-gpu-step-latency",
+            "label": "Illustrative synthetic workload-scale (N) vs. per-step latency (ms) observations comparing CPU and GPU execution with host-to-device overhead",
+            "provenance": "Illustrative",
+            "sourceUrl": null
+          }
+        ],
+        "objectives": [
+          "Distinguish what persists inside a .ipynb JSON file on disk from transient runtime state living in Python kernel RAM.",
+          "Diagnose and eliminate out-of-order cell execution bugs using the Restart & Run All verification invariant.",
+          "Configure local VS Code with an isolated Python virtual environment (venv + ipykernel) and choose appropriately between VS Code, Google Colab, Kaggle, and offline IOAI contest machines.",
+          "Implement reproducible, environment-agnostic Python scripts using pathlib, explicit random seeds, and time.perf_counter() benchmarking.",
+          "Create clean labeled benchmark plots in both matplotlib.pyplot and plotly.graph_objects."
+        ],
+        "syllabusTags": [
+          "JUPYTER",
+          "COLAB",
+          "KAGGLE",
+          "VS CODE",
+          "REPRODUCIBILITY",
+          "MATPLOTLIB",
+          "PLOTLY"
+        ],
+        "hasNotebook": true,
+        "visualIds": [
+          "notebook-kernel-lifecycle",
+          "cpu-vs-gpu-crossover",
+          "environment-capability-matrix"
+        ]
+      }
+    },
+    {
+      "folder": "A1-functions-graphs-slope",
+      "meta": {
+        "schemaVersion": 1,
+        "id": "A1",
+        "slug": "functions-graphs-slope",
+        "title": "Functions, graphs and slope",
+        "track": "A",
+        "trackTitle": "Math foundations",
+        "studyOrder": 2,
+        "category": "M",
+        "source": "M",
+        "status": "ready",
+        "prerequisites": [
+          "B1"
+        ],
+        "estimatedReadingMinutes": 65,
+        "estimatedPracticeMinutes": 165,
+        "datasets": [
+          {
+            "id": "rooftop-solar-irradiance",
+            "label": "Illustrative rooftop solar panel irradiance (W/m^2) vs. electrical power output (W) observations",
+            "provenance": "Illustrative",
+            "sourceUrl": null
+          },
+          {
+            "id": "ev-highway-energy",
+            "label": "Illustrative electric vehicle highway speed (km/h) vs. energy consumption (Wh/km) aerodynamic-drag curve and telemetry points",
+            "provenance": "Illustrative",
+            "sourceUrl": null
+          }
+        ],
+        "objectives": [
+          "Interpret supervised ML models as parameterized functions mapping inputs to outputs on labeled coordinate axes.",
+          "Compute and interpret slope with dimensional units (unit(y) / unit(x)) and recognize zero, negative, and undefined vertical slopes.",
+          "Distinguish average rate of change (secant slope) over an interval [x0, x0 + h] from local sensitivity as h shrinks toward zero.",
+          "Evaluate linear fits geometrically using vertical residuals, MSE, and MAE, explaining why zero signed residual sum does not imply a good fit.",
+          "Identify monotonicity, kinks, saturation, axis-scale illusions, and extrapolation risks on ML function plots in matplotlib and plotly."
+        ],
+        "syllabusTags": [
+          "FUNCTIONS",
+          "SLOPE",
+          "SECANT",
+          "RESIDUALS",
+          "MSE",
+          "MATPLOTLIB",
+          "PLOTLY"
+        ],
+        "hasNotebook": true,
+        "visualIds": [
+          "linear-fit-residuals",
+          "secant-slope-on-curve",
+          "ml-nonlinear-families"
+        ]
+      }
+    },
+    {
+      "folder": "B2-python-essentials-review",
+      "meta": {
+        "schemaVersion": 1,
+        "id": "B2",
+        "slug": "python-essentials-review",
+        "title": "Python essentials review (functions, comprehensions, classes, files, debugging)",
+        "track": "B",
+        "trackTitle": "Python for data",
+        "studyOrder": 3,
+        "category": "P",
+        "source": "S",
+        "status": "ready",
+        "prerequisites": [
+          "B1",
+          "A1"
+        ],
+        "estimatedReadingMinutes": 60,
+        "estimatedPracticeMinutes": 160,
+        "datasets": [
+          {
+            "id": "ml-lookup-complexity",
+            "label": "Illustrative empirical lookup latency benchmark comparing Python list linear scan O(N) vs. set/dict hash lookup O(1) across vocabulary sizes up to 100k tokens",
+            "provenance": "Illustrative",
+            "sourceUrl": null
+          },
+          {
+            "id": "weather-station-logs",
+            "label": "Illustrative multi-station meteorological CSV/JSON sensor logs containing valid readings, missing fields, and corrupted entries for pipeline and class exercises",
+            "provenance": "Illustrative",
+            "sourceUrl": null
+          }
+        ],
+        "objectives": [
+          "Reason accurately about Python object references, mutability, shallow vs. deep copying, and the mutable default-argument bug.",
+          "Choose the right core data structure (list, tuple, dict, set) by understanding O(1) hash lookup vs. O(N) linear scans in ML preprocessing.",
+          "Write clean, typed functions, comprehensions, and memory-efficient generator expressions.",
+          "Build minimal Python classes implementing __init__, __len__, __getitem__, and __call__ as the exact foundation for PyTorch Dataset and nn.Module.",
+          "Read and write CSV/JSON files safely with context managers and pathlib, and debug failures systematically using tracebacks, assertions, and breakpoints."
+        ],
+        "syllabusTags": [
+          "PYTHON",
+          "DATA STRUCTURES",
+          "OOP",
+          "FILE IO",
+          "DEBUGGING",
+          "MATPLOTLIB",
+          "PLOTLY"
+        ],
+        "hasNotebook": true,
+        "visualIds": [
+          "list-vs-set-lookup-scaling",
+          "python-reference-aliasing",
+          "container-operation-cost-matrix"
+        ]
+      }
+    }
+  ]
 }

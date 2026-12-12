@@ -166,14 +166,30 @@ Use GitHub-style alert callouts rendered by DailyOS as `border-left: 2px solid v
 | `> [!DEFINITION]` | `DEFINITION` | Formal mathematical or algorithmic definition / key theorem. |
 | `> [!MISTAKE]` | `COMMON TRAP` | Frequent conceptual misconception or numerical pitfall. |
 | `> [!IOAI]` | `IOAI CONTEXT` | How the concept manifests in IOAI tasks, constraints, or contest tradeoffs. |
+| `> [!PREDICT]` | `PAUSE & PREDICT` | Visible exercise, question, or code snippet placed directly above `<details><summary>Reveal Answer</summary>`. |
 
-**Optional Pause & Predict** (maximum **1–2** per lesson, collapsed by default so reading remains uninterrupted):
+**Pause & Predict Rule** (maximum **1–2** per lesson):
+- The **exercise / question / code snippet MUST remain always visible** above the toggle using `> [!PREDICT]`, followed immediately by `<details><summary>Reveal Answer</summary>...</details>`.
+- **ONLY the answer goes inside `<details>`**. Never hide the exercise, question, or code snippet itself inside `<details>`.
+
 ```markdown
-<details>
-<summary>Pause & Predict: What happens to the residual sum when slope m doubles?</summary>
+> [!PREDICT]
+> What happens to the vertical residuals when slope $m$ doubles on $\hat{y} = mx + b$?
 
-Write down your prediction before expanding: doubling $m$ pivots the line around $(0, b)$...
+<details>
+<summary>Reveal Answer</summary>
+
+Doubling $m$ pivots the line around $(0, b)$, increasing $|\hat{y}_i - y_i|$ wherever the original slope already overshot $y_i$.
 </details>
+```
+
+**Native Notebook Checkpoints** (`sections 2–5` interleaved practice):
+- Blockquotes starting with `> **▶ Notebook Checkpoint N (...) — Title**` are officially supported native checkpoint blocks.
+- The DailyOS Monochrome Lesson Reader renders them as dedicated `.lesson-checkpoint` cards with an inline `Download .ipynb` button so learners can launch or download the lesson notebook right at the checkpoint.
+
+```markdown
+> **▶ Notebook Checkpoint 1 (5 min) — Run & Observe Residuals**
+> Open `exercises.ipynb` and run Cell 2 to inspect how changing `m` shifts each vertical residual.
 ```
 
 ### 4.5 Mastery Check Format (`## 7. Mastery Check`)

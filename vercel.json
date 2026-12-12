@@ -1,4 +1,10 @@
 {
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "crons": [
+    {
+      "path": "/api/gamification/weekly-close",
+      "schedule": "59 23 * * 0"
+    }
+  ]
 }

@@ -1,0 +1,331 @@
+{
+  "folder": "B2-python-essentials-review",
+  "meta": {
+    "schemaVersion": 1,
+    "id": "B2",
+    "slug": "python-essentials-review",
+    "title": "Python essentials review (functions, comprehensions, classes, files, debugging)",
+    "track": "B",
+    "trackTitle": "Python for data",
+    "studyOrder": 3,
+    "category": "P",
+    "source": "S",
+    "status": "ready",
+    "prerequisites": [
+      "B1",
+      "A1"
+    ],
+    "estimatedReadingMinutes": 60,
+    "estimatedPracticeMinutes": 160,
+    "datasets": [
+      {
+        "id": "ml-lookup-complexity",
+        "label": "Illustrative empirical lookup latency benchmark comparing Python list linear scan O(N) vs. set/dict hash lookup O(1) across vocabulary sizes up to 100k tokens",
+        "provenance": "Illustrative",
+        "sourceUrl": null
+      },
+      {
+        "id": "weather-station-logs",
+        "label": "Illustrative multi-station meteorological CSV/JSON sensor logs containing valid readings, missing fields, and corrupted entries for pipeline and class exercises",
+        "provenance": "Illustrative",
+        "sourceUrl": null
+      }
+    ],
+    "objectives": [
+      "Reason accurately about Python object references, mutability, shallow vs. deep copying, and the mutable default-argument bug.",
+      "Choose the right core data structure (list, tuple, dict, set) by understanding O(1) hash lookup vs. O(N) linear scans in ML preprocessing.",
+      "Write clean, typed functions, comprehensions, and memory-efficient generator expressions.",
+      "Build minimal Python classes implementing __init__, __len__, __getitem__, and __call__ as the exact foundation for PyTorch Dataset and nn.Module.",
+      "Read and write CSV/JSON files safely with context managers and pathlib, and debug failures systematically using tracebacks, assertions, and breakpoints."
+    ],
+    "syllabusTags": [
+      "PYTHON",
+      "DATA STRUCTURES",
+      "OOP",
+      "FILE IO",
+      "DEBUGGING",
+      "MATPLOTLIB",
+      "PLOTLY"
+    ],
+    "hasNotebook": true,
+    "visualIds": [
+      "list-vs-set-lookup-scaling",
+      "python-reference-aliasing",
+      "container-operation-cost-matrix"
+    ]
+  },
+  "lessonMarkdown": "# B2 — Python Essentials Review (Functions, Comprehensions, Classes, Files, Debugging)\n\n> **How to study this lesson (read first)**: Download and open `exercises.ipynb` beside this page **right now**. Alternate between 5 minutes of reading/visuals and running the matching **`▶ Notebook Checkpoint`** cell—never read the whole page before coding.\n\n---\n\n## 1. Motivation\n\nYou already know basic Python (`if`, `for`, functions). So we will **not** repeat introductory syntax. Instead, we target the **five Python mechanics** that silently break real ML pipelines, PyTorch models, and IOAI competition code:\n\n1. **Reference aliasing & mutable defaults**: copying `val_rows = train_rows` silently mutates your training set.\n2. **Slow containers**: checking `token in vocab_list` inside a loop takes minutes instead of milliseconds.\n3. **PyTorch-style classes (`__len__`, `__getitem__`, `__call__`)**: writing a tiny class today makes PyTorch `Dataset` and `nn.Module` (`D7`) feel completely natural.\n4. **Safe file parsing (`csv`, `json`, `pathlib`)**: handling dirty rows without crashing or hiding bugs.\n5. **Fast debugging**: reading tracebacks bottom-up and catching mistakes early with `assert`.\n\n> [!IOAI]\n> The IOAI 2027 syllabus lists **Python Basics** as a **Practice (`P`)** prerequisite. Mastering these 5 habits now prevents hours of mysterious bugs in NumPy (`B3`), pandas (`B6`), and PyTorch (`D6`–`D7`).\n\n---\n\n## 2. Visual Intuition\n\n### 2.1 Why `set` Crushes `list` on Large Datasets\n\nDrag the **Queries `Q`** slider below (thousands of membership checks `token in vocab`). Compare scanning a `list` linearly ($O(Q \\cdot N)$) against looking up a `set` or `dict` hash table ($O(Q)$).\n\n::visual[list-vs-set-lookup-scaling]\n\nNotice the dramatic difference:\n- The red **`list` line** climbs linearly with vocabulary size $N$—at $N = 80{,}000$, checking thousands of tokens can stall for seconds or minutes.\n- The green **`set` / `dict` line** stays flat on the floor regardless of $N$, because hashing jumps directly to the item in $O(1)$ average time.\n\n### 2.2 Python Variables Are Name Tags, Not Boxes\n\nWhen you write `val_rows = train_rows`, Python does **not** copy the data. It sticks a second name tag onto the **exact same list in memory**:\n\n::visual[python-reference-aliasing]\n\n> [!INTUITION]\n> Think of a variable as a **sticky note pointing to a folder**. `b = a` adds a second sticky note to the same folder. Even `a.copy()` only copies the *outer* list—inner lists are still shared! Only `copy.deepcopy(a)` creates a completely independent nested copy.\n\n<details>\n<summary>Pause &amp; Predict: The 2D list multiplication trap</summary>\n\nWhat does this print?\n```python\ngrid = [[0, 0]] * 3\ngrid[0][1] = 7\nprint(grid)\n```\n**Answer**: `[[0, 7], [0, 7], [0, 7]]`—all three rows changed because `* 3` repeated the **same inner list reference** three times! Always use a comprehension: `[[0, 0] for _ in range(3)]`.\n\n</details>\n\n> **▶ Notebook Checkpoint 0 (2 min — Run & Observe)**\n> Open `exercises.ipynb` and run **Warm-Up 0**. Watch aliasing (`b = a`), shallow copy (`a.copy()`), and `[[0, 0]] * 3` mutate data right in front of your eyes!\n\n---\n\n## 3. Theory\n\nWe cover the remaining mechanics in **three short cycles**, each followed immediately by a guided exercise and `assert` check in `exercises.ipynb`.\n\n### Cycle 1 — Safe Functions, Mutable Defaults, and Deep Copying\n\n> [!DEFINITION]\n> **Mutable Default Argument Trap**: In `def add_score(x, buf=[]):`, Python creates the `[]` list **once when `def` runs**, not on every function call. Every call without an explicit `buf` mutates the *same* list!\n\nAlways use `None` as the sentinel default:\n\n```python\ndef append_fold_score(score: float, scores: list[float] | None = None) -> list[float]:\n    if scores is None:\n        scores = []\n    scores.append(score)\n    return scores\n```\n\nAnd whenever you clone nested lists or lists-of-dicts (like train/val records), use **`copy.deepcopy(records)`** instead of `.copy()`.\n\n> **▶ Notebook Checkpoint 1 (6 min — Guided Fill-in + Auto-Test)**\n> Go to **Exercise 1** in `exercises.ipynb`. Complete the three short bug-free helpers (`append_fold_score`, `make_zero_grid`, `safe_scale_records`) and run **Check 1** until you see `✅ Exercise 1 PASSED!`.\n\n### Cycle 2 — Choosing Containers, Defensive CSV Parsing & Leakage Checks\n\nCompare Python's four core containers at a glance (`0` = unsupported, `1` = $O(N)$ slow, `2` = $O(1)$ amortized, `3` = $O(1)$ fast):\n\n::visual[container-operation-cost-matrix]\n\nFour practical rules:\n- **`list`**: ordered items, fast `xs[i]` and `.append(x)`—never use `x in big_list` inside a loop.\n- **`tuple`**: fixed immutable records (`(x, y)`, shapes `(32, 3, 224, 224)`).\n- **`dict`** & **`set`**: instant $O(1)$ key/membership lookups. Checking train/val data leakage takes one fast line: `set(train_ids) & set(val_ids)`.\n- **Generators & `zip(..., strict=True)`**: `(x * x for x in big)` uses $O(1)$ RAM instead of materializing a giant list; `zip(a, b, strict=True)` crashes loudly if two lists have mismatched lengths instead of silently dropping data.\n\nFor **safe file I/O**:\n- Always use `with path.open(\"r\", encoding=\"utf-8\") as f:` (closes the file automatically).\n- `csv.DictReader` gives every row as a dict of **strings**—parse floats inside a narrow `try / except (ValueError, KeyError, TypeError)` block and **count every skipped row** (never write `except: pass`!).\n- Wrap clean rows in `@dataclass(frozen=True)` so every record is readable and immutable.\n\n> **▶ Notebook Checkpoint 2 (10 min — Guided Fill-in + Auto-Test)**\n> Go to **Exercise 2** in `exercises.ipynb`. Implement `parse_weather_csv`, `summarize_by_station`, and `check_split_leakage` (following `# Step 1..3`), then run **Check 2** until it prints `✅ Exercise 2 PASSED!`.\n\n### Cycle 3 — Minimal Classes for PyTorch (`__len__`, `__getitem__`, `__call__`)\n\nYou do not need giant OOP hierarchies for IOAI. You only need **four special (\"dunder\") methods** that scikit-learn and PyTorch rely on everywhere:\n\n| Method | Triggered by | What PyTorch / ML Uses It For |\n|---|---|---|\n| `__init__(self, ...)` | `Obj(...)` | Save settings, file paths, or fitted statistics |\n| `__len__(self)` | `len(ds)` | Tell `DataLoader` how many samples exist |\n| `__getitem__(self, idx)` | `ds[idx]` | Return one `(features, target)` sample |\n| `__call__(self, x)` | `scaler(x)` or `model(x)` | Run a transform or neural network like a function |\n\nAnd for **fast debugging** under contest pressure:\n1. Read tracebacks **from the bottom line up** (error type + message first, then your line of code).\n2. Add `assert` checks right after loading/splitting data (`assert len(train) > 0`, `assert len(train_ids & val_ids) == 0`).\n3. Use VS Code **Debug Cell** (red breakpoint) to inspect variables live instead of guessing.\n\n> **▶ Notebook Checkpoint 3 (8 min — Build It + Auto-Test)**\n> Go to **Exercise 3** in `exercises.ipynb`. Complete `MinMaxScaler1D` (`fit` + `__call__`) and `WeatherDataset` (`__len__` + `__getitem__`), then run **Check 3** until you see `✅ Exercise 3 PASSED!`.\n\n---\n\n## 4. Worked Examples\n\n### Example 1 — Tracing Alias vs. Shallow Copy vs. Deep Copy\n\n```python\nraw = [[\"ST-01\", 20.0], [\"ST-02\", 25.0]]\nalias = raw\nshallow = raw.copy()\ndeep = copy.deepcopy(raw)\nalias[0][1] = 99.0\nshallow.append([\"ST-03\", 18.0])\n```\n\n| Variable | Value After Both Lines | Why |\n|---|---|---|\n| `raw` | `[['ST-01', 99.0], ['ST-02', 25.0]]` | `alias` pointed to the exact same outer & inner lists |\n| `shallow` | `[['ST-01', 99.0], ['ST-02', 25.0], ['ST-03', 18.0]]` | New outer list (so `append` stayed local), **shared** inner list (so `99.0` leaked!) |\n| `deep` | `[['ST-01', 20.0], ['ST-02', 25.0]]` | Completely independent nested copy |\n\n### Example 2 — Exact Speedup of `set` Over `list`\n\nChecking $Q = 200{,}000$ tokens against a vocabulary of $N = 80{,}000$ words:\n- **`list`**: average $N/2 = 40{,}000$ comparisons per query $\\implies 200{,}000 \\times 40{,}000 = 8 \\times 10^9$ comparisons ($\\approx 2$–$3\\text{ minutes}$).\n- **`set`**: $80{,}000$ hashes to build + $200{,}000$ $O(1)$ lookups $= 2.8 \\times 10^5$ operations ($\\approx 0.03\\text{ seconds}$ — over **$28{,}000\\times$ fewer operations**).\n\n---\n\n## 5. Code & Plotting\n\nWhen two curves differ by $100\\times$–$1000\\times$ (like `list` vs. `set` lookup times), a **linear** y-axis squashes the fast curve flat against $y = 0$, whereas a **logarithmic** y-axis (`yaxis_type=\"log\"` in `plotly`) lets you read both curves clearly at once:\n\n```python\n# Static linear plot in matplotlib\nfig, ax = plt.subplots(figsize=(7.8, 4.5))\nax.plot(vocab_sizes, list_times, marker=\"o\", color=\"crimson\", label=\"list O(Q*N)\")\nax.plot(vocab_sizes, set_times, marker=\"s\", color=\"seagreen\", label=\"set O(Q)\")\n\n# Interactive log-scale plot in plotly\npfig = go.Figure()\npfig.add_trace(go.Scatter(x=vocab_sizes, y=list_times, mode=\"lines+markers\", name=\"list O(Q*N)\"))\npfig.add_trace(go.Scatter(x=vocab_sizes, y=set_times, mode=\"lines+markers\", name=\"set O(Q)\"))\npfig.update_layout(yaxis_type=\"log\", template=\"plotly_dark\")\n```\n\n> **▶ Notebook Checkpoints 4 & 5 (12 min — Guided `matplotlib` & `plotly` Labs)**\n> Go to **Exercises 4 and 5** in `exercises.ipynb`. The timing helper is already wired up—benchmark `list` vs. `set` live on your own machine, plot the linear comparison in `matplotlib` and the log-scale comparison in `plotly`, then finish with **Restart & Run All**!\n\n---\n\n## 6. Common Mistakes & Contest Traps\n\n> [!MISTAKE]\n> **Mutable default arguments (`def f(x, acc=[])`)**: Silently leaks state from fold 1 into fold 2. Always default to `None`.\n\n> [!MISTAKE]\n> **Shallow copying nested lists/dicts**: `.copy()` does not isolate inner containers. Use `copy.deepcopy()` or `@dataclass(frozen=True)`.\n\n> [!MISTAKE]\n> **Silent truncation with `zip(a, b)`**: Always use `zip(a, b, strict=True)` so mismatched prediction/label lengths fail immediately.\n\n> [!MISTAKE]\n> **Swallowing errors with `except Exception: pass`**: Silently hides typos and corrupts your dataset. Catch specific exceptions and log skip counts.\n\n> [!MISTAKE]\n> **Membership check on a `list` inside a loop**: `if id in val_list` turns $O(N)$ code into $O(N^2)$. Convert to a `set` before the loop.\n\n---\n\n## 7. Mastery Check\n\n:::check\n- id: q1\n  kind: single-choice\n  prompt: \"Given `def log_loss(val, buf=[]): buf.append(val); return buf`, you call `log_loss(1.2)` and then `log_loss(0.8)`. What does the second call return?\"\n  options:\n    - \"`[0.8]`\"\n    - \"`[1.2, 0.8]`\"\n    - \"`TypeError: missing buf`\"\n    - \"`[1.2]`\"\n  answer: \"`[1.2, 0.8]`\"\n  explanation: \"Default arguments are created once at function definition time, so both calls append to the exact same list object.\"\n- id: q2\n  kind: single-choice\n  prompt: \"You run `a = [[1, 2], [3, 4]]`, `b = a.copy()`, and `b[0][0] = 99`. What is `a[0][0]`?\"\n  options:\n    - \"`1` (because `.copy()` made a deep copy)\"\n    - \"`99` (because `.copy()` is shallow and shares inner lists)\"\n    - \"`IndexError`\"\n    - \"`None`\"\n  answer: \"`99` (because `.copy()` is shallow and shares inner lists)\"\n  explanation: \"`.copy()` only duplicates the outer list; both `a[0]` and `b[0]` point to the same inner list in RAM.\"\n- id: q3\n  kind: single-choice\n  prompt: \"You have `train_ids` (50k items) and `val_ids` (10k items) as lists. What is the fastest clean check for zero train/val data leakage?\"\n  options:\n    - \"`assert all(x not in val_ids for x in train_ids)`\"\n    - \"`assert len(set(train_ids) & set(val_ids)) == 0`\"\n    - \"`assert train_ids != val_ids`\"\n    - \"`assert len(train_ids) + len(val_ids) == 60000`\"\n  answer: \"`assert len(set(train_ids) & set(val_ids)) == 0`\"\n  explanation: \"Set intersection runs in $O(N + M)$ via hashing, whereas checking `x not in val_ids` inside a loop is $O(N \\\\cdot M)$.\"\n- id: q4\n  kind: single-choice\n  prompt: \"Why is `zip(y_true, y_pred, strict=True)` safer than plain `zip(y_true, y_pred)` when computing metrics?\"\n  options:\n    - \"It runs 10x faster.\"\n    - \"It raises ValueError immediately if lengths differ instead of silently truncating.\"\n    - \"It converts strings to floats automatically.\"\n    - \"It sorts both lists first.\"\n  answer: \"It raises ValueError immediately if lengths differ instead of silently truncating.\"\n  explanation: \"Plain `zip` stops quietly at the shorter list, hiding dropped batches or misaligned targets.\"\n- id: q5\n  kind: short-answer\n  prompt: \"Which two dunder methods must a dataset class implement so `len(ds)` and `ds[i]` work (matching PyTorch `Dataset`)? Format: `__method1__, __method2__`\"\n  answer: \"__len__, __getitem__\"\n  explanation: \"`__len__` powers `len(ds)` and `__getitem__` powers `ds[i]`—the exact two methods PyTorch's `Dataset` requires.\"\n:::\n\n### Explain It in 3 Sentences\n> In three crisp sentences, explain (1) why Python's reference semantics make aliasing and mutable default arguments dangerous in ML pipelines, (2) why membership lookups must use sets/dicts rather than lists on large datasets, and (3) how `__len__` and `__getitem__` prepare you directly for PyTorch Datasets.\n",
+  "visuals": {
+    "schemaVersion": 1,
+    "visuals": [
+      {
+        "id": "list-vs-set-lookup-scaling",
+        "title": "MEMBERSHIP LOOKUP SCALING: LIST O(N) VS. SET HASH O(1)",
+        "caption": "Illustrative time (ms) required to perform $Q$ membership checks (`token in vocab`) against a vocabulary of size $N$ (thousands). Linear scanning in a `list` scales as $O(Q \\cdot N)$ and quickly causes competition timeouts, whereas a `set` or `dict` hash table stays flat at $O(Q)$.",
+        "datasetRef": "ml-lookup-complexity",
+        "kind": "coordinate-plot",
+        "axes": {
+          "xLabel": "Vocabulary Size N (thousands of items)",
+          "yLabel": "Total Lookup Time (ms)",
+          "xDomain": [
+            0,
+            100
+          ],
+          "yDomain": [
+            0,
+            420
+          ],
+          "showGrid": true
+        },
+        "controls": [
+          {
+            "param": "queriesK",
+            "label": "Queries Q (thousands)",
+            "type": "slider",
+            "min": 1,
+            "max": 8,
+            "step": 1,
+            "default": 4
+          }
+        ],
+        "series": [
+          {
+            "id": "list-measured",
+            "type": "scatter",
+            "label": "Illustrative List Samples (Q=4k)",
+            "colorToken": "text",
+            "points": [
+              [
+                10,
+                39
+              ],
+              [
+                25,
+                96
+              ],
+              [
+                40,
+                151
+              ],
+              [
+                60,
+                229
+              ],
+              [
+                80,
+                305
+              ],
+              [
+                95,
+                362
+              ]
+            ]
+          },
+          {
+            "id": "list-scan",
+            "type": "line",
+            "label": "list (`x in lst`): O(Q * N)",
+            "colorToken": "neg",
+            "expression": "0.95 * queriesK * x"
+          },
+          {
+            "id": "set-hash",
+            "type": "line",
+            "label": "set / dict (`x in s`): O(Q)",
+            "colorToken": "accent",
+            "expression": "0.25 * queriesK"
+          }
+        ]
+      },
+      {
+        "id": "python-reference-aliasing",
+        "title": "PYTHON VARIABLE BINDING: ALIASING VS. INDEPENDENT COPY",
+        "caption": "Assignment (`val_rows = train_rows`) binds a second name to the exact same mutable object in heap memory—mutating `val_rows` silently corrupts `train_rows`. Only `copy.deepcopy()` allocates an independent nested object graph.",
+        "datasetRef": "weather-station-logs",
+        "kind": "diagram-flow",
+        "config": {
+          "direction": "LR",
+          "showEdgeLabels": true
+        },
+        "nodes": [
+          {
+            "id": "name-a",
+            "label": "train_rows",
+            "sublabel": "Name Binding",
+            "tone": "default"
+          },
+          {
+            "id": "name-b",
+            "label": "val_rows = train_rows",
+            "sublabel": "Alias (No Copy!)",
+            "tone": "warn"
+          },
+          {
+            "id": "heap-shared",
+            "label": "Heap Object #1",
+            "sublabel": "[[18.2, 60], ...]",
+            "tone": "warn"
+          },
+          {
+            "id": "name-c",
+            "label": "clean = deepcopy(...)",
+            "sublabel": "Safe Clone",
+            "tone": "accent"
+          },
+          {
+            "id": "heap-clone",
+            "label": "Heap Object #2",
+            "sublabel": "Independent Copy",
+            "tone": "accent"
+          }
+        ],
+        "edges": [
+          {
+            "from": "name-a",
+            "to": "heap-shared",
+            "label": "points to",
+            "style": "solid"
+          },
+          {
+            "from": "name-b",
+            "to": "heap-shared",
+            "label": "SAME address!",
+            "style": "dashed"
+          },
+          {
+            "from": "heap-shared",
+            "to": "name-c",
+            "label": "copy.deepcopy",
+            "style": "solid"
+          },
+          {
+            "from": "name-c",
+            "to": "heap-clone",
+            "label": "new address",
+            "style": "solid"
+          }
+        ]
+      },
+      {
+        "id": "container-operation-cost-matrix",
+        "title": "CORE PYTHON CONTAINER COST MATRIX (0=N/A, 1=O(N), 2=O(1)*, 3=O(1))",
+        "caption": "Average-case operational support and time complexity across Python's four core containers (`*` = amortized $O(1)$). Notice the stark asymmetry: `list` excels at positional indexing and end-append, whereas `set` and `dict` dominate membership (`in`) and deletion.",
+        "datasetRef": "ml-lookup-complexity",
+        "kind": "heatmap-matrix",
+        "config": {
+          "rowLabels": [
+            "list",
+            "tuple",
+            "dict",
+            "set"
+          ],
+          "colLabels": [
+            "Index/Key",
+            "in Check",
+            "Add End",
+            "Ins Front",
+            "Delete"
+          ],
+          "colorScale": "sage",
+          "showValues": true,
+          "valueFormat": "0"
+        },
+        "matrix": [
+          [
+            3,
+            1,
+            2,
+            1,
+            1
+          ],
+          [
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            3,
+            2,
+            0,
+            3
+          ],
+          [
+            0,
+            3,
+            2,
+            0,
+            3
+          ]
+        ]
+      }
+    ]
+  },
+  "solutionsMarkdown": "# Solutions — B2: Python Essentials Review\n\n> Paired 1-to-1 with `exercises.ipynb`. Try every exercise and run its `Check` cell before inspecting the reference implementations below.\n\n---\n\n## Exercise 1 — Fix Aliasing & Mutable Defaults\n\n### Reference Python Implementation\n```python\nimport copy\n\n\ndef append_fold_score(score: float, scores: list[float] | None = None) -> list[float]:\n    if scores is None:\n        scores = []\n    scores.append(score)\n    return scores\n\n\ndef make_zero_grid(rows: int, cols: int) -> list[list[float]]:\n    return [[0.0 for _ in range(cols)] for _ in range(rows)]\n\n\ndef safe_scale_records(records: list[dict], factor: float) -> list[dict]:\n    cloned = copy.deepcopy(records)\n    for rec in cloned:\n        rec[\"temp_c\"] = round(rec[\"temp_c\"] * factor, 3)\n    return cloned\n```\n\n### Expected Output\n- `Check 1` prints `✅ Exercise 1 PASSED!`.\n\n---\n\n## Exercise 2 — Defensive CSV Parsing, Station Summary & Leakage Check\n\n### Reference Python Implementation\n```python\ndef parse_weather_csv(csv_text: str) -> tuple[list[WeatherSample], int]:\n    samples: list[WeatherSample] = []\n    skipped = 0\n    reader = csv.DictReader(io.StringIO(csv_text.strip()))\n    for row in reader:\n        if (row.get(\"valid_flag\") or \"\").strip() != \"1\":\n            skipped += 1\n            continue\n        try:\n            temp = float(row[\"temp_c\"])\n            hum = float(row[\"humidity_pct\"])\n            sid = row[\"station_id\"].strip()\n            if not sid:\n                raise ValueError(\"Empty station_id\")\n        except (ValueError, KeyError, TypeError):\n            skipped += 1\n            continue\n        samples.append(WeatherSample(station_id=sid, temp_c=temp, humidity_pct=hum))\n    return samples, skipped\n\n\ndef summarize_by_station(samples: list[WeatherSample]) -> dict[str, dict[str, float]]:\n    grouped: dict[str, list[WeatherSample]] = defaultdict(list)\n    for s in samples:\n        grouped[s.station_id].append(s)\n\n    return {\n        sid: {\n            \"count\": len(items),\n            \"mean_temp_c\": round(sum(x.temp_c for x in items) / len(items), 2),\n            \"mean_humidity_pct\": round(sum(x.humidity_pct for x in items) / len(items), 2),\n        }\n        for sid, items in sorted(grouped.items())\n    }\n\n\ndef check_split_leakage(train_ids: list[str], val_ids: list[str]) -> set[str]:\n    return set(train_ids) & set(val_ids)\n```\n\n### Expected Output\n- `Check 2` prints `✅ Exercise 2 PASSED!` with `ST-A: mean_temp_c=20.0`, `ST-B: mean_humidity_pct=73.0`, `ST-C: count=2`.\n\n---\n\n## Exercise 3 — PyTorch-Style `WeatherDataset` & Callable `MinMaxScaler1D`\n\n### Reference Python Implementation\n```python\nclass MinMaxScaler1D:\n    def __init__(self) -> None:\n        self.min_val: float | None = None\n        self.max_val: float | None = None\n\n    def fit(self, values: list[float]) -> \"MinMaxScaler1D\":\n        if not values:\n            raise ValueError(\"Cannot fit on empty sequence.\")\n        self.min_val = min(values)\n        self.max_val = max(values)\n        return self\n\n    def __call__(self, x: float) -> float:\n        if self.min_val is None or self.max_val is None:\n            raise RuntimeError(\"Scaler must be fitted before calling.\")\n        span = self.max_val - self.min_val\n        if span == 0.0:\n            return 0.0\n        return (x - self.min_val) / span\n\n\nclass WeatherDataset:\n    def __init__(self, samples: list[WeatherSample], temp_transform=None) -> None:\n        self._samples = tuple(samples)\n        self._temp_transform = temp_transform\n\n    def __len__(self) -> int:\n        return len(self._samples)\n\n    def __getitem__(self, idx: int) -> tuple[float, float]:\n        rec = self._samples[idx]\n        t = self._temp_transform(rec.temp_c) if self._temp_transform else rec.temp_c\n        return (t, rec.humidity_pct)\n```\n\n### Expected Output\n- `Check 3` prints `✅ Exercise 3 PASSED!`, with `len(ds) == 6`, min sample scaled to `0.0`, and max sample scaled to `1.0`.\n\n---\n\n## Exercise 4 — `matplotlib` Empirical `list` vs. `set` Benchmark\n\n### Reference Python Implementation\n```python\nlist_times: list[float] = []\nset_times: list[float] = []\n\nfor n in vocab_sizes:\n    v_list = [f\"tok_{i}\" for i in range(n)]\n    v_set = set(v_list)\n    lt = benchmark_membership_ms(v_list, queries)\n    st = benchmark_membership_ms(v_set, queries)\n    list_times.append(lt)\n    set_times.append(st)\n    print(f\"N={n:>6d} | list={lt:>7.2f} ms | set={st:>6.3f} ms | speedup={lt / max(st, 1e-6):>6.1f}x\")\n\nfig, ax = plt.subplots(figsize=(8, 4.5))\nax.plot(vocab_sizes, list_times, marker=\"o\", color=\"crimson\", linewidth=1.8, label=\"list (`in`) — O(Q*N)\")\nax.plot(vocab_sizes, set_times, marker=\"s\", color=\"seagreen\", linewidth=1.8, label=\"set (`in`) — O(Q)\")\nax.set_title(\"Empirical Membership Benchmark: list vs. set (3,000 Queries)\")\nax.set_xlabel(\"Vocabulary Size N (tokens)\")\nax.set_ylabel(\"Median Lookup Time (ms)\")\nax.grid(True, linestyle=\":\", alpha=0.6)\nax.legend()\nplt.tight_layout()\nplt.show()\n```\n\n### Expected Plot Geometry\n- Red `list` curve rises linearly across $N$, while green `set` curve stays pinned near `0 ms` (100×–1000× speedup).\n\n---\n\n## Exercise 5 — `plotly` Interactive Log-Scale Comparison\n\n### Reference Python Implementation\n```python\nimport plotly.graph_objects as go\n\nfig = go.Figure()\nfig.add_trace(\n    go.Scatter(\n        x=vocab_sizes, y=list_times, mode=\"lines+markers\", name=\"list (`in`) — O(Q*N)\",\n        hovertemplate=\"N=%{x:,}<br>list=%{y:.3f} ms<extra></extra>\",\n    )\n)\nfig.add_trace(\n    go.Scatter(\n        x=vocab_sizes, y=set_times, mode=\"lines+markers\", name=\"set (`in`) — O(Q)\",\n        hovertemplate=\"N=%{x:,}<br>set=%{y:.3f} ms<extra></extra>\",\n    )\n)\nfig.update_layout(\n    title=\"Python Membership Lookup Scaling: list vs. set (Log Y-Axis)\",\n    xaxis_title=\"Vocabulary Size N (tokens)\",\n    yaxis_title=\"Median Lookup Time (ms, log scale)\",\n    yaxis_type=\"log\",\n    template=\"plotly_dark\",\n)\nfig.show()\n```\n\n### Expected Plot Geometry\n- Log-scale y-axis shows both curves cleanly separated by 2–3 orders of magnitude across all vocabulary sizes.\n",
+  "review": {
+    "schemaVersion": 1,
+    "lessonId": "B2",
+    "intervalsDays": [
+      1,
+      3,
+      7,
+      14
+    ],
+    "explainInThreeSentencesPrompt": "In three crisp sentences, explain (1) why Python's reference semantics make aliasing and mutable default arguments dangerous in ML pipelines, (2) why membership lookups must use sets/dicts rather than lists on large datasets, and (3) how __len__ and __getitem__ prepare you directly for PyTorch Datasets.",
+    "cards": [
+      {
+        "id": "B2-c1",
+        "type": "code-trace",
+        "prompt": "What does calling `append_metric(0.8)` followed by `append_metric(0.9)` return if defined as `def append_metric(x, history=[]): history.append(x); return history`?",
+        "answer": "First call returns `[0.8]`; second call returns `[0.8, 0.9]`! Default argument expressions are evaluated **once** at function definition time, so every call without an explicit `history` mutates the exact same list object. Always use `history=None` and initialize `if history is None: history = []`.",
+        "hint": "Remember when Python evaluates default parameter values."
+      },
+      {
+        "id": "B2-c2",
+        "type": "trap",
+        "prompt": "You create a 2D list with `grid = [[0] * 3] * 2` and then set `grid[0][1] = 9`. What is `grid` now, and how should you have created it?",
+        "answer": "`grid` becomes `[[0, 9, 0], [0, 9, 0]]` because `[[0] * 3] * 2` duplicates the **reference** to the same inner list twice. Create independent rows using a comprehension: `grid = [[0] * 3 for _ in range(2)]`.",
+        "hint": "Does list multiplication clone nested mutable objects or copy references?"
+      },
+      {
+        "id": "B2-c3",
+        "type": "calculation",
+        "prompt": "Checking `token in vocab_list` scans $N = 50{,}000$ entries linearly on average ($25{,}000$ comparisons per miss/hit). If you query $Q = 100{,}000$ tokens, roughly how many string comparisons does `list` perform vs. converting to `set` once ($O(N)$ build + $O(1)$ per query)?",
+        "answer": "Using a `list` performs $\\sim 2.5 \\times 10^9$ comparisons (tens of seconds or minutes). Converting once to a `set` takes $50{,}000$ hashes + $100{,}000$ lookups $\\approx 1.5 \\times 10^5$ operations—over **$10{,}000\\times$ fewer operations**.",
+        "hint": "Compare $Q \\times (N/2)$ against $N + Q$."
+      },
+      {
+        "id": "B2-c4",
+        "type": "conceptual",
+        "prompt": "What is the key memory difference between `[x * x for x in range(10_000_000)]` and `(x * x for x in range(10_000_000))`?",
+        "answer": "The list comprehension materializes all 10 million integers simultaneously in RAM (~80+ MB). The generator expression evaluates lazily one element at a time using $O(1)$ memory, making it ideal inside `sum(...)`, `any(...)`, or streaming huge CSV/JSONL files.",
+        "hint": "Compare eager materialization vs. lazy iteration."
+      },
+      {
+        "id": "B2-c5",
+        "type": "conceptual",
+        "prompt": "Which two dunder methods must a custom Python class implement so that `len(ds)` and `ds[idx]` work—the exact contract required by PyTorch's `torch.utils.data.Dataset`?",
+        "answer": "`__len__(self)` (returns total number of samples) and `__getitem__(self, idx)` (returns the sample or `(features, target)` pair at index `idx`).",
+        "hint": "Think of the built-in length function and square-bracket indexing."
+      },
+      {
+        "id": "B2-c6",
+        "type": "trap",
+        "prompt": "Why is writing `except Exception: pass` inside a data-loading loop considered one of the worst debugging habits in ML competitions?",
+        "answer": "A bare `pass` silently swallows bugs (wrong column names, type mismatches, missing files), letting training proceed on empty or half-corrupted data without raising an alarm. Catch only specific expected exceptions (e.g., `ValueError`), log/count skipped records, and fail loudly on unexpected errors.",
+        "hint": "Ask what happens if a typo breaks every single row of your validation loader."
+      },
+      {
+        "id": "B2-c7",
+        "type": "plot-reading",
+        "prompt": "Looking at `container-operation-cost-matrix`, why does `list` score `2` (amortized $O(1)$) for `Add End` (`append`) but only `1` ($O(N)$) for `Ins Front` (`insert(0, x)`)?",
+        "answer": "Python lists are contiguous arrays of object pointers in memory. Appending at the end simply writes into spare tail capacity, whereas inserting at index `0` must shift all $N$ existing pointers one slot to the right.",
+        "hint": "Picture elements laid out contiguously in memory."
+      }
+    ]
+  },
+  "hasOutline": false,
+  "hasNotebook": true
+}

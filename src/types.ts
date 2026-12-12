@@ -11,26 +11,93 @@ export type ColorName =
   | 'brown'
   | 'gray'
 
+export type TaskPriority = 'low' | 'mid' | 'high'
+export type TaskKind = 'task' | 'study'
+export type TaskType = 'personal' | 'referee' | 'class' | 'dayoff'
+
+export interface Subtask {
+  id: string
+  text: string
+  done: boolean
+}
+
 export interface Task {
   id: string
   title: string
   done: boolean
-  /** Local date the task belongs to, YYYY-MM-DD. */
+  /** Local date the task belongs to, YYYY-MM-DD (start day). */
   date: string
   createdAt: string
+  /** Category of the task. `subject` only applies to `class`. */
+  type?: TaskType
+  /** Optional scheduled start hour on `date`, "HH:MM". */
+  time?: string
+  /** Optional scheduled end hour, "HH:MM" (used to draw time blocks). */
+  endTime?: string
+  priority?: TaskPriority
+  /** Subject / course name (only meaningful when `type === 'class'`). */
+  subject?: string
+  /** @deprecated legacy IOAI link; unused by the UI. */
+  lessonId?: string | null
+  /** @deprecated legacy; superseded by `type`. */
+  kind?: TaskKind
+  /** Optional due date, YYYY-MM-DD (may differ from `date`). */
+  deadline?: string
+  subtasks?: Subtask[]
 }
 export interface TasksFile {
   tasks: Task[]
 }
 
+/** Draft passed to `onAddTask` when creating a task from the UI. */
+export interface TaskDraft {
+  title: string
+  date: string
+  time?: string
+  endTime?: string
+  priority?: TaskPriority
+  subject?: string
+  type?: TaskType
+  deadline?: string
+  subtasks?: Subtask[]
+}
+
 export interface Habit {
   id: string
   name: string
+  /** Optional scheduled day indices (0 = Mon .. 6 = Sun). Defaults to all days when omitted. */
+  days?: number[]
 }
 export interface HabitsFile {
   habits: Habit[]
-  /** weekKey (e.g. "2026-W49") → habitId → [Mon, Tue, Wed, Thu, Fri] */
+  /** weekKey (e.g. "2026-W49") → habitId → up to 7 booleans [Mon..Sun] */
   log: Record<string, Record<string, boolean[]>>
+}
+
+export interface WorkoutExerciseLog {
+  id: string
+  name: string
+  sets: number
+  reps: number
+  weightKg: number
+}
+export interface WorkoutSplit {
+  id: string
+  name: string
+  days: number[] // 0=Mon..6=Sun
+  exercises: string[]
+}
+export interface WorkoutSession {
+  id: string
+  date: string // YYYY-MM-DD
+  title: string
+  splitId?: string
+  exercises: WorkoutExerciseLog[]
+  note: string
+}
+export interface WorkoutsFile {
+  splits: WorkoutSplit[]
+  sessions: WorkoutSession[]
 }
 
 export type EventKind = 'event' | 'exam'
@@ -41,6 +108,8 @@ export interface CalendarEvent {
   date: string
   /** Optional inclusive end date YYYY-MM-DD for multi-day events. */
   endDate?: string
+  /** Optional hour, "HH:MM". */
+  time?: string
   kind: EventKind
 }
 export interface CalendarFile {
@@ -292,4 +361,41 @@ export interface LessonDetailResponse {
   review: ReviewFile | null
   hasOutline: boolean
   hasNotebook: boolean
+}
+
+/** Per-subject notes, stored as markdown keyed by subject name (`personal/subject-notes.json`). */
+export interface SubjectNotesFile {
+  notes: Record<string, string>
+}
+
+export interface TypingKeyStat {
+  typed: number
+  correct: number
+}
+
+export interface TypingSessionRecord {
+  id: string
+  /** ISO timestamp of when the session finished. */
+  at: string
+  wpm: number
+  cps: number
+  /** 0..1 */
+  accuracy: number
+  /** 0..1 (lower variation = higher consistency). */
+  consistency: number
+  durationMs: number
+  charsTyped: number
+  /** Lesson step index the session ran on. */
+  step: number
+}
+
+export interface TypingProgressFile {
+  /** Cumulative per-character stats keyed by the typed character. */
+  keyStats: Record<string, TypingKeyStat>
+  sessions: TypingSessionRecord[]
+  bestWpm: number
+  currentStep: number
+  totalCharsTyped: number
+  /** Daily practice streak. */
+  streak: { lastDate: string | null; count: number }
 }

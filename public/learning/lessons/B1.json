@@ -1,0 +1,363 @@
+{
+  "folder": "B1-workflow-notebooks",
+  "meta": {
+    "schemaVersion": 1,
+    "id": "B1",
+    "slug": "workflow-notebooks",
+    "title": "Workflow: Colab, Kaggle, Jupyter, VS Code with notebooks",
+    "track": "B",
+    "trackTitle": "Python for data",
+    "studyOrder": 1,
+    "category": "P",
+    "source": "S",
+    "status": "ready",
+    "prerequisites": [],
+    "estimatedReadingMinutes": 55,
+    "estimatedPracticeMinutes": 150,
+    "datasets": [
+      {
+        "id": "workflow-runtime-architecture",
+        "label": "Illustrative execution architecture and platform capability scores across Local VS Code, Google Colab, Kaggle Notebooks, and IOAI Offline Contest VMs",
+        "provenance": "Illustrative",
+        "sourceUrl": null
+      },
+      {
+        "id": "cpu-gpu-step-latency",
+        "label": "Illustrative synthetic workload-scale (N) vs. per-step latency (ms) observations comparing CPU and GPU execution with host-to-device overhead",
+        "provenance": "Illustrative",
+        "sourceUrl": null
+      }
+    ],
+    "objectives": [
+      "Distinguish what persists inside a .ipynb JSON file on disk from transient runtime state living in Python kernel RAM.",
+      "Diagnose and eliminate out-of-order cell execution bugs using the Restart & Run All verification invariant.",
+      "Configure local VS Code with an isolated Python virtual environment (venv + ipykernel) and choose appropriately between VS Code, Google Colab, Kaggle, and offline IOAI contest machines.",
+      "Implement reproducible, environment-agnostic Python scripts using pathlib, explicit random seeds, and time.perf_counter() benchmarking.",
+      "Create clean labeled benchmark plots in both matplotlib.pyplot and plotly.graph_objects."
+    ],
+    "syllabusTags": [
+      "JUPYTER",
+      "COLAB",
+      "KAGGLE",
+      "VS CODE",
+      "REPRODUCIBILITY",
+      "MATPLOTLIB",
+      "PLOTLY"
+    ],
+    "hasNotebook": true,
+    "visualIds": [
+      "notebook-kernel-lifecycle",
+      "cpu-vs-gpu-crossover",
+      "environment-capability-matrix"
+    ]
+  },
+  "lessonMarkdown": "# B1 — Workflow: Colab, Kaggle, Jupyter, VS Code with Notebooks\n\n> **How to study this lesson (read first)**: Download and open `exercises.ipynb` in Colab or VS Code **right now**, side by side with this page. Do **not** read the whole page before touching code—stop and run the notebook whenever you see a **`▶ Notebook Checkpoint`** box.\n\n---\n\n## 1. Motivation\n\nIn IOAI and Kaggle contests, many notebooks fail **not** because the AI model is wrong, but because the notebook breaks when the judge runs it from top to bottom on a clean machine:\n\n- A variable you deleted earlier is still alive in memory, so your notebook works on your laptop and crashes with `NameError` during grading.\n- Colab disconnects after 30 minutes idle and wipes every file saved in `/content/`.\n- Your notebook calls `pip install` or downloads a file from Google Drive, which crashes immediately in an **offline** IOAI or Kaggle grading container.\n\n> [!IOAI]\n> On IOAI contest days (two 6-hour sessions), you work inside Jupyter or VS Code on a GPU machine with **no general internet**. Building clean, reproducible notebook habits today saves hours of panic later.\n\n---\n\n## 2. Visual Intuition\n\n### 2.1 File on Disk vs. Live Kernel RAM\n\nLook at the six boxes below. A notebook is **not** one program—it is a split between two separate things:\n\n1. **The `.ipynb` file on disk**: stores your cell text and old printed outputs (just plain JSON text).\n2. **The Python Kernel in RAM**: the live Python process holding all your variables (`x = 10`, loaded datasets, trained weights).\n\n::visual[notebook-kernel-lifecycle]\n\n> [!INTUITION]\n> Think of the `.ipynb` file as a **written recipe** and the Python Kernel as a **live kitchen counter**. Erasing step 1 from the recipe does **not** remove the salt you already poured into the bowl. Only **Restart & Run All** washes the bowl and proves your recipe actually works.\n\n<details>\n<summary>Pause &amp; Predict: What happens when you edit Cell 1 without re-running it?</summary>\n\nSuppose you run:\n- Cell 1: `scale = 2`\n- Cell 2: `adjusted = 10 * scale` (so `adjusted` is `20`)\n- Cell 3: `print(adjusted + scale)`\n\nNow you edit Cell 1 to `scale = 5`, run **only Cell 1 and Cell 3** (skipping Cell 2). What prints?\n- **Now**: `scale` is `5`, but `adjusted` in RAM is still stale (`20`) $\\implies$ prints **`25`**.\n- **After Restart & Run All**: `scale` is `5`, `adjusted` becomes `50` $\\implies$ prints **`55`**.\n\nSame code on screen, two different answers!\n\n</details>\n\n> **▶ Notebook Checkpoint 0 (2 min — Run & Observe)**\n> Open `exercises.ipynb` and run **Warm-Up 0** (`Run & Observe: Hidden State`). Run Cell 0B **twice** in a row without re-running Cell 0A and watch the number silently change!\n\n### 2.2 When Is a GPU Actually Faster Than a CPU?\n\nPeople often assume *\"GPU is always faster.\"* Move the two sliders below (**GPU Overhead** and **GPU Speedup**) and watch where the green GPU curve crosses below the gray CPU curve.\n\n::visual[cpu-vs-gpu-crossover]\n\nRead two simple facts straight off the axes:\n- **Small work (left of the crossing)**: sending data from CPU to GPU pays a fixed startup tax (`transferMs`, e.g., $10\\text{ ms}$). For tiny loops, CPU finishes in $6\\text{ ms}$ while GPU is still copying data!\n- **Big work (right of the crossing)**: the GPU's parallel speedup ($8\\times$) crushes the startup tax, and GPU becomes much faster.\n\n---\n\n## 3. Theory\n\nWe will build the essential notebook toolkit in **three short cycles**. After each cycle, go straight to the matching exercise in `exercises.ipynb` and pass its `assert` check before continuing.\n\n### Cycle 1 — Clean Paths, Fixed Seeds, and `%pip`\n\nEvery reproducible notebook starts with one **Setup Cell** at the top:\n- **Never hardcode personal paths** like `\"/Users/angeld/Desktop/data.csv\"`. Use `pathlib.Path` with relative paths (`Path.cwd() / \"artifacts\"`), which works on macOS, Colab, Kaggle, and Linux contest machines.\n- **Fix your random seed** (`random.seed(42)`) so random splits or samples repeat identically every time you restart.\n- **Check which Python is running** (`sys.executable`): if a package says `ModuleNotFoundError`, you installed it into a *different* Python than the active kernel. Inside a notebook, always use **`%pip install pkg`** (never `!pip install pkg`), because `%pip` installs directly into the active kernel.\n\n> **▶ Notebook Checkpoint 1 (5 min — Guided Fill-in + Auto-Test)**\n> Go to **Exercise 1** in `exercises.ipynb`. Fill in the 3 short `# TODO` lines inside `environment_report`, then run **Check 1** right below it until you see `✅ Exercise 1 PASSED!`.\n\n### Cycle 2 — Idempotent Cells (No Silent Mutation Bugs)\n\n**Idempotent** is a fancy word for one simple rule: *running the same cell 1 time or 5 times should give the exact same answer.*\n\nLook at the difference:\n```python\n# BAD (not idempotent) — running twice adds +4 twice!\nscores = [s + 4 for s in scores]\n\n# GOOD (idempotent) — keep RAW_SCORES untouched, create a new name\nadjusted_scores = [s + 4 for s in RAW_SCORES]\n```\n\nTwo built-in magics help you spot lingering variables in RAM:\n- `%whos` — prints every variable currently alive in kernel memory.\n- **Restart & Run All** — the *only* way to prove your notebook is clean before submitting.\n\n> **▶ Notebook Checkpoint 2 (5 min — Guided Fill-in + Auto-Test)**\n> Go to **Exercise 2** in `exercises.ipynb`. Make `apply_bonus_and_summarize` pure and idempotent (3 lines), then run **Check 2** until you see `✅ Exercise 2 PASSED!`.\n\n### Cycle 3 — Inside a `.ipynb` File & Choosing Your Platform\n\nEvery `.ipynb` file is just a standard **JSON dictionary** (`nbformat: 4`). Its `\"cells\"` key holds a list of cell dictionaries:\n- `\"cell_type\"`: `\"code\"` or `\"markdown\"`\n- `\"source\"`: list of text lines\n- `\"execution_count\"`: integer (`1`, `2`, `3`, …) or `None` if never run\n\n> [!DEFINITION]\n> **Clean Top-to-Bottom Notebook**: Every code cell has an integer `execution_count` (zero `None`s), and those numbers **strictly increase** from top to bottom (`1, 2, 3, ...`).\n\nNow compare the four platforms you will use during IOAI prep:\n\n::visual[environment-capability-matrix]\n\nKeep these four practical rules in mind:\n1. **Google Colab**: `/content/` is **temporary** (erased on disconnect). Great for quick free T4 GPUs; copy important checkpoints to Drive or download them.\n2. **Kaggle Notebooks**: `/kaggle/input/` is **read-only**; write outputs to `/kaggle/working/`. Always test with **Internet OFF** + **Save & Run All** to mirror IOAI grading.\n3. **Local VS Code + Notebooks** (best for daily study & debugging):\n   - Create one isolated environment: `python3 -m venv .venv`, activate it, and install `ipykernel`.\n   - Click **Select Kernel** (top-right of the `.ipynb` tab) and pick `.venv`.\n   - Use **Variables** (top toolbar) to inspect live values and **Debug Cell** to step line-by-line.\n   - Core shortcuts (`Esc` first): `A` (cell above), `B` (cell below), `DD` (delete), `M` (Markdown), `Y` (Code), `Shift+Enter` (run & move down).\n4. **IOAI Contest Machine**: Offline Jupyter / VS Code with GPU. No internet downloads—everything must run cleanly from local files.\n\n> **▶ Notebook Checkpoint 3 (8 min — Build It + Auto-Test)**\n> Go to **Exercise 3** in `exercises.ipynb`. Implement `audit_notebook_dict(nb_dict)` using the `# Step 1..4` guide and run **Check 3** until it prints `✅ Exercise 3 PASSED!`.\n\n---\n\n## 4. Worked Examples\n\n### Example 1 — Tracing a Non-Idempotent Cell by Hand\n\nSuppose Cell 1 sets `readings = [10.0, 20.0, 30.0]` and Cell 2 overwrites `readings = [r - 5.0 for r in readings]`.\n\n| Step | Action | `readings` in RAM | Mean |\n|---:|---|---|---:|\n| 1 | Run Cell 1 | `[10.0, 20.0, 30.0]` | `20.0` |\n| 2 | Run Cell 2 (1st time) | `[5.0, 15.0, 25.0]` | `15.0` |\n| 3 | Re-run Cell 2 by mistake | `[0.0, 10.0, 20.0]` | `10.0` *(bug!)* |\n| 4 | Restart & Run All | `[5.0, 15.0, 25.0]` | `15.0` |\n\n**Fix**: Keep `RAW_READINGS = (10.0, 20.0, 30.0)` as a tuple and assign `shifted = [r - 5.0 for r in RAW_READINGS]`.\n\n### Example 2 — Finding the Exact CPU vs. GPU Crossover Scale $N^*$\n\nUsing the model from Visual 2 ($t_{\\text{tx}} = 10\\text{ ms}$, speedup $s = 8$):\n\n$$\nt_{\\text{cpu}}(N) = 2 + 1.1 N^2, \\qquad t_{\\text{gpu}}(N) = 10 + \\frac{1.1 N^2}{8}\n$$\n\nSet them equal to find where GPU catches up to CPU:\n\n$$\n2 + 1.1(N^*)^2 = 10 + \\frac{1.1}{8}(N^*)^2 \\implies 1.1 \\cdot \\frac{7}{8}(N^*)^2 = 8 \\implies (N^*)^2 = \\frac{8}{0.9625} \\approx 8.31 \\implies N^* \\approx 2.88\n$$\n\n- At $N = 2$: CPU $= 6.4\\text{ ms}$ vs. GPU $= 10.55\\text{ ms}$ (**CPU wins**).\n- At $N = 8$: CPU $= 72.4\\text{ ms}$ vs. GPU $= 18.8\\text{ ms}$ (**GPU wins $3.85\\times$**).\n\n---\n\n## 5. Code & Plotting\n\nTo measure execution speed accurately in Python, always use **`time.perf_counter()`** (monotonic high-resolution clock) — never `time.time()` — and take the **median** of several runs after 1 warm-up call.\n\n### 5.1 Clean `matplotlib` Pattern (Static Plot)\n\nLook at the 4 building blocks you will reuse in every `matplotlib` chart:\n\n```python\nimport matplotlib.pyplot as plt\n\nfig, ax = plt.subplots(figsize=(7.5, 4.5))        # 1. Create figure & axes\nax.plot(x_vals, y_vals, marker=\"o\", label=\"CPU\")  # 2. Draw data\nax.set_xlabel(\"Workload Scale (N)\")               # 3. Label axes WITH UNITS\nax.set_ylabel(\"Step Latency (ms)\")\nax.set_title(\"CPU Runtime Benchmark\")\nax.grid(True, linestyle=\":\", alpha=0.6)           # 4. Grid + legend + show\nax.legend()\nplt.tight_layout()\nplt.show()\n```\n\n> **▶ Notebook Checkpoint 4 (10 min — Guided `matplotlib` Lab)**\n> Go to **Exercise 4** in `exercises.ipynb`. The timing helper is already wired up—write the 3-line `sum_of_squares` loop and follow the `# Step 1..4` comments to plot your Mac/Colab's real runtime curve!\n\n### 5.2 Clean `plotly` Pattern (Interactive Hover Plot)\n\n`plotly.graph_objects` uses the exact same idea, except each line is a `go.Scatter(...)` trace added to `go.Figure()`:\n\n```python\nimport plotly.graph_objects as go\n\nfig = go.Figure()\nfig.add_trace(go.Scatter(x=scales, y=cpu_ms, mode=\"lines+markers\", name=\"CPU (ms)\"))\nfig.add_trace(go.Scatter(x=scales, y=gpu_ms, mode=\"lines+markers\", name=\"GPU (ms)\"))\nfig.add_vline(x=n_star, line_dash=\"dash\", annotation_text=f\"N* = {n_star:.2f}\")\nfig.update_layout(\n    title=\"CPU vs. GPU Crossover\",\n    xaxis_title=\"Workload Scale (N)\",\n    yaxis_title=\"Step Latency (ms)\",\n    template=\"plotly_dark\",\n)\nfig.show()\n```\n\n> **▶ Notebook Checkpoint 5 (10 min — Guided `plotly` Lab)**\n> Go to **Exercise 5** in `exercises.ipynb`. Compute `cpu_ms`, `gpu_ms`, and `n_star`, then build the interactive crossover chart. When finished, run **Restart & Run All** on the entire notebook!\n\n---\n\n## 6. Common Mistakes & Contest Traps\n\n> [!MISTAKE]\n> **Skipping `Restart & Run All`**: Out-of-order cell counters like `[14], [3], [19]` are a huge red flag. Always restart and run from Cell 1 before submitting.\n\n> [!MISTAKE]\n> **Using `!pip install` instead of `%pip install`**: `!pip` can install into a different Python interpreter than your active notebook kernel, leaving you with `ModuleNotFoundError`.\n\n> [!MISTAKE]\n> **Hardcoding `/Users/...` or `/content/drive/...`**: Breaks the moment your notebook moves to Kaggle or an IOAI grading machine. Put one `DATA_DIR = Path(...)` constant at the top.\n\n> [!MISTAKE]\n> **Measuring speed with one `time.time()` call**: Clock drift + cold-start jitter corrupt single timings. Use `time.perf_counter()` + 1 warm-up + `statistics.median`.\n\n---\n\n## 7. Mastery Check\n\n:::check\n- id: q1\n  kind: single-choice\n  prompt: \"You run Cell 1 (`k = 4`) and Cell 2 (`result = k * 3`). Then you delete Cell 1 without restarting the kernel, and run Cell 3 (`print(k + result)`). What happens now vs. on a clean grading server?\"\n  options:\n    - \"Cell 3 crashes immediately with NameError because Cell 1 was deleted from disk.\"\n    - \"Cell 3 prints 16 now (k is still in kernel RAM), but crashes with NameError on the clean grading server.\"\n    - \"Cell 3 prints 16 both now and on the grading server because outputs are saved in .ipynb.\"\n    - \"Cell 3 prints 12 now and 12 on the grading server.\"\n  answer: \"Cell 3 prints 16 now (k is still in kernel RAM), but crashes with NameError on the clean grading server.\"\n  explanation: \"Deleting a cell updates only the .ipynb file; `k = 4` stays in kernel RAM until restart. A fresh grading kernel runs top-to-bottom and raises NameError.\"\n- id: q2\n  kind: single-choice\n  prompt: \"Inside a local VS Code notebook using a `.venv`, which command safely installs `plotly` into the active kernel?\"\n  options:\n    - \"`!pip install plotly`\"\n    - \"`%pip install plotly`\"\n    - \"`!sudo pip install plotly`\"\n    - \"`import pip; pip.install('plotly')`\"\n  answer: \"`%pip install plotly`\"\n  explanation: \"`%pip` installs directly into the exact Python binary (`sys.executable`) powering the active notebook kernel.\"\n- id: q3\n  kind: single-choice\n  prompt: \"With $t_{\\\\text{cpu}}(N) = 2 + 1.1 N^2$ ms and $t_{\\\\text{gpu}}(N) = 10 + 1.1 N^2 / 8$ ms, why is CPU faster at $N = 2$?\"\n  options:\n    - \"Because the GPU computes slower per operation than the CPU.\"\n    - \"Because the fixed 10 ms transfer overhead exceeds the entire 6.4 ms CPU runtime at N = 2.\"\n    - \"Because Python cannot use GPUs when N is an integer.\"\n    - \"Because the GPU curve grows faster than $N^2$.\"\n  answer: \"Because the fixed 10 ms transfer overhead exceeds the entire 6.4 ms CPU runtime at N = 2.\"\n  explanation: \"At $N = 2$, CPU takes $6.4\\\\text{ ms}$ while GPU takes $10 + 0.55 = 10.55\\\\text{ ms}$. Transfer overhead dominates until $N > N^* \\\\approx 2.88$.\"\n- id: q4\n  kind: single-choice\n  prompt: \"On Kaggle Notebooks, where must you write `submission.csv` so it is saved when you run `Save & Run All`?\"\n  options:\n    - \"`/kaggle/input/`\"\n    - \"`/content/drive/MyDrive/`\"\n    - \"`/kaggle/working/`\"\n    - \"`/tmp/ephemeral/`\"\n  answer: \"`/kaggle/working/`\"\n  explanation: \"`/kaggle/input/` is read-only; `/kaggle/working/` is the writable output folder saved by Kaggle commits.\"\n- id: q5\n  kind: short-answer\n  prompt: \"Which monotonic high-resolution function in Python's `time` module should replace `time.time()` for benchmarking?\"\n  answer: \"time.perf_counter\"\n  explanation: \"`time.perf_counter()` uses the OS's highest-resolution monotonic clock, avoiding system-clock jumps.\"\n:::\n\n### Explain It in 3 Sentences\n> In three crisp sentences, explain (1) the difference between what lives in a `.ipynb` file on disk versus Python kernel RAM, (2) why `Restart & Run All` is the only valid reproducibility test before submitting a notebook, and (3) one critical trap when moving between Colab, Kaggle, and local VS Code.\n",
+  "visuals": {
+    "schemaVersion": 1,
+    "visuals": [
+      {
+        "id": "notebook-kernel-lifecycle",
+        "title": "NOTEBOOK FILE, KERNEL RAM & STORAGE BOUNDARIES",
+        "caption": "Code and cached cell outputs live in the `.ipynb` JSON file, whereas live variables and imported modules exist only inside the Python kernel's RAM. Cloud scratch disks (`/content`, `/kaggle/working`) wipe on session reset unless checkpointed to persistent storage.",
+        "datasetRef": "workflow-runtime-architecture",
+        "kind": "diagram-flow",
+        "config": {
+          "direction": "LR",
+          "showEdgeLabels": true
+        },
+        "nodes": [
+          {
+            "id": "ipynb",
+            "label": ".ipynb JSON",
+            "sublabel": "Cells + Saved Outputs",
+            "tone": "default"
+          },
+          {
+            "id": "server",
+            "label": "Jupyter / VS Code",
+            "sublabel": "Editor & Protocol",
+            "tone": "default"
+          },
+          {
+            "id": "kernel",
+            "label": "Python Kernel",
+            "sublabel": "Live RAM Namespace",
+            "tone": "accent"
+          },
+          {
+            "id": "compute",
+            "label": "Compute Hardware",
+            "sublabel": "CPU / Cloud GPU",
+            "tone": "default"
+          },
+          {
+            "id": "ephemeral",
+            "label": "Ephemeral Scratch",
+            "sublabel": "/content (Wipes)",
+            "tone": "warn"
+          },
+          {
+            "id": "persistent",
+            "label": "Persistent Disk",
+            "sublabel": "Local / Drive / Output",
+            "tone": "accent"
+          }
+        ],
+        "edges": [
+          {
+            "from": "ipynb",
+            "to": "server",
+            "label": "Load Cells",
+            "style": "solid"
+          },
+          {
+            "from": "server",
+            "to": "kernel",
+            "label": "Execute Cell",
+            "style": "solid"
+          },
+          {
+            "from": "kernel",
+            "to": "compute",
+            "label": "Dispatch Ops",
+            "style": "solid"
+          },
+          {
+            "from": "kernel",
+            "to": "ipynb",
+            "label": "Serialize Output",
+            "style": "dashed"
+          },
+          {
+            "from": "kernel",
+            "to": "ephemeral",
+            "label": "Temp Write",
+            "style": "dashed"
+          },
+          {
+            "from": "ephemeral",
+            "to": "persistent",
+            "label": "Checkpoint",
+            "style": "solid"
+          }
+        ]
+      },
+      {
+        "id": "cpu-vs-gpu-crossover",
+        "title": "CPU VS. GPU STEP LATENCY & TRANSFER OVERHEAD",
+        "caption": "Illustrative per-step latency $t(N)$ in milliseconds versus workload scale $N$. Fixed host-to-device launch/transfer overhead $t_{\\text{tx}}$ makes a GPU slower than a CPU for tiny workloads, while the GPU speedup factor $s$ dominates once $N$ crosses the break-even threshold $N^*$.",
+        "datasetRef": "cpu-gpu-step-latency",
+        "kind": "coordinate-plot",
+        "axes": {
+          "xLabel": "Workload Scale (N)",
+          "yLabel": "Step Latency (ms)",
+          "xDomain": [
+            0,
+            10
+          ],
+          "yDomain": [
+            0,
+            120
+          ],
+          "showGrid": true
+        },
+        "controls": [
+          {
+            "param": "transferMs",
+            "label": "GPU Overhead (ms)",
+            "type": "slider",
+            "min": 1,
+            "max": 25,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "param": "speedup",
+            "label": "GPU Speedup (s)",
+            "type": "slider",
+            "min": 2,
+            "max": 20,
+            "step": 1,
+            "default": 8
+          }
+        ],
+        "series": [
+          {
+            "id": "cpu-measured",
+            "type": "scatter",
+            "label": "Illustrative CPU Samples",
+            "colorToken": "text",
+            "points": [
+              [
+                1,
+                3.3
+              ],
+              [
+                2,
+                6.1
+              ],
+              [
+                3,
+                12.2
+              ],
+              [
+                4,
+                19.4
+              ],
+              [
+                5,
+                29.8
+              ],
+              [
+                6,
+                41.2
+              ],
+              [
+                7.5,
+                64.1
+              ],
+              [
+                9,
+                91.5
+              ]
+            ]
+          },
+          {
+            "id": "cpu-curve",
+            "type": "curve",
+            "label": "CPU: 1.1*N^2 + 2",
+            "colorToken": "secondary",
+            "expression": "1.1 * x^2 + 2"
+          },
+          {
+            "id": "gpu-curve",
+            "type": "curve",
+            "label": "GPU: overhead + 1.1*N^2 / s",
+            "colorToken": "accent",
+            "expression": "transferMs + (1.1 * x^2) / speedup"
+          }
+        ]
+      },
+      {
+        "id": "environment-capability-matrix",
+        "title": "ML NOTEBOOK PLATFORM CAPABILITY MATRIX (0 = NONE, 3 = STRONG)",
+        "caption": "Illustrative capability comparison across the four environments you will encounter during IOAI preparation and contests. Notice that local VS Code maximizes debugging and persistence, Kaggle mimics offline grading runs, and IOAI contest machines enforce strict offline execution.",
+        "datasetRef": "workflow-runtime-architecture",
+        "kind": "heatmap-matrix",
+        "config": {
+          "rowLabels": [
+            "VS Code",
+            "Colab",
+            "Kaggle",
+            "IOAI VM"
+          ],
+          "colLabels": [
+            "Offline",
+            "Free GPU",
+            "Persist",
+            "Debugger",
+            "Re-run"
+          ],
+          "colorScale": "sage",
+          "showValues": true,
+          "valueFormat": "0"
+        },
+        "matrix": [
+          [
+            3,
+            0,
+            3,
+            3,
+            2
+          ],
+          [
+            0,
+            2,
+            1,
+            1,
+            2
+          ],
+          [
+            2,
+            3,
+            2,
+            1,
+            3
+          ],
+          [
+            3,
+            3,
+            2,
+            3,
+            3
+          ]
+        ]
+      }
+    ]
+  },
+  "solutionsMarkdown": "# Solutions — B1: Workflow: Colab, Kaggle, Jupyter, VS Code with Notebooks\n\n> Paired 1-to-1 with `exercises.ipynb`. Try every exercise and run its `Check` cell before opening these solutions.\n\n---\n\n## Exercise 1 — Environment & Reproducibility Audit\n\n### Why It Works\nCalling `random.seed(seed)` resets Python's pseudo-random generator to a known starting state so the next 5 draws repeat identically across runs. `Path.cwd() / output_subdir` builds a portable path on macOS, Linux, Colab, and Kaggle, and `exist_ok=True` prevents crashes when re-running the cell.\n\n### Reference Python Implementation\n```python\nimport platform\nimport random\nimport sys\nfrom pathlib import Path\n\n\ndef environment_report(seed: int = 42, output_subdir: str = \"b1_artifacts\") -> dict:\n    random.seed(seed)\n    draws = [round(random.random(), 6) for _ in range(5)]\n    out_dir = Path.cwd() / output_subdir\n    out_dir.mkdir(parents=True, exist_ok=True)\n\n    return {\n        \"python_version\": sys.version.split()[0],\n        \"executable\": sys.executable,\n        \"platform\": platform.platform(),\n        \"cwd\": str(Path.cwd()),\n        \"output_dir\": str(out_dir),\n        \"seed\": seed,\n        \"draws\": draws,\n    }\n```\n\n### Expected Output\n- `Check 1` prints `✅ Exercise 1 PASSED!` along with 5 deterministic floats and your active `sys.executable` path.\n\n---\n\n## Exercise 2 — Fix a Non-Idempotent Calculation\n\n### Why It Works\nInstead of overwriting `raw_scores` in place, we accept an immutable `tuple`, construct a fresh `adjusted` list with `min(100.0, s + bonus)`, and return a new dictionary. Running the function 1 time or 100 times always produces the exact same output.\n\n### Reference Python Implementation\n```python\ndef apply_bonus_and_summarize(raw_scores: tuple[float, ...], bonus: float) -> dict:\n    adjusted = [min(100.0, s + bonus) for s in raw_scores]\n    mean_score = sum(adjusted) / len(adjusted)\n    return {\n        \"adjusted_scores\": adjusted,\n        \"mean_score\": mean_score,\n        \"count\": len(adjusted),\n    }\n```\n\n### Expected Output\n- `Check 2` prints `✅ Exercise 2 PASSED! {'adjusted_scores': [64.0, 76.0, 88.0, 100.0], 'mean_score': 82.0, 'count': 4}`.\n\n---\n\n## Exercise 3 — `.ipynb` Execution-Order Validator\n\n### Why It Works\nAn `nbformat: 4` notebook stores every cell inside `nb_dict[\"cells\"]`. Filtering `cell_type == \"code\"` ignores Markdown cells; checking `c[i] < c[i + 1]` over integer counts catches out-of-order runs, and checking `unexecuted_cells == 0` ensures no code cell was skipped.\n\n### Reference Python Implementation\n```python\ndef audit_notebook_dict(nb_dict: dict) -> dict:\n    code_cells = [\n        cell for cell in nb_dict.get(\"cells\", [])\n        if cell.get(\"cell_type\") == \"code\"\n    ]\n    counts = [cell.get(\"execution_count\") for cell in code_cells]\n    executed = [n for n in counts if isinstance(n, int)]\n\n    unexecuted_cells = sum(1 for n in counts if n is None)\n    blank_code_cells = sum(\n        1 for cell in code_cells\n        if not \"\".join(cell.get(\"source\", [])).strip()\n    )\n    is_strictly_increasing = all(\n        executed[i] < executed[i + 1] for i in range(len(executed) - 1)\n    )\n\n    return {\n        \"total_code_cells\": len(code_cells),\n        \"unexecuted_cells\": unexecuted_cells,\n        \"blank_code_cells\": blank_code_cells,\n        \"execution_counts\": counts,\n        \"is_strictly_increasing\": is_strictly_increasing,\n        \"is_clean_top_to_bottom\": (\n            len(code_cells) > 0 and unexecuted_cells == 0 and is_strictly_increasing\n        ),\n    }\n```\n\n### Expected Output\n- `Check 3` prints `✅ Exercise 3 PASSED!`, with `Good` having `is_clean_top_to_bottom: True` and `Bad` having `unexecuted_cells: 1`, `blank_code_cells: 1`, `is_strictly_increasing: False`.\n\n---\n\n## Exercise 4 — `matplotlib` Empirical Benchmark Plot\n\n### Reasoning\nA pure Python loop summing $i^2$ for $i = 0, \\dots, N-1$ performs $O(N)$ operations, so median runtime grows roughly linearly with $N$.\n\n### Reference Python Implementation\n```python\ndef sum_of_squares(n: int) -> int:\n    total = 0\n    for i in range(n):\n        total += i * i\n    return total\n\nmedians_ms = [benchmark_median_ms(sum_of_squares, n) for n in sizes]\nfor n, ms in zip(sizes, medians_ms):\n    print(f\"N={n:>7d} -> {ms:.3f} ms\")\n\nfig, ax = plt.subplots(figsize=(8, 4.5))\nax.plot(sizes, medians_ms, marker=\"o\", linewidth=1.8, label=\"Pure Python loop (median of 5)\")\nax.set_title(\"Empirical Runtime of Pure-Python Sum of Squares\")\nax.set_xlabel(\"Input Size N (elements)\")\nax.set_ylabel(\"Median Runtime (ms)\")\nax.grid(True, linestyle=\":\", alpha=0.6)\nax.legend()\nplt.tight_layout()\nplt.show()\n```\n\n### Expected Plot Geometry\n- Roughly straight upward line with 6 circular markers, labeled axes with units (`elements` and `ms`), grid, and legend.\n\n---\n\n## Exercise 5 — `plotly` Interactive CPU vs. GPU Crossover Plot\n\n### Mathematical Check\n$$\n2 + 1.1 (N^*)^2 = 10 + \\frac{1.1}{8}(N^*)^2 \\implies N^* = \\sqrt{\\frac{8}{0.9625}} \\approx 2.883, \\qquad t^* \\approx 11.14\\text{ ms}\n$$\n\n### Reference Python Implementation\n```python\nimport math\nimport plotly.graph_objects as go\n\nscales = [0.5 * i for i in range(1, 21)]\ntransfer_ms = 10.0\nspeedup = 8.0\n\ncpu_ms = [2.0 + 1.1 * (n ** 2) for n in scales]\ngpu_ms = [transfer_ms + (1.1 * (n ** 2)) / speedup for n in scales]\n\nn_star = math.sqrt((transfer_ms - 2.0) / (1.1 * (1.0 - 1.0 / speedup)))\nt_star = 2.0 + 1.1 * (n_star ** 2)\n\nfig = go.Figure()\nfig.add_trace(\n    go.Scatter(\n        x=scales, y=cpu_ms, mode=\"lines+markers\", name=\"CPU (ms)\",\n        hovertemplate=\"N=%{x:.1f}<br>CPU=%{y:.2f} ms<extra></extra>\",\n    )\n)\nfig.add_trace(\n    go.Scatter(\n        x=scales, y=gpu_ms, mode=\"lines+markers\", name=\"GPU (ms)\",\n        hovertemplate=\"N=%{x:.1f}<br>GPU=%{y:.2f} ms<extra></extra>\",\n    )\n)\nfig.add_vline(\n    x=n_star, line_dash=\"dash\",\n    annotation_text=f\"Break-even N* = {n_star:.2f} ({t_star:.1f} ms)\",\n)\nfig.update_layout(\n    title=\"Illustrative CPU vs. GPU Step Latency & Crossover\",\n    xaxis_title=\"Workload Scale (N)\",\n    yaxis_title=\"Step Latency (ms)\",\n    template=\"plotly_dark\",\n)\nfig.show()\n```\n\n### Expected Plot Geometry\n- Two curves crossing cleanly at $(2.88,\\ 11.14\\text{ ms})$, with GPU above CPU for $N < 2.88$ and far below CPU for $N > 2.88$.\n",
+  "review": {
+    "schemaVersion": 1,
+    "lessonId": "B1",
+    "intervalsDays": [
+      1,
+      3,
+      7,
+      14
+    ],
+    "explainInThreeSentencesPrompt": "In three crisp sentences, explain (1) the difference between what lives in a .ipynb file on disk versus Python kernel RAM, (2) why Restart & Run All is the only valid reproducibility test before submitting a notebook, and (3) one critical trap when moving between Colab, Kaggle, and local VS Code.",
+    "cards": [
+      {
+        "id": "B1-c1",
+        "type": "conceptual",
+        "prompt": "If you delete Cell 2 (which defined `threshold = 0.42`) from a running notebook without restarting the kernel, why does Cell 5 still run cleanly right now yet crash later during grading?",
+        "answer": "Deleting a cell removes its source code from the `.ipynb` JSON document, but the binding `threshold = 0.42` remains alive in the Python kernel's RAM namespace until the kernel restarts. A grading server starts a fresh kernel and executes top-to-bottom, immediately raising `NameError: name 'threshold' is not defined`.",
+        "hint": "Separate the JSON file on disk from the live Python process in memory."
+      },
+      {
+        "id": "B1-c2",
+        "type": "code-trace",
+        "prompt": "A notebook has 3 cells: Cell 1 sets `x = 10`; Cell 2 sets `x = x + 5`; Cell 3 prints `x * 2`. Suppose you execute cells in order [1] -> [2] -> [2] -> [3]. What prints now, and what prints after `Restart & Run All`?",
+        "answer": "Running [1] -> [2] -> [2] -> [3] mutates `x` twice (10 -> 15 -> 20), so Cell 3 prints `40`. After `Restart & Run All` ([1] -> [2] -> [3]), Cell 2 runs only once (10 -> 15), so Cell 3 prints `30`.",
+        "hint": "Track how many times `x = x + 5` executes in each run."
+      },
+      {
+        "id": "B1-c3",
+        "type": "trap",
+        "prompt": "Why should you prefer `%pip install package_name` over `!pip install package_name` inside a Jupyter or VS Code notebook?",
+        "answer": "`!pip` spawns a shell subprocess that may resolve to a different Python environment (e.g., system Python or base conda) than the active notebook kernel. `%pip` is a Jupyter magic guaranteed to install into the exact Python executable (`sys.executable`) powering the active kernel.",
+        "hint": "Compare shell PATH lookup against the kernel's own Python binary."
+      },
+      {
+        "id": "B1-c4",
+        "type": "calculation",
+        "prompt": "Suppose CPU step time is $t_{\\text{cpu}}(N) = 2 + 1.0 N^2$ ms and GPU step time is $t_{\\text{gpu}}(N) = 12 + \\frac{1.0 N^2}{5}$ ms. At what workload scale $N^*$ do CPU and GPU break even?",
+        "answer": "Set $2 + N^2 = 12 + 0.2 N^2 \\implies 0.8 N^2 = 10 \\implies N^2 = 12.5 \\implies N^* = \\sqrt{12.5} \\approx 3.54$. For $N < 3.54$ CPU is faster; for $N > 3.54$ GPU wins.",
+        "hint": "Equate the two latency expressions and solve for $N^2$."
+      },
+      {
+        "id": "B1-c5",
+        "type": "conceptual",
+        "prompt": "In VS Code, you created a project virtual environment `.venv`, yet opening a `.ipynb` notebook cannot import a package you installed into `.venv`. What two steps fix this?",
+        "answer": "(1) Install `ipykernel` inside `.venv` (`python -m pip install ipykernel`), and (2) click the kernel picker in the top-right corner of the VS Code notebook editor and explicitly select the `.venv` Python interpreter as the active kernel.",
+        "hint": "VS Code needs `ipykernel` inside the venv to talk to it as a Jupyter kernel."
+      },
+      {
+        "id": "B1-c6",
+        "type": "trap",
+        "prompt": "On Kaggle code competitions and IOAI contest machines, why do notebooks that worked interactively during development often fail on final submission?",
+        "answer": "Interactive development often has Internet ON (allowing `pip install`, dataset URLs, or model weight downloads) and uncleaned state. Final submission runs top-to-bottom in a fresh container with Internet OFF, so any network fetch, hardcoded local path, or hidden variable causes an immediate failure.",
+        "hint": "Think about network isolation and clean container execution."
+      },
+      {
+        "id": "B1-c7",
+        "type": "plot-reading",
+        "prompt": "In `cpu-vs-gpu-crossover`, if you double the GPU transfer overhead from 10 ms to 20 ms while keeping GPU speedup fixed at 8x, which direction does the break-even workload scale $N^*$ move and why?",
+        "answer": "$N^*$ moves to the right (larger workload required). Higher fixed overhead shifts the entire GPU latency curve upward, so you need a larger compute workload before the per-operation speedup overcomes the extra launch/transfer tax.",
+        "hint": "Look at where the two curves intersect as the GPU curve's y-intercept rises."
+      }
+    ]
+  },
+  "hasOutline": true,
+  "hasNotebook": true
+}

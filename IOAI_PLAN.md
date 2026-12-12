@@ -20,7 +20,7 @@ Un currículo propio de **81 lecciones extensas** para prepararse para la IOAI, 
 - **No se empieza ninguna lección** hasta que el plan, el formato de lección y la plataforma estén cerrados. Las dos primeras lecciones pasan por visto bueno de Angel para fijar el estilo.
 - **Profundidad por categoría del syllabus**: Theory/Both = derivaciones + código desde cero; Practice = cuándo y cómo usarlo, interpretar resultados.
 - **Visual primero**, con datos marcados como *Illustrative* o con su fuente pública. Contenido 100 % en inglés.
-- **Tono**: libro técnico / profesor universitario (riguroso, claro, estructurado, explica el *porqué* y anticipa errores sutiles, sin relleno).
+- **Tono y ritmo pedagógico (actualizado 2026-12-10 tras feedback real de Angel)**: inglés técnico claro y directo (párrafos cortos, ejemplo concreto antes de la fórmula, sin muros de jerga) + **ciclos cortos intercalados** (`▶ Notebook Checkpoint` cada 5–8 min de lectura/visual) + **rampa gradual en `exercises.ipynb`** (celdas *Run & Observe* ejecutables → ejercicios guiados de 2–4 líneas con `assert` de autocomprobación → ejercicio integrador y plotting con datos precargados).
 - **Interacción en web (punto medio regulado)**: lectura limpia estilo libro sin interrupciones constantes (máx. 1–2 bloques plegados opcionales de «predice antes de probar»), combinada con un cierre regulado: soluciones desbloqueables solo tras registrar intento, 5 preguntas de comprobación interactivas, caja de explicación en 3 frases guardada en disco y programación automática de repasos (1, 3, 7 y 14 días).
 - **Mates intercaladas**: cada bloque entra justo antes de lo que lo usa.
 - **Integridad**: no resolver, no dar pistas y no revisar código de tareas evaluables del curso (Core, Deep-ML, Advanced contest, competiciones largas). Los ejercicios son propios.
@@ -43,15 +43,22 @@ Un currículo propio de **81 lecciones extensas** para prepararse para la IOAI, 
 - 21 jun – 4 jul: llegada y registro en Singapur. 4–10 jul 2027: IOAI.
 - Elegibilidad y selección de España: según las reglas de 2026; confirmar las de 2027 con IOAI Spain (ioai.spain@harbour.space).
 
+## Recursos de entrenamiento verificados
+- **AICC — AI Community Contest** (`https://aicc-official.org/`, verificado 2026-12-08): plataforma creada por ex-participantes/ganadores de la IOAI con roadmap alineado al syllabus, banco de problemas de estilo olimpiada en Kaggle, rondas mensuales cronometradas (incluyendo simulacros tipo 6 h) y write-ups/soluciones de la comunidad. **Uso planificado**: práctica y simulacros reales en cuanto entres en Track `C` (ML clásico), Track `D` y Track `H` (`H3`).
+
 ## Estado
 - [x] Mapa de currículo aprobado y ampliado con la auditoría del syllabus (81 lecciones, 10 tracks)
 - [x] Contrato de calidad de lecciones armonizado con el Maestro (`SKILL.md`)
 - [x] Formato oficial cerrado (`LESSON_FORMAT.md` v1.0) y reparto de roles definido
 - [x] KaTeX + cargador dinámico + renderizadores de `visuals.json` + persistencia de progreso (Maestro — Misión #004 Parte 1 `PASS`)
 - [x] Reemplazar los 6 módulos antiguos de `#/learning` por el catálogo de 81 lecciones / 10 tracks (Maestro — Misión #004 Parte 1 `PASS`)
-- [ ] Esquema (`outline.md`) de `B1` (`B1-workflow-notebooks/`) para fijar el estilo — listo para empezar en cuanto Angel dé paso
+- [x] Esquemas (`outline.md`) de `B1` y `A1` aprobados y lecciones completas `B1`, `A1` y `B2` publicadas (`status: "ready"`) en `~/DailyOS-Data/learning/lessons/`
+- [ ] Siguiente bloque cuando Angel termine o pida avanzar: `A2` (Vectores), `A3` (Matrices I) y `B3` (NumPy I)
 
 ## Diario
 - 2026-12-06: plan cerrado en lo esencial; 81 lecciones; reglas acordadas.
 - 2026-12-06 (actualización): revisado y verificado `LESSON_FORMAT.md` v1.0 y `SKILL.md` armonizada; todo encaja con `CURRICULUM.md` y `IOAI_PLAN.md`. En espera de que el Agente Maestro monte KaTeX, cargador dinámico y UI final antes de empezar con `B1`.
 - 2026-12-06 (plataforma lista): el Agente Maestro completó KaTeX, cargador dinámico, 7 renderizadores de `visuals.json`, catálogo de 81 lecciones, cierre regulado y repaso espaciado (`PASS`). `learning/lessons/` limpio y listo para el `outline.md` de `B1`.
+- 2026-12-07: redactados `B1-workflow-notebooks/outline.md` y `A1-functions-graphs-slope/outline.md`, aprobados por Angel; publicadas y validadas las 3 primeras lecciones completas (`B1`, `A1`, `B2`) con `status: "ready"`, 9 visuales nativos, 3 notebooks `nbformat: 4` en blanco, soluciones completas y 21 tarjetas de repaso espaciado.
+- 2026-12-08: verificado `aicc-official.org` (AI Community Contest, de ex-participantes/ganadores IOAI) y registrado en recursos de entrenamiento para Track C/D/H. Transcrita y analizada al 100 % la Clase 1 de Nikoloz Gegenava (138.4 min) en `~/DailyOS-Data/learning/notes/class1-nikoloz-gegenava-notes.md`; confirmada cobertura 100 % en `CURRICULUM.md` + 5 refuerzos tácticos anotados para `C4`, `C5`, `C8`, `C9`, `D6`/`D7` y `H2`/`H3`.
+- 2026-12-10: tras probar `B1`, `A1` y `B2`, Angel reportó que eran demasiado teóricas y costaba aterrizar la práctica. Actualizado `SKILL.md` al formato **ciclos cortos intercalados + rampa gradual con tests `assert` en el notebook** (sin romper `LESSON_FORMAT.md`) y reescritas `B1`, `A1` y `B2`.

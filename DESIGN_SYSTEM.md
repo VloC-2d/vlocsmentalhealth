@@ -256,6 +256,7 @@ The following patterns are **strictly forbidden** anywhere in `src/` and `index.
 | Neon / High-Saturation | Neon greens (`#00ff*`, `#22c55e`, `#39ff14`) or bright saturated timetable blocks | `--accent` (`#63c195`) & `--subj-*` mineral washes |
 | Decorative Title Dots | Bullet/status dots (`•`) prefixed to section titles | `■` square glyph + zero-padded index (`■ 01 / TITLE`) |
 | Open List Inputs | Permanently rendered `<input>` / `<form>` in `Tasks`, `Habits`, `Calendar`, `Finances`, `Wishlist` | Quiet Progressive Disclosure (`[ + ADD ]` → inline row) |
+| Explanatory Captions Under Panels | A helper sentence placed **below a box/panel describing what it does** (e.g. `Click a task to edit · drag to move…`, `Click the text and start typing…`) | Rely on the panel header, labels and affordances; no explanatory footnote under panels. Empty-states only when there is genuinely no data. |
 
 ### Mandatory QA Verification Commands
 `dailyos-qa-auditor` must verify compliance in `/Users/angeld/WebProyect/src/` via `grep`/`rg`:

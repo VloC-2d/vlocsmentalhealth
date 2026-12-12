@@ -1,26 +1,23 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { AuthGate } from './components/AuthGate'
-import { TopNav } from './components/TopNav'
-import { WipView } from './components/WipView'
-import { Dashboard } from './dashboard/Dashboard'
-import { LearningView } from './learning/LearningView'
+import { DesignLab } from './design-lab/DesignLab'
+import './design-lab/design-lab.css'
 import { getSupabaseClient, isCloudMode } from './lib/supabase'
-import { isRouteId, ROUTES, type RouteId } from './routes'
+import { parseAppHash, resolveSectionRoute, type ParsedAppHash } from './routes'
 
-function readHash(): RouteId {
-  const id = window.location.hash.replace(/^#\/?/, '')
-  return isRouteId(id) ? id : 'home'
+function readAppHash(): ParsedAppHash {
+  return parseAppHash(window.location.hash)
 }
 
 export function App() {
   const cloudMode = isCloudMode()
-  const [route, setRoute] = useState<RouteId>(readHash)
+  const [hashState, setHashState] = useState<ParsedAppHash>(readAppHash)
   const [session, setSession] = useState<Session | null>(null)
   const [checking, setChecking] = useState<boolean>(cloudMode)
 
   useEffect(() => {
-    const onHash = (): void => setRoute(readHash())
+    const onHash = (): void => setHashState(readAppHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -76,20 +73,15 @@ export function App() {
     return <AuthGate />
   }
 
-  const def = ROUTES.find((r) => r.id === route) ?? ROUTES[0]!
+  const initialSection = resolveSectionRoute(hashState.route)
+  const initialStudyView = hashState.route === 'learning' ? 'ioai' : 'root'
 
   return (
-    <div className="app">
-      <TopNav active={route} />
-      <main className="app__main">
-        {route === 'home' ? (
-          <Dashboard />
-        ) : route === 'learning' ? (
-          <LearningView />
-        ) : (
-          <WipView route={def} />
-        )}
-      </main>
-    </div>
+    <DesignLab
+      initialSection={initialSection}
+      initialLessonId={hashState.lessonId}
+      initialStudyView={initialStudyView}
+      initialStatsView={hashState.statsSubView ?? undefined}
+    />
   )
 }

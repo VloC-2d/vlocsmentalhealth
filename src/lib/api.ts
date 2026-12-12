@@ -14,6 +14,10 @@ export type FileKey =
   | 'wishlist'
   | 'quick-notes'
   | 'learning-progress'
+  | 'workouts'
+  | 'subject-notes'
+  | 'typing'
+  | 'gamification'
 
 export type FileKind = 'json' | 'text'
 

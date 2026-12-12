@@ -367,6 +367,39 @@ function emitRawWithPlaceholders(
   return out
 }
 
+const SAFE_HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&nbsp;': '\u00A0',
+  '&mdash;': '\u2014',
+  '&ndash;': '\u2013',
+}
+
+const SAFE_ENTITY_RE = /&(?:amp|lt|gt|quot|#39|apos|nbsp|mdash|ndash);/g
+
+function decodeSafeHtmlEntities(text: string): string {
+  if (!text.includes('&')) return text
+  return text.replace(SAFE_ENTITY_RE, (entity) => SAFE_HTML_ENTITIES[entity] ?? entity)
+}
+
+function decodeSummaryText(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed.includes('&')) return trimmed
+  // Preserve inline backtick code spans verbatim while decoding summary prose
+  return splitMathAndCode(trimmed)
+    .map((seg) => {
+      if (seg.kind === 'text') return decodeSafeHtmlEntities(seg.value)
+      if (seg.kind === 'code') return `\`${seg.value}\``
+      if (seg.kind === 'inline-math') return `$${seg.value}$`
+      return `$$${seg.value}$$`
+    })
+    .join('')
+}
+
 function InlineRichText({ text }: { text: string }) {
   const rendered = useMemo(() => {
     const segments = splitMathAndCode(text)
@@ -374,7 +407,7 @@ function InlineRichText({ text }: { text: string }) {
     let masked = ''
     for (const seg of segments) {
       if (seg.kind === 'text') {
-        masked += seg.value
+        masked += decodeSafeHtmlEntities(seg.value)
       } else {
         const idx = protectedSegs.length
         protectedSegs.push(seg)
@@ -421,6 +454,8 @@ type BlockNode =
   | { kind: 'callout'; tone: CalloutKind; blocks: BlockNode[] }
   | { kind: 'blockquote'; blocks: BlockNode[] }
   | { kind: 'details'; summary: string; defaultOpen: boolean; blocks: BlockNode[] }
+  | { kind: 'predict'; title: string; promptBlocks: BlockNode[]; answerBlocks: BlockNode[] }
+  | { kind: 'checkpoint'; title: string; blocks: BlockNode[] }
   | { kind: 'table'; headers: string[]; alignments: Array<'left' | 'center' | 'right'>; rows: string[][] }
   | ListBlockNode
 
@@ -531,6 +566,158 @@ function parseListBlock(lines: string[], startIndex: number): { node: ListBlockN
   return { node: { kind: 'list', ordered, items }, nextIndex: i }
 }
 
+const PREDICT_SUMMARY_RE = /^pause\s*&\s*predict\b/i
+const REVEAL_ANSWER_SUMMARY_RE = /^(?:reveal\s+)?answer\b/i
+const ANSWER_LINE_RE = /^(?:(?:\*\*|__)answer\b|answer\s*:)/i
+const INLINE_ANSWER_SPLIT_RE = /(?:^|[.?!]\s+)((?:\*\*|__)answer\b|Answer\s*:)/i
+const CHECKPOINT_HEADER_RE = /^(?:(?:\*\*|__)\s*)?(?:▶\s*)?Notebook Checkpoints?\b/i
+const CHECKPOINT_ALERT_RE = /^\[!CHECKPOINT\]/i
+
+function stripOuterEmphasis(text: string): string {
+  let s = text.trim()
+  if ((s.startsWith('**') && s.endsWith('**') && s.length > 4) || (s.startsWith('__') && s.endsWith('__') && s.length > 4)) {
+    s = s.slice(2, -2).trim()
+  }
+  return s
+}
+
+function stripPredictPrefix(summary: string): string {
+  return summary.replace(/^pause\s*&\s*predict\s*(?:[:—–-]\s*)?/i, '').trim()
+}
+
+function cleanCheckpointTitle(rawLine: string): string {
+  let s = rawLine.trim().replace(/^\[!CHECKPOINT\]\s*/i, '')
+  s = stripOuterEmphasis(s)
+  // Unwrap leading bold span if extra text follows (e.g. "**▶ Notebook Checkpoint 1**: ...")
+  s = s.replace(/^\*\*([^*]+)\*\*/, '$1').replace(/^__([^_]+)__/, '$1').trim()
+  s = s.replace(/^▶\s*/, '').trim()
+  return stripOuterEmphasis(s)
+}
+
+function parseDetailsAt(
+  lines: string[],
+  startIndex: number,
+): { summary: string; defaultOpen: boolean; bodyRaw: string; nextIndex: number } | null {
+  const firstTrimmed = lines[startIndex]?.trim() ?? ''
+  if (!/^<details(\s+open)?\s*>$/i.test(firstTrimmed)) return null
+
+  const defaultOpen = /\bopen\b/i.test(firstTrimmed)
+  const innerLines: string[] = []
+  let i = startIndex + 1
+  while (i < lines.length && !/^<\/details>$/i.test(lines[i]!.trim())) {
+    innerLines.push(lines[i]!)
+    i += 1
+  }
+  if (i < lines.length) i += 1
+
+  const joined = innerLines.join('\n')
+  const sumMatch = /<summary>([\s\S]*?)<\/summary>/i.exec(joined)
+  const summary = sumMatch ? decodeSummaryText(sumMatch[1]!) : 'Pause & Predict'
+  const bodyRaw = sumMatch
+    ? (joined.slice(0, sumMatch.index) + joined.slice(sumMatch.index + sumMatch[0].length)).trim()
+    : joined.trim()
+
+  return { summary, defaultOpen, bodyRaw, nextIndex: i }
+}
+
+function getLastListItemText(list: ListBlockNode): string {
+  const lastItem = list.items[list.items.length - 1]
+  if (!lastItem) return ''
+  return lastItem.children ? getLastListItemText(lastItem.children) : lastItem.text
+}
+
+function blockEndsWithQuestion(node: BlockNode): boolean {
+  if (node.kind === 'paragraph') {
+    return /\?(?:[*_"'”’)\]]*)$/.test(node.text.trim())
+  }
+  if (node.kind === 'list') {
+    return /\?(?:[*_"'”’)\]]*)$/.test(getLastListItemText(node).trim())
+  }
+  return false
+}
+
+function splitPredictBody(bodyRaw: string): { promptBlocks: BlockNode[]; answerBlocks: BlockNode[] } {
+  const rawLines = bodyRaw.split(/\r?\n/)
+  let fenceChar: string | null = null
+  let fenceLen = 0
+  let answerLineIdx = -1
+
+  for (let idx = 0; idx < rawLines.length; idx += 1) {
+    const lineTrim = rawLines[idx]!.trim()
+    const fenceMatch = /^(`{3,}|~{3,})/.exec(lineTrim)
+    if (fenceMatch) {
+      const ch = fenceMatch[1]![0]!
+      const len = fenceMatch[1]!.length
+      if (!fenceChar) {
+        fenceChar = ch
+        fenceLen = len
+      } else if (
+        fenceChar === ch &&
+        lineTrim.startsWith(ch.repeat(len)) &&
+        lineTrim.replace(new RegExp(`\\${ch}`, 'g'), '') === '' &&
+        len >= fenceLen
+      ) {
+        fenceChar = null
+        fenceLen = 0
+      }
+      continue
+    }
+    if (!fenceChar && ANSWER_LINE_RE.test(lineTrim)) {
+      answerLineIdx = idx
+      break
+    }
+  }
+
+  if (answerLineIdx !== -1) {
+    const promptRaw = rawLines.slice(0, answerLineIdx).join('\n').trim()
+    const answerRaw = rawLines.slice(answerLineIdx).join('\n').trim()
+    return {
+      promptBlocks: promptRaw ? parseBlocks(promptRaw) : [],
+      answerBlocks: answerRaw ? parseBlocks(answerRaw) : [],
+    }
+  }
+
+  const allBlocks = parseBlocks(bodyRaw)
+
+  // Check for an explicit inline Answer marker inside a single paragraph
+  for (let idx = 0; idx < allBlocks.length; idx += 1) {
+    const b = allBlocks[idx]!
+    if (b.kind !== 'paragraph') continue
+    const m = INLINE_ANSWER_SPLIT_RE.exec(b.text)
+    if (m && m[1]) {
+      const markerIdx = b.text.indexOf(m[1], m.index)
+      const promptPart = b.text.slice(0, markerIdx).trim()
+      const answerPart = b.text.slice(markerIdx).trim()
+      const promptBlocks = allBlocks.slice(0, idx)
+      if (promptPart) promptBlocks.push({ kind: 'paragraph', text: promptPart })
+      const answerBlocks: BlockNode[] = answerPart ? [{ kind: 'paragraph', text: answerPart }] : []
+      answerBlocks.push(...allBlocks.slice(idx + 1))
+      return { promptBlocks, answerBlocks }
+    }
+  }
+
+  // Fallback: split right after the last question block before the answer
+  let lastQuestionIdx = -1
+  for (let idx = allBlocks.length - 2; idx >= 0; idx -= 1) {
+    if (blockEndsWithQuestion(allBlocks[idx]!)) {
+      lastQuestionIdx = idx
+      break
+    }
+  }
+  if (lastQuestionIdx === -1 && allBlocks.length > 0 && blockEndsWithQuestion(allBlocks[allBlocks.length - 1]!)) {
+    lastQuestionIdx = allBlocks.length - 1
+  }
+
+  if (lastQuestionIdx !== -1) {
+    return {
+      promptBlocks: allBlocks.slice(0, lastQuestionIdx + 1),
+      answerBlocks: allBlocks.slice(lastQuestionIdx + 1),
+    }
+  }
+
+  return { promptBlocks: [], answerBlocks: allBlocks }
+}
+
 function parseBlocks(markdown: string): BlockNode[] {
   const lines = markdown.split(/\r?\n/)
   const blocks: BlockNode[] = []
@@ -611,28 +798,26 @@ function parseBlocks(markdown: string): BlockNode[] {
       continue
     }
 
-    // 5. <details> ... </details> Pause & Predict block
-    if (/^<details(\s+open)?\s*>$/i.test(trimmed)) {
-      const defaultOpen = /\bopen\b/i.test(trimmed)
-      const innerLines: string[] = []
-      i += 1
-      while (i < lines.length && !/^<\/details>$/i.test(lines[i]!.trim())) {
-        innerLines.push(lines[i]!)
-        i += 1
+    // 5. <details> ... </details> (or legacy Pause & Predict block)
+    const parsedDetails = parseDetailsAt(lines, i)
+    if (parsedDetails) {
+      i = parsedDetails.nextIndex
+      if (PREDICT_SUMMARY_RE.test(parsedDetails.summary)) {
+        const { promptBlocks, answerBlocks } = splitPredictBody(parsedDetails.bodyRaw)
+        blocks.push({
+          kind: 'predict',
+          title: stripPredictPrefix(parsedDetails.summary),
+          promptBlocks,
+          answerBlocks,
+        })
+      } else {
+        blocks.push({
+          kind: 'details',
+          summary: parsedDetails.summary,
+          defaultOpen: parsedDetails.defaultOpen,
+          blocks: parseBlocks(parsedDetails.bodyRaw),
+        })
       }
-      if (i < lines.length) i += 1
-      const joined = innerLines.join('\n')
-      const sumMatch = /<summary>([\s\S]*?)<\/summary>/i.exec(joined)
-      const summary = sumMatch ? sumMatch[1]!.trim() : 'Pause & Predict'
-      const bodyRaw = sumMatch
-        ? (joined.slice(0, sumMatch.index) + joined.slice(sumMatch.index + sumMatch[0].length)).trim()
-        : joined.trim()
-      blocks.push({
-        kind: 'details',
-        summary,
-        defaultOpen,
-        blocks: parseBlocks(bodyRaw),
-      })
       continue
     }
 
@@ -653,19 +838,57 @@ function parseBlocks(markdown: string): BlockNode[] {
       continue
     }
 
-    // 8. Blockquote / Field-Guide Callout (> [!INTUITION], [!DEFINITION], [!MISTAKE], [!IOAI])
+    // 8. Blockquote / Field-Guide Callout / Predict / Notebook Checkpoint
     if (trimmed.startsWith('>')) {
       const quoteLines: string[] = []
       while (i < lines.length && lines[i]!.trim().startsWith('>')) {
         quoteLines.push(lines[i]!.trim().replace(/^>\s?/, ''))
         i += 1
       }
-      const firstQ = quoteLines[0]?.trim() ?? ''
+      const firstNonEmptyIdx = quoteLines.findIndex((l) => l.trim().length > 0)
+      const firstQ = firstNonEmptyIdx !== -1 ? quoteLines[firstNonEmptyIdx]!.trim() : ''
+      const restLines = firstNonEmptyIdx !== -1 ? quoteLines.slice(firstNonEmptyIdx + 1) : []
+
+      const predictMatch = /^\[!PREDICT\]\s*(.*)$/i.exec(firstQ)
+      if (predictMatch) {
+        const remainder = predictMatch[1]?.trim() ?? ''
+        const hasBodyLines = restLines.some((l) => l.trim().length > 0)
+        const title = hasBodyLines ? stripPredictPrefix(stripOuterEmphasis(remainder)) : ''
+        const promptLines = hasBodyLines ? restLines : remainder ? [remainder] : []
+        const promptBlocks = parseBlocks(promptLines.join('\n'))
+
+        let answerBlocks: BlockNode[] = []
+        let peek = i
+        while (peek < lines.length && !lines[peek]!.trim()) peek += 1
+        const followingDetails = parseDetailsAt(lines, peek)
+        if (followingDetails && REVEAL_ANSWER_SUMMARY_RE.test(followingDetails.summary)) {
+          i = followingDetails.nextIndex
+          answerBlocks = parseBlocks(followingDetails.bodyRaw)
+        }
+
+        blocks.push({
+          kind: 'predict',
+          title,
+          promptBlocks,
+          answerBlocks,
+        })
+        continue
+      }
+
+      if (CHECKPOINT_HEADER_RE.test(firstQ) || CHECKPOINT_ALERT_RE.test(firstQ)) {
+        blocks.push({
+          kind: 'checkpoint',
+          title: cleanCheckpointTitle(firstQ),
+          blocks: parseBlocks(restLines.join('\n')),
+        })
+        continue
+      }
+
       const alertMatch = /^\[!(INTUITION|DEFINITION|MISTAKE|IOAI)\]\s*(.*)$/i.exec(firstQ)
       if (alertMatch) {
         const tone = alertMatch[1]!.toLowerCase() as CalloutKind
         const remainder = alertMatch[2]?.trim() ?? ''
-        const bodyLines = remainder ? [remainder, ...quoteLines.slice(1)] : quoteLines.slice(1)
+        const bodyLines = remainder ? [remainder, ...restLines] : restLines
         blocks.push({
           kind: 'callout',
           tone,
@@ -783,6 +1006,7 @@ function renderBlockNodes(
   blocks: BlockNode[],
   visualMap: Map<string, VisualSpec>,
   datasets?: DatasetRef[],
+  notebookUrl?: string,
   keyPrefix = 'b',
 ): ReactNode[] {
   return blocks.map((block, idx) => {
@@ -862,7 +1086,7 @@ function renderBlockNodes(
               <span className="lesson-callout__label">{CALLOUT_LABELS[block.tone]}</span>
             </div>
             <div className="lesson-callout__body">
-              {renderBlockNodes(block.blocks, visualMap, datasets, `${key}-c`)}
+              {renderBlockNodes(block.blocks, visualMap, datasets, notebookUrl, `${key}-c`)}
             </div>
           </aside>
         )
@@ -870,7 +1094,7 @@ function renderBlockNodes(
       case 'blockquote':
         return (
           <blockquote key={key} className="lesson-quote">
-            {renderBlockNodes(block.blocks, visualMap, datasets, `${key}-q`)}
+            {renderBlockNodes(block.blocks, visualMap, datasets, notebookUrl, `${key}-q`)}
           </blockquote>
         )
 
@@ -881,9 +1105,60 @@ function renderBlockNodes(
               <InlineRichText text={block.summary} />
             </summary>
             <div className="lesson-details__body">
-              {renderBlockNodes(block.blocks, visualMap, datasets, `${key}-d`)}
+              {renderBlockNodes(block.blocks, visualMap, datasets, notebookUrl, `${key}-d`)}
             </div>
           </details>
+        )
+
+      case 'predict':
+        return (
+          <section key={key} className="lesson-predict">
+            <div className="lesson-predict__head">
+              <span className="lesson-predict__badge">PAUSE &amp; PREDICT</span>
+              {block.title && (
+                <span className="lesson-predict__title">
+                  <InlineRichText text={block.title} />
+                </span>
+              )}
+            </div>
+            {block.promptBlocks.length > 0 && (
+              <div className="lesson-predict__prompt">
+                {renderBlockNodes(block.promptBlocks, visualMap, datasets, notebookUrl, `${key}-pp`)}
+              </div>
+            )}
+            {block.answerBlocks.length > 0 && (
+              <details className="lesson-predict__reveal">
+                <summary className="lesson-predict__toggle">Reveal Answer</summary>
+                <div className="lesson-predict__answer">
+                  {renderBlockNodes(block.answerBlocks, visualMap, datasets, notebookUrl, `${key}-pa`)}
+                </div>
+              </details>
+            )}
+          </section>
+        )
+
+      case 'checkpoint':
+        return (
+          <aside key={key} className="lesson-checkpoint">
+            <div className="lesson-checkpoint__head">
+              <span className="lesson-checkpoint__badge">NOTEBOOK CHECKPOINT</span>
+              {block.title && (
+                <span className="lesson-checkpoint__title">
+                  <InlineRichText text={block.title} />
+                </span>
+              )}
+              {notebookUrl && (
+                <a href={notebookUrl} download className="lesson-checkpoint__btn">
+                  Download .ipynb
+                </a>
+              )}
+            </div>
+            {block.blocks.length > 0 && (
+              <div className="lesson-checkpoint__body">
+                {renderBlockNodes(block.blocks, visualMap, datasets, notebookUrl, `${key}-cp`)}
+              </div>
+            )}
+          </aside>
         )
 
       case 'table':
@@ -924,6 +1199,7 @@ export interface LessonMarkdownProps {
   markdown: string
   visuals?: VisualSpec[]
   datasets?: DatasetRef[]
+  notebookUrl?: string
   className?: string
 }
 
@@ -931,6 +1207,7 @@ export function LessonMarkdown({
   markdown,
   visuals = [],
   datasets,
+  notebookUrl,
   className = '',
 }: LessonMarkdownProps) {
   const visualMap = useMemo(() => {
@@ -943,7 +1220,7 @@ export function LessonMarkdown({
 
   return (
     <div className={`lesson-markdown ${className}`.trim()}>
-      {renderBlockNodes(blocks, visualMap, datasets)}
+      {renderBlockNodes(blocks, visualMap, datasets, notebookUrl)}
     </div>
   )
 }

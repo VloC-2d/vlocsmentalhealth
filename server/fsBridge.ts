@@ -1,8 +1,18 @@
+import { timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
+import {
+  calculateSocialLeakBurn,
+  createEmptyCheckin,
+  getPreviousClosedSundayWeekKey,
+  runWeeklyQuotaClose,
+  toLocalIsoDate,
+} from '../src/gamification/engine.ts'
+import { createInitialGamificationState } from '../src/gamification/seed.ts'
+import type { GamificationState } from '../src/gamification/types.ts'
 import type {
   CurriculumLessonRow,
   CurriculumResponse,
@@ -53,6 +63,10 @@ const FILES: Record<string, { rel: string; kind: FileKind }> = {
   wishlist: { rel: 'dashboard/wishlist.json', kind: 'json' },
   'quick-notes': { rel: 'dashboard/quick-notes.md', kind: 'text' },
   'learning-progress': { rel: 'learning/progress.json', kind: 'json' },
+  workouts: { rel: 'personal/workouts.json', kind: 'json' },
+  'subject-notes': { rel: 'personal/subject-notes.json', kind: 'json' },
+  typing: { rel: 'practice/typing.json', kind: 'json' },
+  gamification: { rel: 'gamification/state.json', kind: 'json' },
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024
@@ -576,6 +590,145 @@ async function handleLessonNotebook(res: ServerResponse, rawId: string): Promise
   res.end(content)
 }
 
+function verifyOptionalBearer(req: IncomingMessage, secret: string | undefined): boolean {
+  if (!secret || secret.trim().length === 0) return true
+  const auth = req.headers.authorization
+  if (!auth || !auth.startsWith('Bearer ')) return false
+  const provided = Buffer.from(auth.slice(7).trim(), 'utf8')
+  const expected = Buffer.from(secret.trim(), 'utf8')
+  if (provided.length !== expected.length) return false
+  return timingSafeEqual(provided, expected)
+}
+
+async function readGamificationStateFile(): Promise<{ target: string; state: GamificationState }> {
+  const target = path.join(DATA_DIR, FILES.gamification!.rel)
+  if (!(await exists(target))) {
+    const initial = createInitialGamificationState()
+    await atomicWrite(target, `${JSON.stringify(initial, null, 2)}\n`)
+    return { target, state: initial }
+  }
+  const raw = await fs.readFile(target, 'utf8')
+  return { target, state: JSON.parse(raw) as GamificationState }
+}
+
+async function handleLocalSocialLeak(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (!verifyOptionalBearer(req, process.env.DAILYOS_SHORTCUT_TOKEN)) {
+    return sendJson(res, 401, { error: 'Unauthorized' })
+  }
+
+  let body: { minutes?: unknown; date?: unknown }
+  try {
+    const raw = await readBody(req)
+    body = raw.trim() ? (JSON.parse(raw) as { minutes?: unknown; date?: unknown }) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Body is not valid JSON' })
+  }
+
+  const minutes = Number(body.minutes)
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    return sendJson(res, 400, { error: 'Invalid minutes value' })
+  }
+
+  const cleanMinutes = Math.round(minutes)
+  const date =
+    typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+      ? body.date
+      : toLocalIsoDate(new Date())
+
+  const { target, state } = await readGamificationStateFile()
+  const nowIso = new Date().toISOString()
+  const existing = state.checkins[date] ?? createEmptyCheckin(date, state.profile, nowIso)
+  const newBurn = calculateSocialLeakBurn(cleanMinutes)
+  const deltaBurned = newBurn - existing.socialBurnedCredits
+
+  const nextCheckin = {
+    ...existing,
+    socialMinutes: cleanMinutes,
+    socialBurnedCredits: newBurn,
+    updatedAt: nowIso,
+  }
+
+  const nextCreditsBalance = state.profile.creditsBalance - deltaBurned
+  const nextLedger =
+    deltaBurned !== 0
+      ? [
+          {
+            id: `led-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            createdAt: nowIso,
+            date,
+            amount: -deltaBurned,
+            kind: 'social_leak' as const,
+            label: `Social leak (${cleanMinutes} min)`,
+            meta: { minutes: cleanMinutes, totalBurnedToday: newBurn, deltaBurned },
+          },
+          ...state.ledger,
+        ]
+      : state.ledger
+
+  const nextState: GamificationState = {
+    ...state,
+    profile: {
+      ...state.profile,
+      creditsBalance: nextCreditsBalance,
+      updatedAt: nowIso,
+    },
+    checkins: {
+      ...state.checkins,
+      [date]: nextCheckin,
+    },
+    ledger: nextLedger,
+  }
+
+  await atomicWrite(target, `${JSON.stringify(nextState, null, 2)}\n`)
+  return sendJson(res, 200, {
+    ok: true,
+    date,
+    minutes: cleanMinutes,
+    totalBurnedToday: newBurn,
+    deltaBurned,
+    creditsBalance: nextCreditsBalance,
+  })
+}
+
+async function handleLocalWeeklyClose(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (!verifyOptionalBearer(req, process.env.CRON_SECRET)) {
+    return sendJson(res, 401, { error: 'Unauthorized' })
+  }
+
+  let requestedWeekKey: string | undefined
+  if (req.method === 'POST') {
+    try {
+      const raw = await readBody(req)
+      if (raw.trim()) {
+        const parsed = JSON.parse(raw) as { weekKey?: unknown }
+        if (typeof parsed.weekKey === 'string' && /^\d{4}-W\d{2}$/.test(parsed.weekKey)) {
+          requestedWeekKey = parsed.weekKey
+        }
+      }
+    } catch {
+      return sendJson(res, 400, { error: 'Body is not valid JSON' })
+    }
+  }
+
+  const now = new Date()
+  const weekKey = requestedWeekKey ?? getPreviousClosedSundayWeekKey(now)
+  const { target, state } = await readGamificationStateFile()
+  const result = runWeeklyQuotaClose(state, weekKey, now.toISOString())
+
+  if (!result.skipped) {
+    await atomicWrite(target, `${JSON.stringify(result.state, null, 2)}\n`)
+  }
+
+  return sendJson(res, 200, {
+    ok: true,
+    weekKey,
+    skipped: result.skipped,
+    cycle: result.cycle,
+    creditsBalance: result.state.profile.creditsBalance,
+    isDebtor: result.state.profile.isDebtor,
+  })
+}
+
 function createMiddleware(): Connect.NextHandleFunction {
   return (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
@@ -588,6 +741,16 @@ function createMiddleware(): Connect.NextHandleFunction {
       }
       if (url.pathname === '/api/banner' && req.method === 'GET') {
         return handleBanner(res)
+      }
+      if (url.pathname === '/api/gamification/social-leak') {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
+        return handleLocalSocialLeak(req, res)
+      }
+      if (url.pathname === '/api/gamification/weekly-close') {
+        if (req.method !== 'POST' && req.method !== 'GET') {
+          return sendJson(res, 405, { error: 'Method not allowed' })
+        }
+        return handleLocalWeeklyClose(req, res)
       }
       if (url.pathname === '/api/learning/curriculum') {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' })
