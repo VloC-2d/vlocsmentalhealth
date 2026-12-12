@@ -290,15 +290,15 @@ create policy "Users can manage their own rpg_skill_nodes"
   with check (auth.uid() = user_id);
 
 -- Grants
-grant usage on schema public to authenticated;
-grant select, insert, update, delete on table public.rpg_profiles to authenticated;
-grant select, insert, update, delete on table public.rpg_daily_checkins to authenticated;
-grant select, insert, update, delete on table public.rpg_credit_ledger to authenticated;
-grant select, insert, update, delete on table public.rpg_gem_transactions to authenticated;
-grant select, insert, update, delete on table public.rpg_weekly_cycles to authenticated;
-grant select, insert, update, delete on table public.rpg_comebacks to authenticated;
-grant select, insert, update, delete on table public.rpg_academic_subjects to authenticated;
-grant select, insert, update, delete on table public.rpg_exams to authenticated;
-grant select, insert, update, delete on table public.rpg_skill_nodes to authenticated;
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_profiles to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_daily_checkins to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_credit_ledger to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_gem_transactions to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_weekly_cycles to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_comebacks to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_academic_subjects to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_exams to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_skill_nodes to authenticated, service_role;
 
 notify pgrst, 'reload schema';
