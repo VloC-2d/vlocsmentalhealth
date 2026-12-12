@@ -49,7 +49,8 @@ import {
   WorkoutsBentoView,
   normalizeHabitDays,
 } from './BentoWidgets'
-import { SystemHub } from '../gamification/SystemHub'
+import { SystemHub, type StatsTab } from '../gamification/SystemHub'
+import type { StatsSubView } from '../routes'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
 import { TypingPractice } from './typing/TypingPractice'
 import { WeeklyTimeline } from './WeeklyTimeline'
@@ -571,7 +572,7 @@ export function DesignLab({
   initialSection?: SectionId
   initialLessonId?: string | null
   initialStudyView?: StudyView
-  initialStatsView?: 'hub' | 'checkin' | 'night'
+  initialStatsView?: StatsSubView
 }) {
   const cloudMode = isCloudMode()
   const [section, setSection] = useState<SectionId>(initialSection)
@@ -579,6 +580,11 @@ export function DesignLab({
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
   const [studyInSubview, setStudyInSubview] = useState<boolean>(
     Boolean(initialLessonId) || initialStudyView !== 'root',
+  )
+  const [statsTab, setStatsTab] = useState<StatsTab>(
+    initialStatsView === 'gym' || initialStatsView === 'club' || initialStatsView === 'gam-tree'
+      ? initialStatsView
+      : 'hub',
   )
   const [statsQuickView, setStatsQuickView] = useState<'checkin' | 'night' | null>(
     initialStatsView === 'checkin' || initialStatsView === 'night' ? initialStatsView : null,
@@ -629,7 +635,15 @@ export function DesignLab({
   useEffect(() => {
     if (initialStatsView === 'checkin' || initialStatsView === 'night') {
       setStatsQuickView(initialStatsView)
+    } else if (
+      initialStatsView === 'gym' ||
+      initialStatsView === 'club' ||
+      initialStatsView === 'gam-tree'
+    ) {
+      setStatsTab(initialStatsView)
+      setStatsQuickView(null)
     } else {
+      setStatsTab('hub')
       setStatsQuickView(null)
     }
   }, [initialStatsView])
@@ -637,7 +651,10 @@ export function DesignLab({
   const openSection = (next: SectionId): void => {
     if (next === 'personal') setPersonalView('root')
     if (next === 'study') setActiveReaderLessonId(null)
-    if (next === 'stats') setStatsQuickView(null)
+    if (next === 'stats') {
+      setStatsTab('hub')
+      setStatsQuickView(null)
+    }
     setStudyInSubview(false)
     setSection(next)
     const targetHash = `#/${next}`
@@ -646,10 +663,20 @@ export function DesignLab({
     }
   }
 
+  const handleStatsTabChange = (nextTab: StatsTab): void => {
+    setStatsTab(nextTab)
+    setStatsQuickView(null)
+    const targetHash = nextTab === 'hub' ? '#/stats' : `#/stats/${nextTab}`
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash
+    }
+  }
+
   const handleClearStatsQuickView = (): void => {
     setStatsQuickView(null)
-    if (window.location.hash !== '#/stats') {
-      window.location.hash = '#/stats'
+    const targetHash = statsTab === 'hub' ? '#/stats' : `#/stats/${statsTab}`
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash
     }
   }
 
@@ -1266,6 +1293,8 @@ export function DesignLab({
     if (section === 'stats') {
       return (
         <SystemHub
+          activeTab={statsTab}
+          onTabChange={handleStatsTabChange}
           initialQuickView={statsQuickView}
           onClearQuickView={handleClearStatsQuickView}
           calendarEvents={calendarFile.data.events}

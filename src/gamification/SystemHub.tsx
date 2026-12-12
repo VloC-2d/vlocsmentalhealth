@@ -16,11 +16,18 @@ import {
   QuickCheckinModal,
   type NightSavePayload,
 } from './QuickCheckinModal'
+import { ClubAndHomePanel } from './ClubAndHomePanel'
+import { GamSkillTree } from './GamSkillTree'
+import { LiveGymLogger } from './LiveGymLogger'
 import type { ComebackContract, GemCategory } from './types'
 import { useGamification } from './useGamification'
 import './gamification.css'
 
+export type StatsTab = 'hub' | 'gym' | 'club' | 'gam-tree'
+
 export interface SystemHubProps {
+  activeTab?: StatsTab
+  onTabChange?: (tab: StatsTab) => void
   initialQuickView?: 'checkin' | 'night' | null
   onClearQuickView?: () => void
   calendarEvents?: CalendarEvent[]
@@ -134,6 +141,8 @@ function ExamComebackCard({
 }
 
 export function SystemHub({
+  activeTab,
+  onTabChange,
   initialQuickView = null,
   onClearQuickView,
   calendarEvents,
@@ -148,6 +157,7 @@ export function SystemHub({
     discipline14d,
     batteryStatus,
     fixedLoad,
+    gymSessionsThisWeek,
     interrailSummary,
     academicSummary,
     submitMorningCheckin,
@@ -160,8 +170,28 @@ export function SystemHub({
     updateQuotaAndCap,
     recordComebackCleanDay,
     resolveExamComeback,
+    saveGymSession,
+    addCustomGymExercise,
+    completeHomeMicroMission,
+    logClubGamSession,
+    updateSkillNodeLevel,
+    toggleSkillNodeWeakPoint,
+    setMonthlyBossNode,
+    updateSkillNodeMetricNote,
     refresh,
   } = useGamification()
+
+  const [internalTab, setInternalTab] = useState<StatsTab>(activeTab ?? 'hub')
+  const currentTab: StatsTab = activeTab ?? internalTab
+
+  useEffect(() => {
+    if (activeTab) setInternalTab(activeTab)
+  }, [activeTab])
+
+  const selectTab = (next: StatsTab): void => {
+    setInternalTab(next)
+    if (onTabChange) onTabChange(next)
+  }
 
   const [modalOpen, setModalOpen] = useState<boolean>(
     initialQuickView === 'checkin' || initialQuickView === 'night',
@@ -190,7 +220,17 @@ export function SystemHub({
   }
 
   const todayIso = toLocalIsoDate()
-  const { profile, checkins, exams, comebacks, ledger, gamPrs, skillNodes } = state
+  const {
+    profile,
+    checkins,
+    exams,
+    comebacks,
+    ledger,
+    skillNodes,
+    gymExercises,
+    gymSessions,
+    clubSessions,
+  } = state
   const todayCheckin = useMemo(
     () => checkins[todayIso] ?? createEmptyCheckin(todayIso, profile),
     [checkins, todayIso, profile],
@@ -331,6 +371,14 @@ export function SystemHub({
     () => skillNodes.filter((n) => n.tree === 'gam' && n.isWeakPoint).length,
     [skillNodes],
   )
+  const seededGymPrCount = useMemo(
+    () => gymExercises.filter((ex) => ex.prDisplay && ex.prDisplay !== '—').length,
+    [gymExercises],
+  )
+  const activeGamBoss = useMemo(
+    () => skillNodes.find((n) => n.tree === 'gam' && n.isMonthlyBoss) ?? null,
+    [skillNodes],
+  )
   const ioaiNodes = useMemo(
     () => skillNodes.filter((n) => n.tree === 'ioai'),
     [skillNodes],
@@ -341,9 +389,6 @@ export function SystemHub({
   )
   const completedLessonsCount = learningProgress?.completedLessons?.length ?? 0
   const curriculumTotal = totalCurriculumLessons > 0 ? totalCurriculumLessons : 81
-
-  const squatPr = gamPrs.find((p) => p.id === 'pr-squat')?.displayValue ?? '90 kg × 9'
-  const hexDlPr = gamPrs.find((p) => p.id === 'pr-hex-deadlift')?.displayValue ?? '95 kg × 10'
 
   const handleNightSave = async (payload: NightSavePayload): Promise<void> => {
     if (payload.socialMinutes !== todayCheckin.socialMinutes) {
@@ -454,22 +499,76 @@ export function SystemHub({
           >
             Night Close
           </button>
-          <button
-            type="button"
-            className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
-            aria-pressed={editMode}
-            onClick={() => {
-              if (editMode) {
-                void commitEditMode()
-              } else {
-                setEditMode(true)
-              }
-            }}
-          >
-            {editMode ? 'Done' : 'Edit'}
-          </button>
+          {currentTab === 'hub' && (
+            <button
+              type="button"
+              className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
+              aria-pressed={editMode}
+              onClick={() => {
+                if (editMode) {
+                  void commitEditMode()
+                } else {
+                  setEditMode(true)
+                }
+              }}
+            >
+              {editMode ? 'Done' : 'Edit'}
+            </button>
+          )}
         </div>
       </header>
+
+      {/* ── Sub-Tab Navigation ───────────────────────────────────────────────────────────── */}
+      <nav className="stats-subnav" aria-label="Stats sections">
+        {(
+          [
+            { id: 'hub', label: 'Overview' },
+            { id: 'gym', label: 'Gym Logger' },
+            { id: 'club', label: 'Club & Home' },
+            { id: 'gam-tree', label: 'GAM Tree' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`stats-subnav__tab${currentTab === tab.id ? ' is-active' : ''}`}
+            aria-current={currentTab === tab.id ? 'page' : undefined}
+            onClick={() => selectTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {currentTab === 'gym' ? (
+        <LiveGymLogger
+          gymExercises={gymExercises}
+          gymSessions={gymSessions}
+          checkins={checkins}
+          todayCheckin={todayCheckin}
+          gymSessionsThisWeek={gymSessionsThisWeek}
+          saveGymSession={saveGymSession}
+          addCustomGymExercise={addCustomGymExercise}
+        />
+      ) : currentTab === 'club' ? (
+        <ClubAndHomePanel
+          skillNodes={skillNodes}
+          todayCheckin={todayCheckin}
+          ledger={ledger}
+          clubSessions={clubSessions}
+          completeHomeMicroMission={completeHomeMicroMission}
+          logClubGamSession={logClubGamSession}
+        />
+      ) : currentTab === 'gam-tree' ? (
+        <GamSkillTree
+          skillNodes={skillNodes}
+          updateSkillNodeLevel={updateSkillNodeLevel}
+          toggleSkillNodeWeakPoint={toggleSkillNodeWeakPoint}
+          setMonthlyBossNode={setMonthlyBossNode}
+          updateSkillNodeMetricNote={updateSkillNodeMetricNote}
+        />
+      ) : (
+        <>
 
       {/* ── Row 1: Anti-Burnout & Today's Load ─────────────────────────────────────────── */}
       <article className="stats-panel stats-panel--featured">
@@ -1033,15 +1132,31 @@ export function SystemHub({
         <article className="stats-overview-card">
           <div className="stats-overview-card__head">
             <h3 className="stats-overview-card__title">GAM &amp; Strength</h3>
-            <span className="stats-overview-card__tag">Phase 2</span>
+            <span className="stats-overview-card__tag is-live">Live</span>
           </div>
           <div className="stats-overview-card__metric">
-            {gamPrs.length} PRs seeded
+            {seededGymPrCount} PRs tracked
           </div>
           <div className="stats-overview-card__sub">
-            Squat {squatPr.replace(' kg ', '')} · Hex DL {hexDlPr.replace(' kg ', '')}
+            Gym {gymSessionsThisWeek} / 3 base · {weakPointCount} Weak Points
             <br />
-            Skill Tree · {weakPointCount} Weak Points flagged
+            Boss: {activeGamBoss ? activeGamBoss.title : 'None'}
+          </div>
+          <div className="stats-overview-card__links">
+            <button
+              type="button"
+              className="stats-btn stats-btn--accent"
+              onClick={() => selectTab('gym')}
+            >
+              Open Gym Logger
+            </button>
+            <button
+              type="button"
+              className="stats-btn"
+              onClick={() => selectTab('gam-tree')}
+            >
+              Open GAM Tree
+            </button>
           </div>
         </article>
 
@@ -1080,6 +1195,8 @@ export function SystemHub({
           <div className="stats-overview-card__sub">+8 cr · -25% gaming</div>
         </article>
       </div>
+        </>
+      )}
 
       {/* ── Quick Check-in / Night Close Modal ─────────────────────────────────────────── */}
       <QuickCheckinModal

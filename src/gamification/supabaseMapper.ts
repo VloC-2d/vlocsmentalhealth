@@ -4,6 +4,7 @@ import type {
   AcademicSubject,
   BodyState,
   BodyZone,
+  ClubSessionRecord,
   ComebackContract,
   CreditLedgerEntry,
   CreditLedgerKind,
@@ -12,6 +13,11 @@ import type {
   ExamRecord,
   GemCategory,
   GemTransaction,
+  GymExercise,
+  GymMetricType,
+  GymSessionEntry,
+  GymSessionRecord,
+  GymTier,
   RpgProfile,
   SkillNode,
   WeeklyCycleRecord,
@@ -142,7 +148,55 @@ export interface RpgSkillNodeRow {
   level: number
   is_weak_point: boolean
   is_monthly_boss: boolean
+  mastered_reward_claimed?: boolean
   metric_note: string
+}
+
+export interface RpgGymExerciseRow {
+  id: string
+  user_id: string
+  slug: string
+  name: string
+  tier: GymTier
+  metric_type: GymMetricType
+  affected_zones: BodyZone[]
+  default_rest_sec: number
+  pr_weight_kg: number | string | null
+  pr_reps: number | null
+  pr_seconds: number | string | null
+  pr_cm: number | string | null
+  pr_display: string
+  is_custom: boolean
+  updated_at: string
+}
+
+export interface RpgGymSessionRow {
+  id: string
+  user_id: string
+  date: string
+  started_at: string
+  finished_at: string
+  is_fourth_optional_day: boolean
+  entries: GymSessionEntry[]
+  base_credits: number
+  tier_credits: number | string
+  pr_credits: number
+  optional_day_bonus: number
+  total_credits: number
+  notes: string
+}
+
+export interface RpgClubSessionRow {
+  id: string
+  user_id: string
+  date: string
+  created_at: string
+  node_ids: string[]
+  weak_point_node_ids: string[]
+  base_credits: number
+  weak_point_bonus: number
+  total_credits: number
+  notes: string
 }
 
 const num = (v: number | string | null | undefined, fallback = 0): number => {
@@ -415,6 +469,7 @@ export function skillNodeFromRow(row: RpgSkillNodeRow): SkillNode {
     level: clamped,
     isWeakPoint: row.is_weak_point,
     isMonthlyBoss: row.is_monthly_boss,
+    masteredRewardClaimed: Boolean(row.mastered_reward_claimed),
     metricNote: row.metric_note ?? '',
   }
 }
@@ -430,6 +485,110 @@ export function skillNodeToRow(userId: string, n: SkillNode): RpgSkillNodeRow {
     level: n.level,
     is_weak_point: n.isWeakPoint,
     is_monthly_boss: n.isMonthlyBoss,
+    mastered_reward_claimed: Boolean(n.masteredRewardClaimed),
     metric_note: n.metricNote,
+  }
+}
+
+export function gymExerciseFromRow(row: RpgGymExerciseRow): GymExercise {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    tier: row.tier,
+    metricType: row.metric_type,
+    affectedZones: Array.isArray(row.affected_zones) ? row.affected_zones : [],
+    defaultRestSec: row.default_rest_sec,
+    prWeightKg: row.pr_weight_kg === null ? null : num(row.pr_weight_kg, 0),
+    prReps: row.pr_reps,
+    prSeconds: row.pr_seconds === null ? null : num(row.pr_seconds, 0),
+    prCm: row.pr_cm === null ? null : num(row.pr_cm, 0),
+    prDisplay: row.pr_display ?? '—',
+    isCustom: Boolean(row.is_custom),
+    updatedAt: row.updated_at,
+  }
+}
+
+export function gymExerciseToRow(userId: string, ex: GymExercise): RpgGymExerciseRow {
+  return {
+    id: ex.id,
+    user_id: userId,
+    slug: ex.slug,
+    name: ex.name,
+    tier: ex.tier,
+    metric_type: ex.metricType,
+    affected_zones: ex.affectedZones,
+    default_rest_sec: ex.defaultRestSec,
+    pr_weight_kg: ex.prWeightKg,
+    pr_reps: ex.prReps,
+    pr_seconds: ex.prSeconds,
+    pr_cm: ex.prCm,
+    pr_display: ex.prDisplay,
+    is_custom: ex.isCustom,
+    updated_at: ex.updatedAt,
+  }
+}
+
+export function gymSessionFromRow(row: RpgGymSessionRow): GymSessionRecord {
+  return {
+    id: row.id,
+    date: row.date,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    isFourthOptionalDay: Boolean(row.is_fourth_optional_day),
+    entries: Array.isArray(row.entries) ? row.entries : [],
+    baseCredits: row.base_credits,
+    tierCredits: num(row.tier_credits, 0),
+    prCredits: row.pr_credits,
+    optionalDayBonus: row.optional_day_bonus,
+    totalCredits: row.total_credits,
+    notes: row.notes ?? '',
+  }
+}
+
+export function gymSessionToRow(userId: string, s: GymSessionRecord): RpgGymSessionRow {
+  return {
+    id: s.id,
+    user_id: userId,
+    date: s.date,
+    started_at: s.startedAt,
+    finished_at: s.finishedAt,
+    is_fourth_optional_day: s.isFourthOptionalDay,
+    entries: s.entries,
+    base_credits: s.baseCredits,
+    tier_credits: s.tierCredits,
+    pr_credits: s.prCredits,
+    optional_day_bonus: s.optionalDayBonus,
+    total_credits: s.totalCredits,
+    notes: s.notes,
+  }
+}
+
+export function clubSessionFromRow(row: RpgClubSessionRow): ClubSessionRecord {
+  return {
+    id: row.id,
+    date: row.date,
+    createdAt: row.created_at,
+    nodeIds: Array.isArray(row.node_ids) ? row.node_ids : [],
+    weakPointNodeIds: Array.isArray(row.weak_point_node_ids) ? row.weak_point_node_ids : [],
+    baseCredits: row.base_credits,
+    weakPointBonus: row.weak_point_bonus,
+    totalCredits: row.total_credits,
+    notes: row.notes ?? '',
+  }
+}
+
+export function clubSessionToRow(userId: string, c: ClubSessionRecord): RpgClubSessionRow {
+  return {
+    id: c.id,
+    user_id: userId,
+    date: c.date,
+    created_at: c.createdAt,
+    node_ids: c.nodeIds,
+    weak_point_node_ids: c.weakPointNodeIds,
+    base_credits: c.baseCredits,
+    weak_point_bonus: c.weakPointBonus,
+    total_credits: c.totalCredits,
+    notes: c.notes,
   }
 }

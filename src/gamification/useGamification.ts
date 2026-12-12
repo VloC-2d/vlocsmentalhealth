@@ -13,22 +13,35 @@ import {
   createEmptyCheckin,
   getBatteryTone,
   getTodayFixedLoad,
+  parseLocalIsoDate,
   runWeeklyQuotaClose,
   shouldCatchUpWeeklyClose,
   toLocalIsoDate,
   type MorningCheckinInput,
   type MorningCheckinOutcome,
 } from './engine'
+import {
+  calculateClubSessionCredits,
+  calculateGymSessionCredits,
+  countGymSessionsThisIsoWeek,
+  resolveExerciseSessionOutcome,
+} from './physicalEngine'
 import { createInitialGamificationState } from './seed'
 import {
   checkinFromRow,
   checkinToRow,
+  clubSessionFromRow,
+  clubSessionToRow,
   comebackFromRow,
   comebackToRow,
   examFromRow,
   examToRow,
   gemFromRow,
   gemToRow,
+  gymExerciseFromRow,
+  gymExerciseToRow,
+  gymSessionFromRow,
+  gymSessionToRow,
   ledgerFromRow,
   ledgerToRow,
   profileFromRow,
@@ -40,16 +53,21 @@ import {
   weeklyCycleFromRow,
   weeklyCycleToRow,
   type RpgAcademicSubjectRow,
+  type RpgClubSessionRow,
   type RpgComebackRow,
   type RpgCreditLedgerRow,
   type RpgDailyCheckinRow,
   type RpgExamRow,
   type RpgGemTransactionRow,
+  type RpgGymExerciseRow,
+  type RpgGymSessionRow,
   type RpgProfileRow,
   type RpgSkillNodeRow,
   type RpgWeeklyCycleRow,
 } from './supabaseMapper'
 import type {
+  BodyZone,
+  ClubSessionRecord,
   ComebackContract,
   CreditLedgerEntry,
   DailyCheckin,
@@ -57,7 +75,14 @@ import type {
   GamificationState,
   GemCategory,
   GemTransaction,
+  GymExercise,
+  GymMetricType,
+  GymSessionEntry,
+  GymSessionRecord,
+  GymSetLog,
+  GymTier,
   RpgProfile,
+  SkillNode,
 } from './types'
 
 export type GamificationLoadStatus = 'loading' | 'ready' | 'error'
@@ -107,6 +132,14 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       )
     if (insertSkillsErr) throw new Error(insertSkillsErr.message)
 
+    const { error: insertGymExercisesErr } = await supabase
+      .from('rpg_gym_exercises')
+      .upsert(
+        initial.gymExercises.map((ex) => gymExerciseToRow(userId, ex)),
+        { onConflict: 'user_id,slug' },
+      )
+    if (insertGymExercisesErr) throw new Error(insertGymExercisesErr.message)
+
     return { state: initial, userId }
   }
 
@@ -119,6 +152,9 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
     subjectsRes,
     examsRes,
     skillsRes,
+    gymExercisesRes,
+    gymSessionsRes,
+    clubSessionsRes,
     docRes,
   ] = await Promise.all([
     supabase
@@ -171,6 +207,27 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       .eq('user_id', userId)
       .returns<RpgSkillNodeRow[]>(),
     supabase
+      .from('rpg_gym_exercises')
+      .select('*')
+      .eq('user_id', userId)
+      .returns<RpgGymExerciseRow[]>(),
+    supabase
+      .from('rpg_gym_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('date', { ascending: false })
+      .order('finished_at', { ascending: false })
+      .limit(100)
+      .returns<RpgGymSessionRow[]>(),
+    supabase
+      .from('rpg_club_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(100)
+      .returns<RpgClubSessionRow[]>(),
+    supabase
       .from('user_documents')
       .select('content')
       .eq('user_id', userId)
@@ -187,6 +244,9 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
     subjectsRes,
     examsRes,
     skillsRes,
+    gymExercisesRes,
+    gymSessionsRes,
+    clubSessionsRes,
   ]) {
     if (res.error) throw new Error(res.error.message)
   }
@@ -214,6 +274,17 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       .upsert(skillNodes.map((n) => skillNodeToRow(userId, n)), { onConflict: 'user_id,slug' })
   }
 
+  let gymExercises = (gymExercisesRes.data ?? []).map(gymExerciseFromRow)
+  if (gymExercises.length === 0) {
+    gymExercises = seed.gymExercises
+    const { error: seedExErr } = await supabase
+      .from('rpg_gym_exercises')
+      .upsert(gymExercises.map((ex) => gymExerciseToRow(userId, ex)), {
+        onConflict: 'user_id,slug',
+      })
+    if (seedExErr) throw new Error(seedExErr.message)
+  }
+
   const docContent = docRes.data?.content as { gamPrs?: GamificationState['gamPrs'] } | undefined
   const gamPrs =
     docContent && Array.isArray(docContent.gamPrs) && docContent.gamPrs.length > 0
@@ -234,6 +305,9 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       exams: (examsRes.data ?? []).map(examFromRow),
       skillNodes,
       gamPrs,
+      gymExercises,
+      gymSessions: (gymSessionsRes.data ?? []).map(gymSessionFromRow),
+      clubSessions: (clubSessionsRes.data ?? []).map(clubSessionFromRow),
     },
   }
 }
@@ -246,6 +320,10 @@ interface CloudDelta {
   newCycle?: GamificationState['weeklyCycles'][number]
   comebacks?: ComebackContract[]
   exams?: GamificationState['exams']
+  skillNodes?: SkillNode[]
+  gymExercises?: GymExercise[]
+  newGymSession?: GymSessionRecord
+  newClubSession?: ClubSessionRecord
 }
 
 async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<void> {
@@ -300,11 +378,43 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
       .upsert(delta.exams.map((ex) => examToRow(userId, ex)), { onConflict: 'id' })
     if (error) throw new Error(error.message)
   }
+
+  if (delta.skillNodes && delta.skillNodes.length > 0) {
+    const { error } = await supabase
+      .from('rpg_skill_nodes')
+      .upsert(delta.skillNodes.map((node) => skillNodeToRow(userId, node)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.gymExercises && delta.gymExercises.length > 0) {
+    const { error } = await supabase
+      .from('rpg_gym_exercises')
+      .upsert(delta.gymExercises.map((ex) => gymExerciseToRow(userId, ex)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.newGymSession) {
+    const { error } = await supabase
+      .from('rpg_gym_sessions')
+      .insert(gymSessionToRow(userId, delta.newGymSession))
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.newClubSession) {
+    const { error } = await supabase
+      .from('rpg_club_sessions')
+      .insert(clubSessionToRow(userId, delta.newClubSession))
+    if (error) throw new Error(error.message)
+  }
 }
 
 function normalizeLocalState(raw: Partial<GamificationState> | null | undefined): GamificationState {
   const seed = createInitialGamificationState()
   if (!raw) return seed
+
+  const rawSkillNodes =
+    Array.isArray(raw.skillNodes) && raw.skillNodes.length > 0 ? raw.skillNodes : seed.skillNodes
+
   return {
     version: 1,
     profile: raw.profile ? { ...seed.profile, ...raw.profile } : seed.profile,
@@ -315,9 +425,17 @@ function normalizeLocalState(raw: Partial<GamificationState> | null | undefined)
     comebacks: Array.isArray(raw.comebacks) ? raw.comebacks : [],
     subjects: Array.isArray(raw.subjects) && raw.subjects.length > 0 ? raw.subjects : seed.subjects,
     exams: Array.isArray(raw.exams) ? raw.exams : [],
-    skillNodes:
-      Array.isArray(raw.skillNodes) && raw.skillNodes.length > 0 ? raw.skillNodes : seed.skillNodes,
+    skillNodes: rawSkillNodes.map((node) => ({
+      ...node,
+      masteredRewardClaimed: Boolean(node.masteredRewardClaimed),
+    })),
     gamPrs: Array.isArray(raw.gamPrs) && raw.gamPrs.length > 0 ? raw.gamPrs : seed.gamPrs,
+    gymExercises:
+      Array.isArray(raw.gymExercises) && raw.gymExercises.length > 0
+        ? raw.gymExercises
+        : seed.gymExercises,
+    gymSessions: Array.isArray(raw.gymSessions) ? raw.gymSessions : [],
+    clubSessions: Array.isArray(raw.clubSessions) ? raw.clubSessions : [],
   }
 }
 
@@ -852,6 +970,501 @@ export function useGamification() {
     [commitState],
   )
 
+  const saveGymSession = useCallback(
+    async (input: {
+      startedAt: string
+      entries: Array<{ exerciseId: string; sets: GymSetLog[] }>
+      notes?: string
+      date?: string
+    }) => {
+      const current = stateRef.current
+      const date = input.date ?? toLocalIsoDate()
+      const nowIso = new Date().toISOString()
+
+      const exerciseMap = new Map(current.gymExercises.map((ex) => [ex.id, ex]))
+      const updatedExercisesMap = new Map<string, GymExercise>()
+      const evaluatedEntries: GymSessionEntry[] = []
+
+      for (const rawEntry of input.entries) {
+        const exercise = exerciseMap.get(rawEntry.exerciseId)
+        if (!exercise) continue
+        const hasCompleted = rawEntry.sets.some((s) => s.completed)
+        if (!hasCompleted) continue
+
+        const outcome = resolveExerciseSessionOutcome(exercise, rawEntry.sets, nowIso)
+        evaluatedEntries.push({
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          tier: exercise.tier,
+          metricType: exercise.metricType,
+          sets: rawEntry.sets,
+          hitPr: outcome.hitPr,
+          bestDisplay: outcome.bestDisplay,
+        })
+
+        if (outcome.prUpdated) {
+          updatedExercisesMap.set(exercise.id, outcome.updatedExercise)
+          exerciseMap.set(exercise.id, outcome.updatedExercise)
+        }
+      }
+
+      const priorSessions = current.gymSessions.filter((s) => s.date !== date)
+      const priorCheckins: Record<string, DailyCheckin> = {}
+      for (const [k, v] of Object.entries(current.checkins)) {
+        if (k !== date) priorCheckins[k] = v
+      }
+      const gymSessionsThisWeekBefore = countGymSessionsThisIsoWeek(
+        priorSessions,
+        priorCheckins,
+        parseLocalIsoDate(date),
+      )
+
+      const breakdown = calculateGymSessionCredits(
+        evaluatedEntries,
+        exerciseMap,
+        gymSessionsThisWeekBefore,
+      )
+
+      if (breakdown.activeExercises === 0) {
+        return { session: null, breakdown, updatedExercises: [] as GymExercise[] }
+      }
+
+      const nextGymExercises = current.gymExercises.map(
+        (ex) => updatedExercisesMap.get(ex.id) ?? ex,
+      )
+      const updatedExercises = Array.from(updatedExercisesMap.values())
+
+      const nextGamPrs = current.gamPrs.map((pr) => {
+        const matched = updatedExercises.find(
+          (ex) => ex.name.toLowerCase() === pr.exercise.toLowerCase(),
+        )
+        if (!matched) return pr
+        return {
+          ...pr,
+          displayValue: matched.prDisplay,
+          weightKg: matched.prWeightKg,
+          reps: matched.prReps ?? pr.reps,
+          updatedAt: nowIso,
+        }
+      })
+
+      const session: GymSessionRecord = {
+        id: makeClientId('gym'),
+        date,
+        startedAt: input.startedAt,
+        finishedAt: nowIso,
+        isFourthOptionalDay: breakdown.isFourthOptionalDay,
+        entries: evaluatedEntries,
+        baseCredits: breakdown.baseCredits,
+        tierCredits: breakdown.tierCredits,
+        prCredits: breakdown.prCredits,
+        optionalDayBonus: breakdown.optionalDayBonus,
+        totalCredits: breakdown.totalCredits,
+        notes: (input.notes ?? '').trim(),
+      }
+
+      const existingCheckin =
+        current.checkins[date] ?? createEmptyCheckin(date, current.profile, nowIso)
+      const nextDayType: DayActivityType =
+        existingCheckin.dayType === 'club' || existingCheckin.dayType === 'mixed'
+          ? 'mixed'
+          : 'gym'
+      const updatedCheckin: DailyCheckin = {
+        ...existingCheckin,
+        dayType: nextDayType,
+        updatedAt: nowIso,
+      }
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + breakdown.totalCredits,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: breakdown.totalCredits,
+        kind: 'gym_session',
+        label: `Gym session (${breakdown.activeExercises} exercises${
+          breakdown.prCount > 0 ? ` · ${breakdown.prCount} PR` : ''
+        }${breakdown.isFourthOptionalDay ? ' · 4th day' : ''})`,
+        meta: {
+          sessionId: session.id,
+          activeExercises: breakdown.activeExercises,
+          prCount: breakdown.prCount,
+          isFourthOptionalDay: breakdown.isFourthOptionalDay,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        checkins: { ...current.checkins, [date]: updatedCheckin },
+        ledger: [ledgerEntry, ...current.ledger],
+        gymExercises: nextGymExercises,
+        gymSessions: [session, ...current.gymSessions],
+        gamPrs: nextGamPrs,
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        checkin: updatedCheckin,
+        newLedger: [ledgerEntry],
+        gymExercises: updatedExercises,
+        newGymSession: session,
+      })
+
+      return { session, breakdown, updatedExercises }
+    },
+    [commitState],
+  )
+
+  const addCustomGymExercise = useCallback(
+    async (input: {
+      name: string
+      tier: GymTier
+      metricType: GymMetricType
+      affectedZones: BodyZone[]
+      defaultRestSec?: number
+    }) => {
+      const current = stateRef.current
+      const cleanName = input.name.trim()
+      if (!cleanName) throw new Error('Exercise name is required')
+
+      const nowIso = new Date().toISOString()
+      const baseSlug = cleanName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'custom-exercise'
+
+      const existingSlugs = new Set(current.gymExercises.map((e) => e.slug))
+      let slug = baseSlug
+      let suffix = 2
+      while (existingSlugs.has(slug)) {
+        slug = `${baseSlug}-${suffix}`
+        suffix += 1
+      }
+
+      const newExercise: GymExercise = {
+        id: makeClientId('gym-custom'),
+        slug,
+        name: cleanName,
+        tier: input.tier,
+        metricType: input.metricType,
+        affectedZones: Array.from(new Set(input.affectedZones)),
+        defaultRestSec: Math.max(15, Math.round(input.defaultRestSec ?? 90)),
+        prWeightKg: null,
+        prReps: null,
+        prSeconds: null,
+        prCm: null,
+        prDisplay: '—',
+        isCustom: true,
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        gymExercises: [...current.gymExercises, newExercise],
+      }
+
+      await commitState(nextState, { gymExercises: [newExercise] })
+      return newExercise
+    },
+    [commitState],
+  )
+
+  const completeHomeMicroMission = useCallback(
+    async (note?: string) => {
+      const current = stateRef.current
+      const date = toLocalIsoDate()
+      const nowIso = new Date().toISOString()
+      const existing = current.checkins[date] ?? createEmptyCheckin(date, current.profile, nowIso)
+
+      const alreadyRewarded =
+        existing.microMissionDone ||
+        current.ledger.some((e) => e.kind === 'micro_mission' && e.date === date)
+
+      if (alreadyRewarded) {
+        return { completed: false, alreadyDone: true, checkin: existing }
+      }
+
+      const cleanNote = note?.trim()
+      const nextNotes = cleanNote
+        ? existing.notes
+          ? `${existing.notes}\n${cleanNote}`
+          : cleanNote
+        : existing.notes
+
+      const updatedCheckin: DailyCheckin = {
+        ...existing,
+        microMissionDone: true,
+        notes: nextNotes,
+        updatedAt: nowIso,
+      }
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + 12,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: 12,
+        kind: 'micro_mission',
+        label: 'Home micro-mission completed',
+        meta: cleanNote ? { note: cleanNote } : {},
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        checkins: { ...current.checkins, [date]: updatedCheckin },
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        checkin: updatedCheckin,
+        newLedger: [ledgerEntry],
+      })
+
+      return { completed: true, alreadyDone: false, checkin: updatedCheckin }
+    },
+    [commitState],
+  )
+
+  const logClubGamSession = useCallback(
+    async (input: { nodeIds: string[]; notes?: string; date?: string }) => {
+      const current = stateRef.current
+      const date = input.date ?? toLocalIsoDate()
+      const nowIso = new Date().toISOString()
+
+      const existingSession = current.clubSessions.find((c) => c.date === date)
+      if (existingSession) {
+        return { created: false, alreadyLogged: true, session: existingSession }
+      }
+
+      const breakdown = calculateClubSessionCredits(input.nodeIds, current.skillNodes)
+      const session: ClubSessionRecord = {
+        id: makeClientId('club'),
+        date,
+        createdAt: nowIso,
+        nodeIds: breakdown.nodeIds,
+        weakPointNodeIds: breakdown.weakPointNodeIds,
+        baseCredits: breakdown.baseCredits,
+        weakPointBonus: breakdown.weakPointBonus,
+        totalCredits: breakdown.totalCredits,
+        notes: (input.notes ?? '').trim(),
+      }
+
+      const existingCheckin =
+        current.checkins[date] ?? createEmptyCheckin(date, current.profile, nowIso)
+      const nextDayType: DayActivityType =
+        existingCheckin.dayType === 'gym' || existingCheckin.dayType === 'mixed'
+          ? 'mixed'
+          : 'club'
+      const updatedCheckin: DailyCheckin = {
+        ...existingCheckin,
+        dayType: nextDayType,
+        updatedAt: nowIso,
+      }
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + breakdown.totalCredits,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: breakdown.totalCredits,
+        kind: 'club_gam',
+        label: `Club GAM session${
+          breakdown.weakPointNodeIds.length > 0
+            ? ` · ${breakdown.weakPointNodeIds.length} weak-point node${
+                breakdown.weakPointNodeIds.length > 1 ? 's' : ''
+              }`
+            : ''
+        }`,
+        meta: {
+          clubSessionId: session.id,
+          nodeIds: breakdown.nodeIds,
+          weakPointNodeIds: breakdown.weakPointNodeIds,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        checkins: { ...current.checkins, [date]: updatedCheckin },
+        ledger: [ledgerEntry, ...current.ledger],
+        clubSessions: [session, ...current.clubSessions],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        checkin: updatedCheckin,
+        newLedger: [ledgerEntry],
+        newClubSession: session,
+      })
+
+      return { created: true, alreadyLogged: false, session }
+    },
+    [commitState],
+  )
+
+  const updateSkillNodeLevel = useCallback(
+    async (nodeId: string, nextLevel: 0 | 1 | 2 | 3) => {
+      const current = stateRef.current
+      const target = current.skillNodes.find((n) => n.id === nodeId)
+      if (!target) return null
+
+      const clampedLevel = Math.max(0, Math.min(3, Math.round(nextLevel))) as 0 | 1 | 2 | 3
+      const nowIso = new Date().toISOString()
+      const date = toLocalIsoDate()
+
+      const shouldAwardBoss = Boolean(
+        target.isMonthlyBoss && clampedLevel === 3 && !target.masteredRewardClaimed,
+      )
+
+      const updatedNode: SkillNode = {
+        ...target,
+        level: clampedLevel,
+        masteredRewardClaimed: shouldAwardBoss ? true : Boolean(target.masteredRewardClaimed),
+      }
+
+      const nextSkillNodes = current.skillNodes.map((n) =>
+        n.id === nodeId ? updatedNode : n,
+      )
+
+      const nextProfile: RpgProfile = shouldAwardBoss
+        ? {
+            ...current.profile,
+            creditsBalance: current.profile.creditsBalance + 50,
+            updatedAt: nowIso,
+          }
+        : current.profile
+
+      const newLedgerEntries: CreditLedgerEntry[] = shouldAwardBoss
+        ? [
+            {
+              id: makeClientId('led'),
+              createdAt: nowIso,
+              date,
+              amount: 50,
+              kind: 'boss_mastery',
+              label: `Monthly Boss mastered: ${target.title}`,
+              meta: { nodeId: target.id, tree: target.tree, slug: target.slug },
+            },
+          ]
+        : []
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        skillNodes: nextSkillNodes,
+        ledger: [...newLedgerEntries, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: shouldAwardBoss ? nextProfile : undefined,
+        skillNodes: [updatedNode],
+        newLedger: newLedgerEntries,
+      })
+
+      return { node: updatedNode, bossRewardAwarded: shouldAwardBoss }
+    },
+    [commitState],
+  )
+
+  const toggleSkillNodeWeakPoint = useCallback(
+    async (nodeId: string) => {
+      const current = stateRef.current
+      const target = current.skillNodes.find((n) => n.id === nodeId)
+      if (!target) return null
+
+      const updatedNode: SkillNode = {
+        ...target,
+        isWeakPoint: !target.isWeakPoint,
+      }
+
+      const nextSkillNodes = current.skillNodes.map((n) =>
+        n.id === nodeId ? updatedNode : n,
+      )
+
+      const nextState: GamificationState = {
+        ...current,
+        skillNodes: nextSkillNodes,
+      }
+
+      await commitState(nextState, { skillNodes: [updatedNode] })
+      return updatedNode
+    },
+    [commitState],
+  )
+
+  const setMonthlyBossNode = useCallback(
+    async (nodeId: string) => {
+      const current = stateRef.current
+      const target = current.skillNodes.find((n) => n.id === nodeId)
+      if (!target) return null
+
+      const changedNodes: SkillNode[] = []
+      const nextSkillNodes = current.skillNodes.map((n) => {
+        if (n.tree !== target.tree) return n
+        const nextBoss = n.id === nodeId
+        if (n.isMonthlyBoss === nextBoss) return n
+        const updated: SkillNode = { ...n, isMonthlyBoss: nextBoss }
+        changedNodes.push(updated)
+        return updated
+      })
+
+      if (changedNodes.length === 0) return target
+
+      const nextState: GamificationState = {
+        ...current,
+        skillNodes: nextSkillNodes,
+      }
+
+      await commitState(nextState, { skillNodes: changedNodes })
+      return nextSkillNodes.find((n) => n.id === nodeId) ?? target
+    },
+    [commitState],
+  )
+
+  const updateSkillNodeMetricNote = useCallback(
+    async (nodeId: string, metricNote: string) => {
+      const current = stateRef.current
+      const target = current.skillNodes.find((n) => n.id === nodeId)
+      if (!target) return null
+
+      const updatedNode: SkillNode = {
+        ...target,
+        metricNote: metricNote.trim(),
+      }
+
+      const nextSkillNodes = current.skillNodes.map((n) =>
+        n.id === nodeId ? updatedNode : n,
+      )
+
+      const nextState: GamificationState = {
+        ...current,
+        skillNodes: nextSkillNodes,
+      }
+
+      await commitState(nextState, { skillNodes: [updatedNode] })
+      return updatedNode
+    },
+    [commitState],
+  )
+
   const derived = useMemo(() => {
     const now = new Date()
     const discipline14d = calculateDiscipline14d(state.checkins, state.ledger, now)
@@ -862,6 +1475,11 @@ export function useGamification() {
       mentalTone: getBatteryTone(state.profile.mentalBattery),
     }
     const fixedLoad = getTodayFixedLoad(now, state.checkins)
+    const gymSessionsThisWeek = countGymSessionsThisIsoWeek(
+      state.gymSessions,
+      state.checkins,
+      now,
+    )
     const interrailSummary = calculateInterrailSummary(state.profile, state.gemTransactions, now)
     const academicSummary = computeAcademicSummary(state.subjects)
 
@@ -869,6 +1487,7 @@ export function useGamification() {
       discipline14d,
       batteryStatus,
       fixedLoad,
+      gymSessionsThisWeek,
       interrailSummary,
       academicSummary,
     }
@@ -889,6 +1508,14 @@ export function useGamification() {
     updateQuotaAndCap,
     recordComebackCleanDay,
     resolveExamComeback,
+    saveGymSession,
+    addCustomGymExercise,
+    completeHomeMicroMission,
+    logClubGamSession,
+    updateSkillNodeLevel,
+    toggleSkillNodeWeakPoint,
+    setMonthlyBossNode,
+    updateSkillNodeMetricNote,
     refresh: load,
   }
 }

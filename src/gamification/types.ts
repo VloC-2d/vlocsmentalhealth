@@ -70,6 +70,10 @@ export type CreditLedgerKind =
   | 'collateral'
   | 'comeback'
   | 'adjustment'
+  | 'gym_session'
+  | 'micro_mission'
+  | 'club_gam'
+  | 'boss_mastery'
 
 export interface CreditLedgerEntry {
   id: string
@@ -152,6 +156,7 @@ export interface SkillNode {
   level: 0 | 1 | 2 | 3
   isWeakPoint: boolean
   isMonthlyBoss: boolean
+  masteredRewardClaimed?: boolean
   metricNote: string
 }
 
@@ -213,6 +218,94 @@ export interface FixedLoadSummary {
   gymWeeklyTarget: number
 }
 
+export type GymTier = 'S' | 'A' | 'B'
+
+export type GymMetricType = 'WEIGHT_REPS' | 'CLEAN_REPS' | 'SECONDS' | 'CM'
+
+export interface GymExercise {
+  id: string
+  slug: string
+  name: string
+  tier: GymTier
+  metricType: GymMetricType
+  affectedZones: BodyZone[]
+  defaultRestSec: number
+  prWeightKg: number | null
+  prReps: number | null
+  prSeconds: number | null
+  prCm: number | null
+  prDisplay: string
+  isCustom: boolean
+  updatedAt: string
+}
+
+export interface GymSetLog {
+  setIndex: number
+  weightKg?: number | null
+  reps?: number | null
+  seconds?: number | null
+  cm?: number | null
+  completed: boolean
+}
+
+export interface GymSessionEntry {
+  exerciseId: string
+  exerciseName: string
+  tier: GymTier
+  metricType: GymMetricType
+  sets: GymSetLog[]
+  hitPr: boolean
+  bestDisplay: string
+}
+
+export interface GymSessionRecord {
+  id: string
+  date: string // YYYY-MM-DD
+  startedAt: string
+  finishedAt: string
+  isFourthOptionalDay: boolean
+  entries: GymSessionEntry[]
+  baseCredits: number
+  tierCredits: number
+  prCredits: number
+  optionalDayBonus: number
+  totalCredits: number
+  notes: string
+}
+
+export interface ClubSessionRecord {
+  id: string
+  date: string // YYYY-MM-DD
+  createdAt: string
+  nodeIds: string[]
+  weakPointNodeIds: string[]
+  baseCredits: number
+  weakPointBonus: number
+  totalCredits: number
+  notes: string
+}
+
+export interface GymCreditBreakdown {
+  activeExercises: number
+  baseCredits: number
+  tierSCredits: number
+  tierACredits: number
+  tierBRawCredits: number
+  tierBCreditsCapped: number
+  tierCredits: number
+  prCount: number
+  prCredits: number
+  isFourthOptionalDay: boolean
+  optionalDayBonus: number
+  totalCredits: number
+}
+
+export interface ExerciseGhost {
+  source: 'last_session' | 'seed_pr' | 'none'
+  date: string | null
+  summary: string
+}
+
 export interface GamificationState {
   version: 1
   profile: RpgProfile
@@ -225,4 +318,7 @@ export interface GamificationState {
   exams: ExamRecord[]
   skillNodes: SkillNode[]
   gamPrs: GamPrRecord[]
+  gymExercises: GymExercise[]
+  gymSessions: GymSessionRecord[]
+  clubSessions: ClubSessionRecord[]
 }

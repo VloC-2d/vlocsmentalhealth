@@ -879,6 +879,529 @@
   padding-top: 6px;
 }
 
+/* ── Sub-Tab Navigation & Overview Links ────────────────────────────────────────────────── */
+
+.stats-subnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #1c1c21;
+}
+
+.stats-subnav__tab {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #1c1c21;
+  border-radius: 2px;
+  background: #0d0d10;
+  color: #7d8681;
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.stats-subnav__tab:hover {
+  border-color: #2b332f;
+  color: #ecefed;
+}
+
+.stats-subnav__tab.is-active {
+  border-color: #264a3b;
+  background: rgba(99, 193, 149, 0.1);
+  color: #63c195;
+}
+
+.stats-overview-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.stats-subview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ── Sticky Rest Timer Bar ──────────────────────────────────────────────────────────────── */
+
+.stats-rest-bar {
+  position: sticky;
+  top: 68px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #111d18;
+  border: 1px solid #264a3b;
+  border-radius: 2px;
+  flex-wrap: wrap;
+}
+
+.stats-rest-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.stats-rest-bar__time {
+  font-family: var(--dlab-mono);
+  font-size: 20px;
+  font-weight: 600;
+  color: #63c195;
+}
+
+.stats-rest-bar__ex {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ecefed;
+}
+
+.stats-rest-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stats-rest-bar__actions .stats-btn {
+  min-height: 44px;
+}
+
+/* ── Live Gym Logger ────────────────────────────────────────────────────────────────────── */
+
+.stats-session-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stats-session-save-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.stats-gym-active-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stats-gym-card {
+  border-color: #2b332f;
+}
+
+.stats-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid #1c1c21;
+  border-radius: 1px;
+  font-family: var(--dlab-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.stats-tier--s {
+  border-color: #264a3b;
+  background: rgba(99, 193, 149, 0.12);
+  color: #63c195;
+}
+
+.stats-tier--a {
+  border-color: #2b332f;
+  background: #131317;
+  color: #ecefed;
+}
+
+.stats-tier--b {
+  border-color: #1c1c21;
+  background: #090909;
+  color: #7d8681;
+}
+
+.stats-ghost-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #131317;
+  border: 1px solid #1c1c21;
+  border-radius: 2px;
+  font-size: 11.5px;
+  color: #b7beb9;
+  flex-wrap: wrap;
+}
+
+.stats-set-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stats-set-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stats-set-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #131317;
+  border: 1px solid #1c1c21;
+  border-radius: 2px;
+}
+
+.stats-set-row.is-done {
+  border-color: #264a3b;
+  background: rgba(99, 193, 149, 0.05);
+}
+
+.stats-set-idx {
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  color: #7d8681;
+  min-width: 24px;
+}
+
+.stats-set-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.stats-set-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stats-input--set {
+  width: 84px;
+  min-height: 44px;
+  text-align: center;
+}
+
+.stats-set-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats-set-check,
+.stats-set-del {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.stats-set-eval {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 34px;
+  flex-wrap: wrap;
+}
+
+.stats-picker-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stats-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.stats-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #131317;
+  border: 1px solid #1c1c21;
+  border-radius: 2px;
+}
+
+.stats-picker-row__info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.stats-picker-row__name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ecefed;
+}
+
+.stats-picker-row .stats-btn {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.stats-custom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stats-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stats-history-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stats-history-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #1c1c21;
+  flex-wrap: wrap;
+}
+
+.stats-history-entry:last-child {
+  border-bottom: none;
+}
+
+/* ── Club GAM & Home Micro-Mission ──────────────────────────────────────────────────────── */
+
+.stats-club-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stats-club-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: #131317;
+  border: 1px solid #1c1c21;
+  border-radius: 2px;
+}
+
+.stats-club-node-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.stats-club-node-btn.is-weak:not(.is-active) {
+  border-color: #5a4320;
+}
+
+.stats-club-weak-tag {
+  padding: 2px 5px;
+  border: 1px solid #5a4320;
+  border-radius: 1px;
+  background: rgba(204, 164, 90, 0.1);
+  color: #cca45a;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+}
+
+.stats-club-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.stats-club-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.stats-club-table th,
+.stats-club-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #1c1c21;
+  text-align: left;
+  vertical-align: top;
+}
+
+.stats-club-table th {
+  font-family: var(--dlab-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7d8681;
+}
+
+.stats-club-cr {
+  color: #63c195;
+  white-space: nowrap;
+}
+
+/* ── GAM Skill Tree & Node Inspector ────────────────────────────────────────────────────── */
+
+.stats-tree-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.stats-tree-chain {
+  display: flex;
+  flex-direction: column;
+}
+
+.stats-tree-step {
+  display: flex;
+  flex-direction: column;
+}
+
+.stats-tree-connector {
+  width: 1px;
+  height: 12px;
+  margin-left: 18px;
+  background: #2b332f;
+}
+
+.stats-tree-node {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: #131317;
+  border: 1px solid #1c1c21;
+  border-left: 2px solid #2b332f;
+  border-radius: 2px;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.stats-tree-node:hover {
+  border-color: #4e5652;
+  background: #191d1b;
+}
+
+.stats-tree-node.is-level-1 {
+  border-left-color: #cca45a;
+}
+
+.stats-tree-node.is-level-2 {
+  border-left-color: #ecefed;
+}
+
+.stats-tree-node.is-level-3 {
+  border-left-color: #63c195;
+  background: rgba(99, 193, 149, 0.05);
+}
+
+.stats-tree-node.is-selected {
+  border-color: #63c195;
+}
+
+.stats-tree-node__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stats-tree-node__glyph {
+  font-family: var(--dlab-mono);
+  font-size: 13px;
+  color: #63c195;
+  flex-shrink: 0;
+}
+
+.stats-tree-node.is-level-0 .stats-tree-node__glyph {
+  color: #4e5652;
+}
+
+.stats-tree-node.is-level-1 .stats-tree-node__glyph {
+  color: #cca45a;
+}
+
+.stats-tree-node.is-level-2 .stats-tree-node__glyph {
+  color: #ecefed;
+}
+
+.stats-tree-node__title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ecefed;
+}
+
+.stats-tree-node__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-left: 21px;
+}
+
+.stats-inspector-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stats-inspector-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: #ecefed;
+}
+
+.stats-inspector-levels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
 /* ── Responsive Breakpoints (Mobile-First Safe) ─────────────────────────────────────────── */
 
 @media (max-width: 900px) {
@@ -887,7 +1410,8 @@
   }
 
   .stats-two-col,
-  .stats-vault-split {
+  .stats-vault-split,
+  .stats-tree-grid {
     grid-template-columns: 1fr;
   }
 
@@ -904,7 +1428,11 @@
   .stats-blocks-grid,
   .stats-overview-grid,
   .stats-gem-form,
-  .stats-vault-split {
+  .stats-vault-split,
+  .stats-tree-grid,
+  .stats-custom-grid,
+  .stats-session-save-row,
+  .stats-inspector-levels {
     grid-template-columns: 1fr;
   }
 
@@ -912,8 +1440,52 @@
   .stats-input,
   .stats-select,
   .stats-modal__tab,
-  .stats-chip {
+  .stats-subnav__tab,
+  .stats-chip,
+  .stats-tree-node {
     min-height: 44px;
+  }
+
+  .stats-subnav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-rest-bar {
+    top: 64px;
+    padding: 10px 12px;
+  }
+
+  .stats-rest-bar__actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stats-set-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .stats-set-inputs {
+    width: 100%;
+  }
+
+  .stats-set-field {
+    flex: 1 1 100px;
+  }
+
+  .stats-input--set {
+    width: 100%;
+  }
+
+  .stats-set-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .stats-set-eval {
+    padding-left: 0;
   }
 
   .stats-input--compact {

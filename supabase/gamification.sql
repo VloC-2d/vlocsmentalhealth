@@ -1,4 +1,4 @@
--- DailyOS Gamification RPG schema (Phase 1: Core)
+-- DailyOS Gamification RPG schema (Phase 1 + Phase 2: Physical)
 -- Idempotent migration: safe to run repeatedly in the Supabase SQL Editor.
 
 create or replace function public.set_updated_at()
@@ -105,12 +105,37 @@ create table if not exists public.rpg_credit_ledger (
       'reading',
       'collateral',
       'comeback',
-      'adjustment'
+      'adjustment',
+      'gym_session',
+      'micro_mission',
+      'club_gam',
+      'boss_mastery'
     )
   ),
   label text not null,
   meta jsonb not null default '{}'::jsonb
 );
+
+alter table public.rpg_credit_ledger
+  drop constraint if exists rpg_credit_ledger_kind_check;
+alter table public.rpg_credit_ledger
+  add constraint rpg_credit_ledger_kind_check check (
+    kind in (
+      'earn',
+      'spend',
+      'quota_close',
+      'social_leak',
+      'gaming',
+      'reading',
+      'collateral',
+      'comeback',
+      'adjustment',
+      'gym_session',
+      'micro_mission',
+      'club_gam',
+      'boss_mastery'
+    )
+  );
 
 create index if not exists idx_rpg_credit_ledger_user_date
   on public.rpg_credit_ledger (user_id, date desc, created_at desc);
@@ -272,9 +297,13 @@ create table if not exists public.rpg_skill_nodes (
   level integer not null default 0 check (level between 0 and 3),
   is_weak_point boolean not null default false,
   is_monthly_boss boolean not null default false,
+  mastered_reward_claimed boolean not null default false,
   metric_note text not null default '',
   unique (user_id, slug)
 );
+
+alter table public.rpg_skill_nodes
+  add column if not exists mastered_reward_claimed boolean not null default false;
 
 create index if not exists idx_rpg_skill_nodes_user_tree
   on public.rpg_skill_nodes (user_id, tree, branch);
@@ -284,6 +313,99 @@ alter table public.rpg_skill_nodes enable row level security;
 drop policy if exists "Users can manage their own rpg_skill_nodes" on public.rpg_skill_nodes;
 create policy "Users can manage their own rpg_skill_nodes"
   on public.rpg_skill_nodes
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 10. Gym Exercises (Phase 2: Physical)
+create table if not exists public.rpg_gym_exercises (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  slug text not null,
+  name text not null,
+  tier text not null check (tier in ('S', 'A', 'B')),
+  metric_type text not null check (metric_type in ('WEIGHT_REPS', 'CLEAN_REPS', 'SECONDS', 'CM')),
+  affected_zones jsonb not null default '[]'::jsonb,
+  default_rest_sec integer not null default 90,
+  pr_weight_kg numeric(6, 2) null,
+  pr_reps integer null,
+  pr_seconds numeric(7, 2) null,
+  pr_cm numeric(6, 2) null,
+  pr_display text not null default '—',
+  is_custom boolean not null default false,
+  updated_at timestamptz not null default now(),
+  unique (user_id, slug)
+);
+
+drop trigger if exists set_updated_at_rpg_gym_exercises on public.rpg_gym_exercises;
+create trigger set_updated_at_rpg_gym_exercises
+  before update on public.rpg_gym_exercises
+  for each row
+  execute function public.set_updated_at();
+
+alter table public.rpg_gym_exercises enable row level security;
+
+drop policy if exists "Users can manage their own rpg_gym_exercises" on public.rpg_gym_exercises;
+create policy "Users can manage their own rpg_gym_exercises"
+  on public.rpg_gym_exercises
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 11. Gym Sessions (Phase 2: Physical)
+create table if not exists public.rpg_gym_sessions (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date date not null,
+  started_at timestamptz not null,
+  finished_at timestamptz not null,
+  is_fourth_optional_day boolean not null default false,
+  entries jsonb not null default '[]'::jsonb,
+  base_credits integer not null default 20,
+  tier_credits numeric(6, 2) not null default 0,
+  pr_credits integer not null default 0,
+  optional_day_bonus integer not null default 0,
+  total_credits integer not null default 0,
+  notes text not null default ''
+);
+
+create index if not exists idx_rpg_gym_sessions_user_date
+  on public.rpg_gym_sessions (user_id, date desc);
+
+alter table public.rpg_gym_sessions enable row level security;
+
+drop policy if exists "Users can manage their own rpg_gym_sessions" on public.rpg_gym_sessions;
+create policy "Users can manage their own rpg_gym_sessions"
+  on public.rpg_gym_sessions
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 12. Club GAM Sessions (Phase 2: Physical)
+create table if not exists public.rpg_club_sessions (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date date not null,
+  created_at timestamptz not null default now(),
+  node_ids jsonb not null default '[]'::jsonb,
+  weak_point_node_ids jsonb not null default '[]'::jsonb,
+  base_credits integer not null default 30,
+  weak_point_bonus integer not null default 0,
+  total_credits integer not null default 0,
+  notes text not null default ''
+);
+
+create index if not exists idx_rpg_club_sessions_user_date
+  on public.rpg_club_sessions (user_id, date desc);
+
+alter table public.rpg_club_sessions enable row level security;
+
+drop policy if exists "Users can manage their own rpg_club_sessions" on public.rpg_club_sessions;
+create policy "Users can manage their own rpg_club_sessions"
+  on public.rpg_club_sessions
   for all
   to authenticated
   using (auth.uid() = user_id)
@@ -300,5 +422,8 @@ grant select, insert, update, delete on table public.rpg_comebacks to authentica
 grant select, insert, update, delete on table public.rpg_academic_subjects to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_exams to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_skill_nodes to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_gym_exercises to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_gym_sessions to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_club_sessions to authenticated, service_role;
 
 notify pgrst, 'reload schema';
