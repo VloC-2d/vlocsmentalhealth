@@ -52,6 +52,7 @@ export const SEED_FILES: Record<string, string> = {
   'learning/progress.json': json({ currentLesson: null, completedLessons: [] }),
   'personal/workouts.json': json({ splits: [], sessions: [] }),
   'personal/subject-notes.json': json({ notes: {} }),
+  'personal/projects.json': json({ projects: [] }),
   'practice/typing.json': json({
     keyStats: {},
     sessions: [],
@@ -59,6 +60,21 @@ export const SEED_FILES: Record<string, string> = {
     currentStep: 0,
     totalCharsTyped: 0,
     streak: { lastDate: null, count: 0 },
+  }),
+  'practice/olympiad-drills.json': json({ drills: [] }),
+  'practice/whiteboard.json': json({
+    activeBoardId: 'board-1',
+    boards: [
+      {
+        id: 'board-1',
+        name: 'Board 1',
+        gridMode: 'square',
+        template: 'clean',
+        snapToGrid: false,
+        strokes: [],
+        updatedAt: new Date().toISOString(),
+      },
+    ],
   }),
   'gamification/state.json': json(createInitialGamificationState()),
 }

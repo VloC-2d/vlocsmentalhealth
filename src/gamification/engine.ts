@@ -860,35 +860,80 @@ export function runWeeklyQuotaClose(
 
 export interface SettleExamResult {
   exam: ExamRecord
+  releaseRate: number
+  grossReleased: number
+  collateralDeducted: number
   creditsReturned: number
   bonusCredits: number
   totalCreditDelta: number
   needsComeback: boolean
+  riskTag: string | null
 }
 
-/** Pure helper for settling an exam grade (Phase 3 ready). */
+/** Pure helper for settling an exam grade with frozen-credit release and collateral clawback. */
 export function settleExam(
   exam: ExamRecord,
   grade: number,
   nowIso: string = new Date().toISOString(),
 ): SettleExamResult {
   const cleanGrade = round2(clamp(grade, 0, 10))
-  const remainingFrozen = Math.max(0, exam.frozenCredits - exam.usedAsQuotaCollateral)
-  const passed = cleanGrade >= 5
-  const creditsReturned = passed ? remainingFrozen : 0
-  const bonusCredits = cleanGrade >= 9 ? 25 : cleanGrade >= 8 ? 15 : cleanGrade >= 7 ? 5 : 0
-  const totalCreditDelta = creditsReturned + bonusCredits
+  const collateralDeducted = exam.usedAsQuotaCollateral
+
+  if (exam.frozenCredits <= 0) {
+    const riskTag = cleanGrade >= 7 ? 'Overconfident / Risk' : null
+    const needsComeback = cleanGrade < 7
+    const totalCreditDelta = collateralDeducted === 0 ? 0 : -collateralDeducted
+
+    return {
+      exam: {
+        ...exam,
+        grade: cleanGrade,
+        settledAt: nowIso,
+        riskTag,
+      },
+      releaseRate: 0,
+      grossReleased: 0,
+      collateralDeducted,
+      creditsReturned: 0,
+      bonusCredits: 0,
+      totalCreditDelta,
+      needsComeback,
+      riskTag,
+    }
+  }
+
+  let releaseRate = 0
+  let perfectionBonus = 0
+  if (cleanGrade >= 9) {
+    releaseRate = 1.0
+    perfectionBonus = cleanGrade >= 10 ? 15 : 0
+  } else if (cleanGrade >= 8) {
+    releaseRate = 0.75
+  } else if (cleanGrade >= 7) {
+    releaseRate = 0.40
+  }
+
+  const grossReleased = Math.round(exam.frozenCredits * releaseRate)
+  const totalCreditDelta = grossReleased + perfectionBonus - collateralDeducted
+  const creditsReturned = Math.max(0, grossReleased - collateralDeducted)
+  const needsComeback = cleanGrade < 7
+  const riskTag: string | null = null
 
   return {
     exam: {
       ...exam,
       grade: cleanGrade,
       settledAt: nowIso,
+      riskTag,
     },
+    releaseRate,
+    grossReleased,
+    collateralDeducted,
     creditsReturned,
-    bonusCredits,
+    bonusCredits: perfectionBonus,
     totalCreditDelta,
-    needsComeback: !passed,
+    needsComeback,
+    riskTag,
   }
 }
 

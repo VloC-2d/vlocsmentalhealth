@@ -4,10 +4,13 @@ import type {
   FinancesFile,
   HabitsFile,
   LearningProgressFile,
+  OlympiadDrillsFile,
+  ProjectsFile,
   ScheduleFile,
   SubjectNotesFile,
   TasksFile,
   TypingProgressFile,
+  WhiteboardFile,
   WishlistFile,
   WorkoutsFile,
 } from '../types'
@@ -77,6 +80,8 @@ function createInitialValue(key: FileKey): unknown {
       return { splits: [], sessions: [] } satisfies WorkoutsFile
     case 'subject-notes':
       return { notes: {} } satisfies SubjectNotesFile
+    case 'projects':
+      return { projects: [] } satisfies ProjectsFile
     case 'typing':
       return {
         keyStats: {},
@@ -86,6 +91,23 @@ function createInitialValue(key: FileKey): unknown {
         totalCharsTyped: 0,
         streak: { lastDate: null, count: 0 },
       } satisfies TypingProgressFile
+    case 'olympiad-drills':
+      return { drills: [] } satisfies OlympiadDrillsFile
+    case 'whiteboard':
+      return {
+        activeBoardId: 'board-1',
+        boards: [
+          {
+            id: 'board-1',
+            name: 'Board 1',
+            gridMode: 'square',
+            template: 'clean',
+            snapToGrid: false,
+            strokes: [],
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      } satisfies WhiteboardFile
     case 'gamification':
       return createInitialGamificationState()
   }

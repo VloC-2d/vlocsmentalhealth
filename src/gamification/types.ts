@@ -1,5 +1,7 @@
 // Core types for the DailyOS RPG Gamification engine and storage layer.
 
+import type { ZetamacConfig } from './zetamacEngine'
+
 export type BodyState = 'fresh' | 'loaded' | 'injured'
 
 export type BodyZone =
@@ -23,6 +25,54 @@ export interface BatteryStatus {
   mentalTone: BatteryTone
 }
 
+export type ChessTimeClassification = 'leisure' | 'standard'
+
+export type ChessPlatform = 'chess_com' | 'lichess'
+
+export type ChessTrainingKind = 'puzzles' | 'analysis' | 'rapid_study'
+
+export type ChessTrainingPlatform = 'chess_com' | 'lichess' | 'both'
+
+export interface ChessPlatformSnapshot {
+  username: string
+  rapid: number | null
+  blitz: number | null
+  bullet: number | null
+  puzzles: number | null
+  error?: string
+}
+
+export interface ChessGameSummary {
+  id: string
+  platform: ChessPlatform
+  timeClass: string
+  classification: ChessTimeClassification
+  result: 'win' | 'loss' | 'draw' | 'unknown'
+  playedAt: string // ISO timestamp
+  durationMinutes: number | null
+  url: string
+}
+
+export interface ChessSyncSnapshot {
+  chessCom: ChessPlatformSnapshot | null
+  lichess: ChessPlatformSnapshot | null
+  recentGames: ChessGameSummary[]
+  blitzBulletTodayCount: number
+  blitzBulletTodayMinutes: number
+  syncedAt: string
+}
+
+export interface ChessTrainingSession {
+  id: string
+  date: string // YYYY-MM-DD
+  createdAt: string
+  kind: ChessTrainingKind
+  platform: ChessTrainingPlatform
+  puzzlesSolved: number
+  notes: string
+  creditsAwarded: number
+}
+
 export interface RpgProfile {
   creditsBalance: number
   weeklyQuota: number
@@ -36,6 +86,9 @@ export interface RpgProfile {
   physicalBattery: number
   mentalBattery: number
   lastClosedWeekKey: string | null
+  chessComUsername?: string
+  lichessUsername?: string
+  chessSnapshot?: ChessSyncSnapshot | null
   seededAt: string // ISO timestamp
   updatedAt: string // ISO timestamp
 }
@@ -74,6 +127,12 @@ export type CreditLedgerKind =
   | 'micro_mission'
   | 'club_gam'
   | 'boss_mastery'
+  | 'exam_settlement'
+  | 'ioai_deliverable'
+  | 'reading_note'
+  | 'mental_math'
+  | 'typing'
+  | 'chess_training'
 
 export interface CreditLedgerEntry {
   id: string
@@ -306,6 +365,63 @@ export interface ExerciseGhost {
   summary: string
 }
 
+export type IoaiDifficulty = 'standard' | 'hard' | 'olympiad'
+
+export interface IoaiDeliverable {
+  id: string
+  externalId: string | null
+  date: string // YYYY-MM-DD
+  createdAt: string
+  title: string
+  nodeId: string | null
+  metricObtained: string
+  linkUrl: string
+  durationMinutes: number
+  difficulty: IoaiDifficulty
+  creditsAwarded: number
+  notes: string
+}
+
+export type EbookCategory = 'philosophy' | 'ethics' | 'personal_development' | 'other'
+
+export type EbookStatus = 'reading' | 'completed' | 'queued'
+
+export interface EbookRecord {
+  id: string
+  title: string
+  author: string
+  category: EbookCategory
+  progressPercent: number
+  status: EbookStatus
+  startedAt: string | null
+  completedAt: string | null
+  updatedAt: string
+}
+
+export interface ReadingNoteBlock {
+  id: string
+  ebookId: string
+  date: string // YYYY-MM-DD
+  createdAt: string
+  chapterLabel: string
+  authorIdea: string
+  whyDefended: string
+  exampleConnection: string
+  creditsAwarded: number
+}
+
+export interface MentalMathSession {
+  id: string
+  date: string // YYYY-MM-DD
+  createdAt: string
+  durationSec: number
+  score: number
+  mistakes: number
+  accuracy: number
+  config: ZetamacConfig
+  creditsAwarded: number
+}
+
 export interface GamificationState {
   version: 1
   profile: RpgProfile
@@ -321,4 +437,9 @@ export interface GamificationState {
   gymExercises: GymExercise[]
   gymSessions: GymSessionRecord[]
   clubSessions: ClubSessionRecord[]
+  ioaiDeliverables: IoaiDeliverable[]
+  ebooks: EbookRecord[]
+  readingNotes: ReadingNoteBlock[]
+  mentalMathSessions: MentalMathSession[]
+  chessSessions: ChessTrainingSession[]
 }

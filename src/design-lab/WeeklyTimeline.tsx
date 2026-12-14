@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { StatsDayBadge } from '../gamification/planningBridge'
 import { addDays, fromISODate, minutesOf, startOfWeek, toISODate } from '../lib/dates'
 import type { CalendarEvent, Task, TaskDraft, TaskType } from '../types'
 import { TaskComposer } from './BentoWidgets'
@@ -31,6 +32,10 @@ function minutesToHHMM(m: number): string {
   return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
 }
 
+function isTimedSingleDayExam(ev: CalendarEvent): boolean {
+  return ev.kind === 'exam' && Boolean(ev.time) && (!ev.endDate || ev.endDate <= ev.date)
+}
+
 interface WeekEventBar {
   event: CalendarEvent
   startCol: number
@@ -49,6 +54,7 @@ export function WeeklyTimeline({
   events,
   today,
   subjects,
+  statsBadgesByDay,
   onAddTask,
   onUpdateTask,
 }: {
@@ -56,6 +62,7 @@ export function WeeklyTimeline({
   events: CalendarEvent[]
   today: string
   subjects: string[]
+  statsBadgesByDay?: Map<string, StatsDayBadge[]>
   onAddTask: (draft: TaskDraft) => void
   onUpdateTask: (id: string, patch: Partial<Omit<Task, 'id'>>) => void
 }) {
@@ -154,9 +161,18 @@ export function WeeklyTimeline({
     window.addEventListener('pointerup', onUp)
   }
 
-  // Spanning / all-day events clipped to this week.
+  // Spanning / all-day events clipped to this week (excluding timed single-day exams).
   const eventBars: WeekEventBar[] = []
+  const timedExamsByDay = new Map<string, CalendarEvent[]>()
   for (const ev of events) {
+    if (isTimedSingleDayExam(ev)) {
+      if (dayIndexByIso.has(ev.date)) {
+        const list = timedExamsByDay.get(ev.date) ?? []
+        list.push(ev)
+        timedExamsByDay.set(ev.date, list)
+      }
+      continue
+    }
     const start = ev.date
     const end = ev.endDate ?? ev.date
     if (end < weekStartIso || start > weekEndIso) continue
@@ -229,11 +245,27 @@ export function WeeklyTimeline({
         {days.map((d) => {
           const iso = toISODate(d)
           const count = (tasksByDay.get(iso) ?? []).filter((t) => !t.done).length
+          const dayStats = statsBadgesByDay?.get(iso) ?? []
           return (
             <div key={iso} className={`dlab-week__daycell${iso === today ? ' is-today' : ''}`}>
               <span className="dlab-week__dayname">{WEEKDAY_FMT.format(d).toUpperCase()}</span>
               <span className="dlab-week__daynum">{d.getDate()}</span>
               {count > 0 && <span className="dlab-week__daycount">{count}</span>}
+              {dayStats.length > 0 && (
+                <div
+                  className="dlab-week__stats-strip"
+                  title={dayStats.map((b) => `${b.label} (${b.creditsLabel})`).join(' · ')}
+                >
+                  {dayStats.slice(0, 2).map((b) => (
+                    <span key={b.id} className="dlab-stats-badge is-compact">
+                      {b.creditsLabel}
+                    </span>
+                  ))}
+                  {dayStats.length > 2 && (
+                    <span className="dlab-stats-badge is-compact">+{dayStats.length - 2}</span>
+                  )}
+                </div>
+              )}
             </div>
           )
         })}
@@ -357,6 +389,30 @@ export function WeeklyTimeline({
                     aria-hidden="true"
                   />
                 ))}
+
+              {(timedExamsByDay.get(iso) ?? []).map((ev) => {
+                const startMin = minutesOf(ev.time ?? `${HOUR_START}:00`)
+                const duration = ev.endTime
+                  ? Math.max(20, minutesOf(ev.endTime) - startMin)
+                  : 55
+                const top = Math.max(0, ((startMin - HOUR_START * 60) / 60) * ROW_H)
+                const height = Math.max(22, (duration / 60) * ROW_H)
+                const timeRange = `${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}`
+                return (
+                  <div
+                    key={ev.id}
+                    className="dlab-week__exam-block"
+                    style={{ top, height }}
+                    title={`EXAM · ${ev.title} (${timeRange})`}
+                  >
+                    <div className="dlab-week__exam-head">
+                      <span className="dlab-week__exam-badge">EXAM</span>
+                      <span className="dlab-week__exam-time">{timeRange}</span>
+                    </div>
+                    <span className="dlab-week__exam-title">{ev.title}</span>
+                  </div>
+                )
+              })}
 
               {timedByDay(iso).map((t) => {
                 const startMin = minutesOf(t.time ?? `${HOUR_START}:00`)

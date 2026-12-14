@@ -1,4 +1,4 @@
--- DailyOS Gamification RPG schema (Phase 1 + Phase 2: Physical)
+-- DailyOS Gamification RPG schema (Phase 1 + Phase 2: Physical + Phase 3: Academic, IOAI & Library)
 -- Idempotent migration: safe to run repeatedly in the Supabase SQL Editor.
 
 create or replace function public.set_updated_at()
@@ -26,9 +26,19 @@ create table if not exists public.rpg_profiles (
   physical_battery integer not null default 85,
   mental_battery integer not null default 85,
   last_closed_week_key text null,
+  chess_com_username text null,
+  lichess_username text null,
+  chess_snapshot jsonb not null default '{}'::jsonb,
   seeded_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.rpg_profiles
+  add column if not exists chess_com_username text;
+alter table public.rpg_profiles
+  add column if not exists lichess_username text;
+alter table public.rpg_profiles
+  add column if not exists chess_snapshot jsonb not null default '{}'::jsonb;
 
 drop trigger if exists set_updated_at_rpg_profiles on public.rpg_profiles;
 create trigger set_updated_at_rpg_profiles
@@ -109,7 +119,13 @@ create table if not exists public.rpg_credit_ledger (
       'gym_session',
       'micro_mission',
       'club_gam',
-      'boss_mastery'
+      'boss_mastery',
+      'exam_settlement',
+      'ioai_deliverable',
+      'reading_note',
+      'mental_math',
+      'typing',
+      'chess_training'
     )
   ),
   label text not null,
@@ -133,7 +149,13 @@ alter table public.rpg_credit_ledger
       'gym_session',
       'micro_mission',
       'club_gam',
-      'boss_mastery'
+      'boss_mastery',
+      'exam_settlement',
+      'ioai_deliverable',
+      'reading_note',
+      'mental_math',
+      'typing',
+      'chess_training'
     )
   );
 
@@ -411,6 +433,150 @@ create policy "Users can manage their own rpg_club_sessions"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- 13. IOAI Deliverables (Phase 3: Academic, IOAI & Library)
+create table if not exists public.rpg_ioai_deliverables (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  external_id text null,
+  date date not null,
+  created_at timestamptz not null default now(),
+  title text not null,
+  node_id text null,
+  metric_obtained text not null,
+  link_url text not null default '',
+  duration_minutes integer not null default 0,
+  difficulty text not null check (difficulty in ('standard', 'hard', 'olympiad')),
+  credits_awarded integer not null,
+  notes text not null default '',
+  unique (user_id, external_id)
+);
+
+create index if not exists idx_rpg_ioai_deliverables_user_date
+  on public.rpg_ioai_deliverables (user_id, date desc);
+
+alter table public.rpg_ioai_deliverables enable row level security;
+
+drop policy if exists "Users can manage their own rpg_ioai_deliverables" on public.rpg_ioai_deliverables;
+create policy "Users can manage their own rpg_ioai_deliverables"
+  on public.rpg_ioai_deliverables
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 14. Ebooks Library (Phase 3: Academic, IOAI & Library)
+create table if not exists public.rpg_ebooks (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  author text not null default '',
+  category text not null check (category in ('philosophy', 'ethics', 'personal_development', 'other')),
+  progress_percent integer not null default 0 check (progress_percent between 0 and 100),
+  status text not null default 'reading' check (status in ('reading', 'completed', 'queued')),
+  started_at date null,
+  completed_at date null,
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists set_updated_at_rpg_ebooks on public.rpg_ebooks;
+create trigger set_updated_at_rpg_ebooks
+  before update on public.rpg_ebooks
+  for each row
+  execute function public.set_updated_at();
+
+create index if not exists idx_rpg_ebooks_user_updated
+  on public.rpg_ebooks (user_id, updated_at desc);
+
+alter table public.rpg_ebooks enable row level security;
+
+drop policy if exists "Users can manage their own rpg_ebooks" on public.rpg_ebooks;
+create policy "Users can manage their own rpg_ebooks"
+  on public.rpg_ebooks
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 15. Reading Notes (Phase 3: Academic, IOAI & Library)
+create table if not exists public.rpg_reading_notes (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  ebook_id text not null,
+  date date not null,
+  created_at timestamptz not null default now(),
+  chapter_label text not null default '',
+  author_idea text not null,
+  why_defended text not null,
+  example_connection text not null,
+  credits_awarded integer not null default 6
+);
+
+create index if not exists idx_rpg_reading_notes_user_created
+  on public.rpg_reading_notes (user_id, created_at desc);
+
+alter table public.rpg_reading_notes enable row level security;
+
+drop policy if exists "Users can manage their own rpg_reading_notes" on public.rpg_reading_notes;
+create policy "Users can manage their own rpg_reading_notes"
+  on public.rpg_reading_notes
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 16. Mental Math Sessions (Zetamac)
+create table if not exists public.rpg_mental_math_sessions (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date date not null,
+  created_at timestamptz not null default now(),
+  duration_sec integer not null default 120,
+  score integer not null,
+  mistakes integer not null default 0,
+  accuracy numeric(5, 2) not null default 100,
+  config jsonb not null default '{}'::jsonb,
+  credits_awarded integer not null default 0
+);
+
+create index if not exists idx_rpg_mental_math_sessions_user_created
+  on public.rpg_mental_math_sessions (user_id, created_at desc);
+
+alter table public.rpg_mental_math_sessions enable row level security;
+
+drop policy if exists "Users can manage their own rpg_mental_math_sessions" on public.rpg_mental_math_sessions;
+create policy "Users can manage their own rpg_mental_math_sessions"
+  on public.rpg_mental_math_sessions
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 17. Chess Training Sessions (Puzzles, Analysis, Rapid Study)
+create table if not exists public.rpg_chess_sessions (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date date not null,
+  created_at timestamptz not null default now(),
+  kind text not null check (kind in ('puzzles', 'analysis', 'rapid_study')),
+  platform text not null check (platform in ('chess_com', 'lichess', 'both')),
+  puzzles_solved integer not null default 0,
+  notes text not null default '',
+  credits_awarded integer not null default 0
+);
+
+create index if not exists idx_rpg_chess_sessions_user_created
+  on public.rpg_chess_sessions (user_id, created_at desc);
+
+alter table public.rpg_chess_sessions enable row level security;
+
+drop policy if exists "Users can manage their own rpg_chess_sessions" on public.rpg_chess_sessions;
+create policy "Users can manage their own rpg_chess_sessions"
+  on public.rpg_chess_sessions
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
 -- Grants
 grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_profiles to authenticated, service_role;
@@ -425,5 +591,10 @@ grant select, insert, update, delete on table public.rpg_skill_nodes to authenti
 grant select, insert, update, delete on table public.rpg_gym_exercises to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_gym_sessions to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_club_sessions to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_ioai_deliverables to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_ebooks to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_reading_notes to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_mental_math_sessions to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_chess_sessions to authenticated, service_role;
 
 notify pgrst, 'reload schema';

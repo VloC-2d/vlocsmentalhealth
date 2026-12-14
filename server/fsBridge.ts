@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,8 +11,14 @@ import {
   runWeeklyQuotaClose,
   toLocalIsoDate,
 } from '../src/gamification/engine.ts'
+import { IOAI_DIFFICULTY_CREDITS } from '../src/gamification/knowledgeEngine.ts'
+import { syncChessProfiles } from '../src/gamification/chessSyncShared.ts'
 import { createInitialGamificationState } from '../src/gamification/seed.ts'
-import type { GamificationState } from '../src/gamification/types.ts'
+import type {
+  GamificationState,
+  IoaiDeliverable,
+  IoaiDifficulty,
+} from '../src/gamification/types.ts'
 import type {
   CurriculumLessonRow,
   CurriculumResponse,
@@ -65,7 +71,10 @@ const FILES: Record<string, { rel: string; kind: FileKind }> = {
   'learning-progress': { rel: 'learning/progress.json', kind: 'json' },
   workouts: { rel: 'personal/workouts.json', kind: 'json' },
   'subject-notes': { rel: 'personal/subject-notes.json', kind: 'json' },
+  projects: { rel: 'personal/projects.json', kind: 'json' },
   typing: { rel: 'practice/typing.json', kind: 'json' },
+  'olympiad-drills': { rel: 'practice/olympiad-drills.json', kind: 'json' },
+  whiteboard: { rel: 'practice/whiteboard.json', kind: 'json' },
   gamification: { rel: 'gamification/state.json', kind: 'json' },
 }
 
@@ -690,6 +699,154 @@ async function handleLocalSocialLeak(req: IncomingMessage, res: ServerResponse):
   })
 }
 
+const VALID_IOAI_DIFFICULTIES = new Set<string>(['standard', 'hard', 'olympiad'])
+
+async function handleLocalIoaiDeliverable(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const tokenSecret = process.env.DAILYOS_IOAI_TOKEN || process.env.DAILYOS_SHORTCUT_TOKEN
+  if (!verifyOptionalBearer(req, tokenSecret)) {
+    return sendJson(res, 401, { error: 'Unauthorized' })
+  }
+
+  let body: {
+    title?: unknown
+    metricObtained?: unknown
+    difficulty?: unknown
+    nodeId?: unknown
+    linkUrl?: unknown
+    durationMinutes?: unknown
+    externalId?: unknown
+    notes?: unknown
+    date?: unknown
+  }
+  try {
+    const raw = await readBody(req)
+    body = raw.trim() ? (JSON.parse(raw) as typeof body) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Body is not valid JSON' })
+  }
+
+  const title = typeof body.title === 'string' ? body.title.trim() : ''
+  if (!title) {
+    return sendJson(res, 400, { error: 'title is required' })
+  }
+
+  const metricObtained =
+    typeof body.metricObtained === 'string' ? body.metricObtained.trim() : ''
+  if (!metricObtained) {
+    return sendJson(res, 400, { error: 'metricObtained is required' })
+  }
+
+  const rawDifficulty =
+    body.difficulty === undefined || body.difficulty === null
+      ? 'standard'
+      : String(body.difficulty).trim()
+  if (!VALID_IOAI_DIFFICULTIES.has(rawDifficulty)) {
+    return sendJson(res, 400, { error: 'difficulty must be standard, hard, or olympiad' })
+  }
+  const difficulty = rawDifficulty as IoaiDifficulty
+
+  let durationMinutes = 0
+  if (body.durationMinutes !== undefined && body.durationMinutes !== null) {
+    const parsedDuration = Number(body.durationMinutes)
+    if (!Number.isFinite(parsedDuration) || parsedDuration < 0) {
+      return sendJson(res, 400, { error: 'durationMinutes must be a non-negative number' })
+    }
+    durationMinutes = Math.round(parsedDuration)
+  }
+
+  const date =
+    typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+      ? body.date
+      : toLocalIsoDate(new Date())
+
+  const externalId =
+    typeof body.externalId === 'string' && body.externalId.trim().length > 0
+      ? body.externalId.trim()
+      : null
+
+  const nodeId =
+    typeof body.nodeId === 'string' && body.nodeId.trim().length > 0
+      ? body.nodeId.trim()
+      : null
+
+  const linkUrl = typeof body.linkUrl === 'string' ? body.linkUrl.trim() : ''
+  const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
+
+  const { target, state } = await readGamificationStateFile()
+  const existingDeliverables = Array.isArray(state.ioaiDeliverables) ? state.ioaiDeliverables : []
+
+  if (externalId !== null) {
+    const existing = existingDeliverables.find((d) => d.externalId === externalId)
+    if (existing) {
+      return sendJson(res, 200, {
+        ok: true,
+        id: existing.id,
+        creditsAwarded: existing.creditsAwarded,
+        creditsBalance: state.profile.creditsBalance,
+        deduplicated: true,
+      })
+    }
+  }
+
+  const nowIso = new Date().toISOString()
+  const creditsAwarded = IOAI_DIFFICULTY_CREDITS[difficulty]
+  const deliverableId = `ioai-del-${randomUUID()}`
+
+  const deliverable: IoaiDeliverable = {
+    id: deliverableId,
+    externalId,
+    date,
+    createdAt: nowIso,
+    title,
+    nodeId,
+    metricObtained,
+    linkUrl,
+    durationMinutes,
+    difficulty,
+    creditsAwarded,
+    notes,
+  }
+
+  const nextCreditsBalance = state.profile.creditsBalance + creditsAwarded
+  const ledgerEntry = {
+    id: `led-ioai-${randomUUID()}`,
+    createdAt: nowIso,
+    date,
+    amount: creditsAwarded,
+    kind: 'ioai_deliverable' as const,
+    label: `IOAI deliverable (${difficulty}): ${title}`,
+    meta: {
+      deliverableId,
+      externalId,
+      nodeId,
+      difficulty,
+      metricObtained,
+    },
+  }
+
+  const nextState: GamificationState = {
+    ...state,
+    profile: {
+      ...state.profile,
+      creditsBalance: nextCreditsBalance,
+      updatedAt: nowIso,
+    },
+    ioaiDeliverables: [deliverable, ...existingDeliverables],
+    ledger: [ledgerEntry, ...state.ledger],
+  }
+
+  await atomicWrite(target, `${JSON.stringify(nextState, null, 2)}\n`)
+  return sendJson(res, 200, {
+    ok: true,
+    id: deliverableId,
+    creditsAwarded,
+    creditsBalance: nextCreditsBalance,
+  })
+}
+
 async function handleLocalWeeklyClose(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!verifyOptionalBearer(req, process.env.CRON_SECRET)) {
     return sendJson(res, 401, { error: 'Unauthorized' })
@@ -729,6 +886,32 @@ async function handleLocalWeeklyClose(req: IncomingMessage, res: ServerResponse)
   })
 }
 
+async function handleLocalChessSync(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: { chessComUsername?: unknown; lichessUsername?: unknown; todayIso?: unknown }
+  try {
+    const raw = await readBody(req)
+    body = raw.trim() ? (JSON.parse(raw) as typeof body) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Body is not valid JSON' })
+  }
+
+  const chessComUsername =
+    typeof body.chessComUsername === 'string' ? body.chessComUsername.trim() : undefined
+  const lichessUsername =
+    typeof body.lichessUsername === 'string' ? body.lichessUsername.trim() : undefined
+  const todayIso =
+    typeof body.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.todayIso)
+      ? body.todayIso
+      : undefined
+
+  const snapshot = await syncChessProfiles({
+    chessComUsername,
+    lichessUsername,
+    todayIso,
+  })
+  return sendJson(res, 200, snapshot)
+}
+
 function createMiddleware(): Connect.NextHandleFunction {
   return (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
@@ -746,11 +929,19 @@ function createMiddleware(): Connect.NextHandleFunction {
         if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
         return handleLocalSocialLeak(req, res)
       }
+      if (url.pathname === '/api/gamification/ioai-deliverable') {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
+        return handleLocalIoaiDeliverable(req, res)
+      }
       if (url.pathname === '/api/gamification/weekly-close') {
         if (req.method !== 'POST' && req.method !== 'GET') {
           return sendJson(res, 405, { error: 'Method not allowed' })
         }
         return handleLocalWeeklyClose(req, res)
+      }
+      if (url.pathname === '/api/gamification/chess-sync') {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
+        return handleLocalChessSync(req, res)
       }
       if (url.pathname === '/api/learning/curriculum') {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' })

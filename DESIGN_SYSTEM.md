@@ -14,11 +14,11 @@ DailyOS unifies three disciplined visual references into a single **Field-Guide 
    - Zero-padded monospace indices (`01`..`09`, `[01]`, `[02]`).
    - Dual-tone editorial headings (`#ecefed` primary line + `#7d8681` secondary line, `font-weight: 500`, `letter-spacing: -0.03em`).
    - Bracketed monospace action triggers (`[ + ADD ]`, `[ START ]`) and fine `1px`-stroke geometric SVG diagrams with coordinate axes, degree/tick markers, and dotted reference lines.
-2. **Ref B — Deep Pine & Mineral Sage (Instrument Surface & Hierarchy)**:
-   - Obsidian + deep pine surface hierarchy (`#0a0c0b` → `#0d100f` → `#121614`).
-   - Panel header strips tinted with `--header-wash` (`#111d18`) featuring a square glyph and uppercase monospace identifier (`■ 01 / TITLE`).
-   - Desaturated mineral sage/jade accent (`#63c195`) — calm, technical, never neon.
-   - Rectangular primary CTAs with directional arrow (`OPEN LEARNING TRACK →`) styled with `1px solid var(--accent-border)` and `--accent-wash`.
+2. **Ref B — Deep Violet Obsidian & Tactical Violet (Instrument Surface & Hierarchy)**:
+   - Canvas obsidian + deep violet surface hierarchy (`#0a0c0b` → `#0d100f` → `#121614`, deep violet panels `#141022` / `#1a142d`).
+   - Panel header strips tinted with `--header-wash` (`#141022`) featuring a square glyph and uppercase monospace identifier (`■ 01 / TITLE`).
+   - Tactical violet accent (`#a78bfa`), electric violet hover/strong (`#8b5cf6` / `#7c3aed`), and soft violet highlight (`#c4b5fd`) — crisp, technical, never neon.
+   - Rectangular primary CTAs with directional arrow (`OPEN LEARNING TRACK →`) styled with `1px solid var(--accent-border)` (`#4c3680`) and `--accent-wash`.
    - Crisp `2px` / `1px` structural radii (`--radius: 2px`, `--radius-sm: 1px`).
 3. **Ref C — Deep-ML `Learn` Track Architecture (Dynamic 10-Track / 81-Lesson Curriculum)**:
    - Track telemetry header (`IOAI CURRICULUM // 10 TRACKS · 81 LESSONS`) wired dynamically to `/Users/angeld/DailyOS-Data/learning/CURRICULUM.md`, `lessons/<ID>-<slug>/meta.json`, and `progress.json` (plus active track selector `A`–`J` and dependency-order path `B1 → A1 → B2 → ...`).
@@ -33,26 +33,34 @@ All styling in `src/` must source colors, borders, and radii from these root tok
 
 ```css
 :root {
-  /* Surfaces (Obsidian + Deep Pine) */
+  /* Surfaces (Canvas Obsidian + Deep Violet Obsidian) */
   --bg: #0a0c0b;
   --bg-panel: #0d100f;
   --bg-elev: #121614;
-  --header-wash: #111d18;
-  --accent-wash: rgba(99, 193, 149, 0.08);
+  --header-wash: #141022;
+  --surface-violet: #141022;
+  --surface-violet-elev: #1a142d;
+  --accent-wash: rgba(139, 92, 246, 0.10);
+  --accent-wash-hover: rgba(139, 92, 246, 0.16);
 
-  /* Structural Borders */
-  --border: #1c211f;
-  --border-strong: #2b332f;
-  --accent-border: #264a3b;
+  /* Structural Borders & Subtle Grid Lines */
+  --border: #1e1a2e;
+  --border-strong: #2b2442;
+  --accent-border: #4c3680;
+  --accent-border-subtle: #3b2a66;
 
   /* Typography */
   --text: #ecefed;
   --text-secondary: #7d8681;
-  --text-faint: #4e5652;
+  --text-ash-violet: #a59eb8;
+  --text-faint: #585269;
 
-  /* Mineral Accents & Semantic Status */
-  --accent: #63c195;
-  --pos: #63c195;
+  /* Tactical Violet Accents & Semantic Status */
+  --accent: #a78bfa;
+  --accent-strong: #8b5cf6;
+  --accent-deep: #7c3aed;
+  --accent-soft: #c4b5fd;
+  --pos: #a78bfa;
   --neg: #cf6a6a;
   --warn: #cca45a;
 
@@ -70,36 +78,39 @@ All styling in `src/` must source colors, borders, and radii from these root tok
 
 | Token | Role |
 |---|---|
-| `--bg` | Root viewport canvas (`#0a0c0b`) |
+| `--bg` | Root Canvas Obsidian viewport (`#0a0c0b`) |
 | `--bg-panel` | Default widget, card, and panel surface (`#0d100f`) |
 | `--bg-elev` | Elevated row hover, active timetable block, or detail subpanel (`#121614`) |
-| `--header-wash` | Panel header band (`■ INGREDIENTS` / `■ 01 / TITLE` style) |
-| `--accent-wash` | Subtle mineral fill for primary CTAs, active tabs, and highlighted cells |
-| `--border` | Standard `1px` architectural hairline dividers and grid lines |
-| `--border-strong` | Corner registration ticks (`┌ ┐ └ ┘`), active frame edges, and heavy dividers |
-| `--accent-border` | `1px` technical border on primary CTAs, active inputs (`border-bottom`), and selected module cards |
-| `--text` | Primary headings, active metrics, primary data rows |
-| `--text-secondary` | Second line of dual-tone titles, subtitles, secondary descriptions |
-| `--text-faint` | Zero-padded indices, grid coordinates, inactive placeholders, timestamps |
-| `--accent` | Active sage indicator `■`, arrow CTA text, chart primary series, active focus border |
-| `--pos` / `--neg` / `--warn` | Positive/completed (`#63c195`), negative/expense/error (`#cf6a6a`), queued/warning (`#cca45a`) |
+| `--header-wash` / `--surface-violet` | Deep Violet Obsidian panel header band & highlighted surfaces (`#141022`) |
+| `--surface-violet-elev` | Elevated Deep Violet Obsidian subpanel / active inset (`#1a142d`) |
+| `--accent-wash` / `--accent-wash-hover` | Subtle violet wash for primary CTAs, active tabs, and highlighted cells |
+| `--border` / `--border-strong` | Subtle violet-tinted grid lines (`#1e1a2e`), heavy structural dividers & corner registration ticks (`#2b2442`) |
+| `--accent-border` / `--accent-border-subtle` | `1px` violet technical border (`#4c3680`) and subtle violet divider (`#3b2a66`) on CTAs, active inputs, and selected cards |
+| `--text` | Chalk primary headings, active metrics, primary data rows (`#ecefed`) |
+| `--text-secondary` | Ash second line of dual-tone titles, subtitles, secondary descriptions (`#7d8681`) |
+| `--text-ash-violet` | Cool Ash-Violet secondary telemetry, metadata labels, and quiet violet annotations (`#a59eb8`) |
+| `--text-faint` | Zero-padded indices, grid coordinates, inactive placeholders, timestamps (`#585269`) |
+| `--accent` | Tactical Violet Primary (`#a78bfa`): active `■` indicator, arrow CTA text, chart primary series, active focus border |
+| `--accent-strong` / `--accent-deep` | Electric Violet Hover/Strong (`#8b5cf6` / `#7c3aed`) for interactive emphasis, progress fills, and hover borders |
+| `--accent-soft` | Soft Violet Highlight (`#c4b5fd`) for active data vertices, selected badges, and high-contrast violet text |
+| `--pos` / `--neg` / `--warn` | Positive/completed (`#a78bfa`), negative/expense/error Crimson (`#cf6a6a`), queued/caution/warning Amber (`#cca45a`) |
 
 ---
 
-## 3. Timetable Subject Tokens (Ultra-Sober Mineral Washes)
+## 3. Timetable Subject Tokens (Ultra-Sober Tonal Washes)
 
-Weekly Timetable (`schedule.json`) subject blocks must **never** use saturated or bright fills. Every subject uses an ultra-sober dark mineral wash (`7%`–`10%` opacity over `--bg-panel`) paired with a muted `2px` left border:
+Weekly Timetable (`schedule.json`) subject blocks must **never** use saturated or bright fills. Every subject uses an ultra-sober dark tonal wash (`6%`–`8%` opacity over `--bg-panel`) paired with a muted `2px` left border:
 
 ```css
 :root {
-  --subj-math-bg: rgba(99, 193, 149, 0.07);
-  --subj-math-border: #3d755b;
+  --subj-math-bg: rgba(167, 139, 250, 0.08);
+  --subj-math-border: #4c3680;
 
   --subj-physics-bg: rgba(112, 162, 179, 0.07);
   --subj-physics-border: #466672;
 
-  --subj-chemistry-bg: rgba(139, 179, 142, 0.07);
-  --subj-chemistry-border: #527054;
+  --subj-chemistry-bg: rgba(136, 146, 178, 0.07);
+  --subj-chemistry-border: #515973;
 
   --subj-language-bg: rgba(173, 158, 122, 0.07);
   --subj-language-border: #6e634c;
@@ -113,8 +124,8 @@ Weekly Timetable (`schedule.json`) subject blocks must **never** use saturated o
   --subj-philosophy-bg: rgba(154, 150, 140, 0.07);
   --subj-philosophy-border: #605d56;
 
-  --subj-general-bg: rgba(125, 134, 129, 0.06);
-  --subj-general-border: #4e5652;
+  --subj-general-bg: rgba(165, 158, 184, 0.06);
+  --subj-general-border: #3b2a66;
 }
 ```
 
@@ -140,8 +151,8 @@ Featured/protagonist containers (Hero Study Card, Zone headers/frames, Learning 
 
 ### 4.3 Panel Headers (`■ 01 / TITLE`)
 Standard widget and workspace panel headers follow Ref B:
-- Background: `var(--header-wash)` (`#111d18`).
-- Bottom rule: `1px solid var(--border)`.
+- Background: `var(--header-wash)` (`#141022`).
+- Bottom rule: `1px solid var(--border)` (`#1e1a2e`).
 - Left cluster: `6px × 6px` square glyph (`■`, sharp `0px` or `1px` radius) in `var(--accent)` or `var(--text)`, followed by monospace index and uppercase title (`01 / TODAY'S TASKS`, `■ INGREDIENTS`, `■ THE SOLUTION`).
 - Right cluster: optional monospace telemetry (`3 / 5 DONE`, `25:00`, `READY`) or discreet bracket trigger (`[ + ADD ]`).
 - Padding: compact (`8px 12px`).
@@ -167,12 +178,12 @@ Two canonical button styles are allowed across DailyOS:
 2. **Rectangular Technical CTA** (primary navigation / workflow actions):
    - Label format: `OPEN LEARNING TRACK →`, `DOWNLOAD .IPYNB →`, `REVEAL WORKED SOLUTION →`.
    - Styling: `background: var(--accent-wash)`, `border: 1px solid var(--accent-border)`, `color: var(--accent)`, `border-radius: var(--radius)`, `font-family: var(--font-mono)`, `font-size: 11px`, `text-transform: uppercase`, `letter-spacing: 0.08em`.
-   - Hover: `border-color: var(--accent)`, `background: rgba(99, 193, 149, 0.14)` (no glow, no transform bounce).
+   - Hover: `border-color: var(--accent-strong)` (`#8b5cf6`), `background: var(--accent-wash-hover)` (`rgba(139, 92, 246, 0.16)`), `color: var(--accent-soft)` (`#c4b5fd`) — no glow, no transform bounce.
 
 ### 4.6 Minimalist Geometric SVG Diagrams
 - Stroke width: `1px` (max `1.5px` for primary plotted curve/vector).
-- Elements: labeled Cartesian axes, dashed/dotted gridlines (`stroke-dasharray: 2 3`, `--border-strong`), angular ticks (`90°`, `135°`, `θ`), small square (`3px–4px`) or hollow circle node anchors, and monospace coordinate annotations (`x`, `y`, `Δy/Δx`).
-- Color discipline: axes and grid in `--border-strong` / `--text-faint`, labels in `--text-secondary`, active mathematical curve/vector in `--accent` (`#63c195`), error/loss/negative delta in `--neg` (`#cf6a6a`).
+- Elements: labeled Cartesian axes, dashed/dotted gridlines (`stroke-dasharray: 2 3`, `--border-strong` `#2b2442`), angular ticks (`90°`, `135°`, `θ`), small square (`3px–4px`) or hollow circle node anchors, and monospace coordinate annotations (`x`, `y`, `Δy/Δx`).
+- Color discipline: axes and grid in `--border-strong` / `--text-faint`, labels in `--text-secondary` / `--text-ash-violet` (`#a59eb8`), active mathematical curve/vector in `--accent` (`#a78bfa`) or `--accent-strong` (`#8b5cf6`), secondary highlight in `--accent-soft` (`#c4b5fd`), error/loss/negative delta in `--neg` (`#cf6a6a`).
 
 ---
 
@@ -245,22 +256,29 @@ Structured with `■` `--header-wash` sub-bars and clean section/tab switching w
 
 ## 7. Anti-Slop Blacklist (QA `grep`-Verifiable)
 
-The following patterns are **strictly forbidden** anywhere in `src/` and `index.html`. Any match is a blocking `FAIL` in `dailyos-qa-auditor`:
+The following patterns are **strictly forbidden** anywhere in DailyOS (`src/design-lab/`, `src/learning/`, `src/gamification/`, `index.html`, and all `src/` files). Any unapproved match is a blocking `FAIL` in `dailyos-qa-auditor`:
 
 | Category | Forbidden Pattern / Token | Replacement |
 |---|---|---|
-| Legacy Purple Theme | `#8b5cf6`, `#a78bfa`, `purple`, `violet` | `--accent` (`#63c195`), `--accent-border` (`#264a3b`) |
-| Soft Shadows & Glows | `drop-shadow`, blurred/colored `box-shadow`, `text-shadow` glow | `1px solid var(--border)` / `--border-strong` |
-| Decorative Gradients | `radial-gradient`, decorative `linear-gradient` | Flat `--bg`, `--bg-panel`, `--bg-elev`, `--header-wash` |
+| Legacy Green / Deep Pine Theme | `#63c195`, `#111d18`, `#264a3b`, `#3d755b`, `deep pine`, `mineral sage` *(retired platform-wide per 2026-12-14 violet unification)* | `--accent` (`#a78bfa`), `--accent-strong` (`#8b5cf6`), `--accent-border` (`#4c3680`), `--header-wash` (`#141022`) |
+| Soft Shadows & Glows | `drop-shadow`, blurred/colored `box-shadow`, `text-shadow` glow | `1px solid var(--border)` / `--border-strong` / `--accent-border` |
+| Decorative Gradients | `radial-gradient`, decorative `linear-gradient` *(strictly functional SVG `<linearGradient>` chart fills allowed in `src/gamification/`)* | Flat `--bg`, `--bg-panel`, `--bg-elev`, `--header-wash` (`#141022`), `--surface-violet-elev` (`#1a142d`) |
 | Pill / Blobby Radii | `border-radius: 999px`, `9999px`, `>= 8px` (`8px`, `12px`, `16px`, `24px`, `50%` on cards/buttons/pills) | `--radius` (`2px`), `--radius-sm` (`1px`), or `0` |
-| Neon / High-Saturation | Neon greens (`#00ff*`, `#22c55e`, `#39ff14`) or bright saturated timetable blocks | `--accent` (`#63c195`) & `--subj-*` mineral washes |
+| Neon / High-Saturation | Neon greens/purples (`#00ff*`, `#22c55e`, `#39ff14`, `#d946ef`) or bright saturated timetable blocks | `--accent` (`#a78bfa`), `--accent-strong` (`#8b5cf6`), `--accent-soft` (`#c4b5fd`), & `--subj-*` ultra-sober washes |
 | Decorative Title Dots | Bullet/status dots (`•`) prefixed to section titles | `■` square glyph + zero-padded index (`■ 01 / TITLE`) |
 | Open List Inputs | Permanently rendered `<input>` / `<form>` in `Tasks`, `Habits`, `Calendar`, `Finances`, `Wishlist` | Quiet Progressive Disclosure (`[ + ADD ]` → inline row) |
 | Explanatory Captions Under Panels | A helper sentence placed **below a box/panel describing what it does** (e.g. `Click a task to edit · drag to move…`, `Click the text and start typing…`) | Rely on the panel header, labels and affordances; no explanatory footnote under panels. Empty-states only when there is genuinely no data. |
 
+### 7.1 Unified Platform Palette & `Stats` HUD Micro-Visuals
+Per Angel's explicit visual directive (`2026-12-14`: *"revisa la pagina y los tonos verdes revisalos y cambialos por tonos morados"*), **ALL modules (`Home`, `Study`, `Planning`, `Personal`, `Practice`, `#/learning`, and `Stats`) follow Obsidian + Deep Violet + Tactical Violet** consistently across the entire DailyOS platform:
+- **Unified Violet System**: Canvas Obsidian (`#0a0c0b`–`#121614`), Deep Violet Obsidian (`#141022` / `#1a142d`), Violet Borders (`#4c3680` / `#3b2a66`), Tactical Violet Primary (`#a78bfa`), Electric Violet Hover/Strong (`#8b5cf6` / `#7c3aed`), Soft Violet Highlight (`#c4b5fd`), and Grid subtle lines (`#1e1a2e` / `#2b2442`).
+- **Semantic & Typography Accents (Unchanged)**: Amber (`#cca45a`) remains reserved for frozen collateral, caution states, queued status, and monthly bosses; Crimson (`#cf6a6a`) remains reserved for debt, danger, error, and injury states; Chalk (`#ecefed`), Ash (`#7d8681`), and Cool Ash-Violet (`#a59eb8`) govern text and quiet metadata.
+- **Functional SVG Chart Fills & HUD Micro-Animations**: Restrained functional SVG chart fills (e.g., the Radar Hexagon live polygon SVG `<linearGradient>`) and crisp HUD state micro-animations (radar vertex pulse, quota pulse, segment transitions, ephemeral credit toast) remain permitted inside `src/gamification/`.
+- **Non-Negotiable Global Guardrails Enforced Platform-Wide**: Zero `box-shadow` / `drop-shadow`, zero `localStorage`, zero decorative card/UI CSS gradients, zero explanatory helper sentences/captions beneath panels, and 100% English UI remain strictly binding across **every** module (`Home`, `Study`, `Planning`, `Personal`, `Practice`, `#/learning`, and `Stats`).
+
 ### Mandatory QA Verification Commands
-`dailyos-qa-auditor` must verify compliance in `/Users/angeld/WebProyect/src/` via `grep`/`rg`:
-1. Legacy palette check: `rg -n "#8b5cf6|#a78bfa|violet|purple" src/ index.html` → must return **0 matches**.
-2. Anti-slop CSS check: `rg -n "drop-shadow|radial-gradient|linear-gradient|999px|9999px" src/ index.html` → must return **0 matches** (excluding strictly functional SVG/chart elements if explicitly justified—never decorative UI).
-3. Soft box-shadow / large border-radius check: `rg -n "box-shadow|border-radius:\s*(8|10|12|14|16|20|24|50)" src/` → must return **0 matches**.
+`dailyos-qa-auditor` must verify compliance in `/Users/angeld/WebProyect/` via `grep`/`rg`:
+1. Legacy green exclusion check (platform-wide): `grep -rnE "#63c195|#111d18|#264a3b|#3d755b" src/ index.html` → must return **0 matches** across all modules (`Home`, `Study`, `Planning`, `Personal`, `Practice`, `Learning`, and `Stats`).
+2. Anti-slop CSS check: `grep -rnE "drop-shadow|radial-gradient|linear-gradient|999px|9999px" src/ index.html` → must return **0 matches** (excluding strictly functional SVG `<linearGradient>` chart fills inside `src/gamification/` or explicitly justified SVG/chart elements—never decorative card/UI CSS gradients).
+3. Soft box-shadow / large border-radius check: `grep -rnE "box-shadow|border-radius:\s*(8|10|12|14|16|20|24|50)" src/` → must return **0 matches**.
 4. Quiet Progressive Disclosure check: inspect `Tasks`, `Habits`, `Calendar`, `Finances`, and `Wishlist` widgets to confirm `<input>` is only mounted when the inline creation state is toggled open.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchCurriculum, fetchLessons } from '../lib/api'
 import {
   addDays,
@@ -26,6 +26,7 @@ import type {
   HabitsFile,
   LearningProgressFile,
   Priority,
+  ProjectsFile,
   ScheduleFile,
   Task,
   TaskDraft,
@@ -33,6 +34,7 @@ import type {
   Transaction,
   TransactionType,
   TypingProgressFile,
+  TypingSessionRecord,
   WishlistFile,
   WishlistItem,
   WorkoutSession,
@@ -49,10 +51,23 @@ import {
   WorkoutsBentoView,
   normalizeHabitDays,
 } from './BentoWidgets'
+import {
+  buildStatsCalendarBadges,
+  computeTaskDurationMinutes,
+  findScheduleSlotForExam,
+  findTargetExamForStudyTask,
+  matchSubjectSlugFromText,
+} from '../gamification/planningBridge'
+import type { ExamRecord } from '../gamification/types'
+import { useGamification } from '../gamification/useGamification'
 import { SystemHub, type StatsTab } from '../gamification/SystemHub'
 import type { StatsSubView } from '../routes'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
 import { TypingPractice } from './typing/TypingPractice'
+import { ZetamacPractice } from './ZetamacPractice'
+import { OlympiadDrillsView } from './OlympiadDrillsView'
+import { ProjectsBentoView } from './ProjectsBentoView'
+import { WhiteboardLab } from './WhiteboardLab'
 import { WeeklyTimeline } from './WeeklyTimeline'
 import heroHandsUrl from './assets/hero-hands.jpg'
 import heroOrbUrl from './assets/hero-orb.jpg'
@@ -61,7 +76,7 @@ import './design-lab.css'
 
 export type SectionId = 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats'
 type ModuleId = Exclude<SectionId, 'home'>
-type PersonalView = 'root' | 'notes' | 'habits' | 'finances' | 'workouts'
+type PersonalView = 'root' | 'notes' | 'habits' | 'finances' | 'workouts' | 'projects'
 
 const EMPTY_TASKS: TasksFile = { tasks: [] }
 const EMPTY_CALENDAR: CalendarFile = { events: [] }
@@ -69,6 +84,7 @@ const EMPTY_HABITS: HabitsFile = { habits: [], log: {} }
 const EMPTY_FINANCES: FinancesFile = { currency: 'EUR', transactions: [] }
 const EMPTY_WISHLIST: WishlistFile = { items: [] }
 const EMPTY_WORKOUTS: WorkoutsFile = { splits: [], sessions: [] }
+const EMPTY_PROJECTS: ProjectsFile = { projects: [] }
 const EMPTY_TYPING: TypingProgressFile = {
   keyStats: {},
   sessions: [],
@@ -576,13 +592,22 @@ export function DesignLab({
 }) {
   const cloudMode = isCloudMode()
   const [section, setSection] = useState<SectionId>(initialSection)
+  const [practiceTab, setPracticeTab] = useState<
+    'typing' | 'zetamac' | 'olympiad' | 'whiteboard'
+  >('typing')
   const [personalView, setPersonalView] = useState<PersonalView>('root')
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
   const [studyInSubview, setStudyInSubview] = useState<boolean>(
     Boolean(initialLessonId) || initialStudyView !== 'root',
   )
   const [statsTab, setStatsTab] = useState<StatsTab>(
-    initialStatsView === 'gym' || initialStatsView === 'club' || initialStatsView === 'gam-tree'
+    initialStatsView === 'gym' ||
+      initialStatsView === 'club' ||
+      initialStatsView === 'gam-tree' ||
+      initialStatsView === 'academic' ||
+      initialStatsView === 'ioai' ||
+      initialStatsView === 'library' ||
+      initialStatsView === 'mental'
       ? initialStatsView
       : 'hub',
   )
@@ -617,12 +642,61 @@ export function DesignLab({
   const habitsFile = useDiskFile<HabitsFile>('habits', 'json', EMPTY_HABITS)
   const financesFile = useDiskFile<FinancesFile>('finances', 'json', EMPTY_FINANCES)
   const workoutsFile = useDiskFile<WorkoutsFile>('workouts', 'json', EMPTY_WORKOUTS)
+  const projectsFile = useDiskFile<ProjectsFile>('projects', 'json', EMPTY_PROJECTS)
   const typingFile = useDiskFile<TypingProgressFile>('typing', 'json', EMPTY_TYPING)
+  const [sessionTypingUpdates, setSessionTypingUpdates] = useState<TypingSessionRecord[]>([])
+  const liveTypingProgress = useMemo<TypingProgressFile>(() => {
+    if (sessionTypingUpdates.length === 0) return typingFile.data
+    const existingIds = new Set((typingFile.data.sessions ?? []).map((s) => s.id))
+    const extras = sessionTypingUpdates.filter((s) => !existingIds.has(s.id))
+    if (extras.length === 0) return typingFile.data
+    const mergedSessions = [...(typingFile.data.sessions ?? []), ...extras].slice(-60)
+    const bestWpm = mergedSessions.reduce(
+      (max, s) => Math.max(max, s.wpm),
+      typingFile.data.bestWpm ?? 0,
+    )
+    return {
+      ...typingFile.data,
+      sessions: mergedSessions,
+      bestWpm,
+    }
+  }, [typingFile.data, sessionTypingUpdates])
   const learningProgress = useDiskFile<LearningProgressFile>(
     'learning-progress',
     'json',
     EMPTY_PROGRESS,
   )
+  const gamification = useGamification()
+
+  const [syncToast, setSyncToast] = useState<{
+    message: string
+    actionLabel?: string
+    onAction?: () => void
+  } | null>(null)
+  const syncToastTimerRef = useRef<number | null>(null)
+  const reconciledRef = useRef(false)
+
+  const showSyncToast = useCallback(
+    (message: string, actionLabel?: string, onAction?: () => void): void => {
+      if (syncToastTimerRef.current !== null) {
+        window.clearTimeout(syncToastTimerRef.current)
+      }
+      setSyncToast({ message, actionLabel, onAction })
+      syncToastTimerRef.current = window.setTimeout(() => {
+        setSyncToast(null)
+        syncToastTimerRef.current = null
+      }, 3200)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (syncToastTimerRef.current !== null) {
+        window.clearTimeout(syncToastTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     setSection((prev) => (prev === initialSection ? prev : initialSection))
@@ -638,7 +712,11 @@ export function DesignLab({
     } else if (
       initialStatsView === 'gym' ||
       initialStatsView === 'club' ||
-      initialStatsView === 'gam-tree'
+      initialStatsView === 'gam-tree' ||
+      initialStatsView === 'academic' ||
+      initialStatsView === 'ioai' ||
+      initialStatsView === 'library' ||
+      initialStatsView === 'mental'
     ) {
       setStatsTab(initialStatsView)
       setStatsQuickView(null)
@@ -679,6 +757,153 @@ export function DesignLab({
       window.location.hash = targetHash
     }
   }
+
+  const openStatsSubView = useCallback((nextTab: StatsTab): void => {
+    setStudyInSubview(false)
+    setSection('stats')
+    setStatsTab(nextTab)
+    setStatsQuickView(null)
+    const targetHash = nextTab === 'hub' ? '#/stats' : `#/stats/${nextTab}`
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash
+    }
+  }, [])
+
+  // Idempotent startup reconciliation between Calendar exam events and Stats ExamRecords.
+  useEffect(() => {
+    if (reconciledRef.current) return
+    if (
+      calendarFile.status !== 'ready' ||
+      gamification.status !== 'ready' ||
+      scheduleFile.status !== 'ready'
+    ) {
+      return
+    }
+    reconciledRef.current = true
+
+    const reconcile = async (): Promise<void> => {
+      const currentEvents = calendarFile.data.events
+      const currentExams = gamification.state.exams
+      const subjects = gamification.state.subjects
+
+      const eventPatches = new Map<string, Partial<CalendarEvent>>()
+      const eventsToCreateExamsFor: CalendarEvent[] = []
+      const matchedExamIds = new Set<string>()
+
+      for (const ev of currentEvents) {
+        if (ev.linkedExamId) {
+          matchedExamIds.add(ev.linkedExamId)
+          continue
+        }
+        if (ev.kind !== 'exam') continue
+
+        const evTitleNorm = ev.title.trim().toLowerCase()
+        const match = currentExams.find(
+          (ex) => ex.examDate === ev.date && ex.title.trim().toLowerCase() === evTitleNorm,
+        )
+        if (match) {
+          eventPatches.set(ev.id, {
+            linkedExamId: match.id,
+            subjectSlug: match.subjectSlug,
+          })
+          matchedExamIds.add(match.id)
+        } else {
+          eventsToCreateExamsFor.push(ev)
+        }
+      }
+
+      for (const ev of eventsToCreateExamsFor) {
+        const subjectSlug =
+          ev.subjectSlug ??
+          matchSubjectSlugFromText(ev.title, subjects) ??
+          subjects[0]?.slug ??
+          'mathematics-ii'
+        try {
+          const created = await gamification.createExam({
+            subjectSlug,
+            title: ev.title,
+            examDate: ev.date,
+          })
+          eventPatches.set(ev.id, {
+            linkedExamId: created.id,
+            subjectSlug: created.subjectSlug,
+          })
+          matchedExamIds.add(created.id)
+        } catch {
+          // Ignore malformed legacy calendar exam events during reconciliation.
+        }
+      }
+
+      for (const ev of currentEvents) {
+        if (ev.kind !== 'exam' || ev.time) continue
+        const existingPatch = eventPatches.get(ev.id)
+        const subjectOrTitle = existingPatch?.subjectSlug ?? ev.subjectSlug ?? ev.title
+        const slot = findScheduleSlotForExam(ev.date, subjectOrTitle, scheduleFile.data, subjects)
+        if (slot) {
+          eventPatches.set(ev.id, {
+            ...existingPatch,
+            time: slot.start,
+            endTime: slot.end,
+          })
+        }
+      }
+
+      const missingCalendarEvents: CalendarEvent[] = []
+      for (const ex of currentExams) {
+        if (ex.settledAt) continue
+        if (matchedExamIds.has(ex.id)) continue
+        const exTitleNorm = ex.title.trim().toLowerCase()
+        const hasMatchingEvent = currentEvents.some(
+          (ev) =>
+            ev.linkedExamId === ex.id ||
+            (ev.kind === 'exam' &&
+              ev.date === ex.examDate &&
+              ev.title.trim().toLowerCase() === exTitleNorm),
+        )
+        if (!hasMatchingEvent) {
+          const slot = findScheduleSlotForExam(
+            ex.examDate,
+            ex.subjectSlug,
+            scheduleFile.data,
+            subjects,
+          )
+          missingCalendarEvents.push({
+            id: uid(),
+            title: ex.title,
+            date: ex.examDate,
+            kind: 'exam',
+            linkedExamId: ex.id,
+            subjectSlug: ex.subjectSlug,
+            ...(slot ? { time: slot.start, endTime: slot.end } : {}),
+          })
+        }
+      }
+
+      if (eventPatches.size > 0 || missingCalendarEvents.length > 0) {
+        calendarFile.update((prev) => ({
+          events: [
+            ...prev.events.map((ev) => {
+              const patch = eventPatches.get(ev.id)
+              return patch ? { ...ev, ...patch } : ev
+            }),
+            ...missingCalendarEvents,
+          ],
+        }))
+      }
+    }
+
+    void reconcile()
+  }, [
+    calendarFile.status,
+    calendarFile.data.events,
+    calendarFile.update,
+    gamification.status,
+    gamification.state.exams,
+    gamification.state.subjects,
+    gamification.createExam,
+    scheduleFile.status,
+    scheduleFile.data,
+  ])
 
   const [curriculum, setCurriculum] = useState<CurriculumResponse | null>(null)
   const [readyLessonIds, setReadyLessonIds] = useState<Set<string>>(() => new Set())
@@ -833,6 +1058,16 @@ export function DesignLab({
     [workoutsFile.data.sessions, currentMonthKey],
   )
 
+  const projectsSummary = useMemo(() => {
+    let active = 0
+    let done = 0
+    for (const p of projectsFile.data.projects) {
+      if (p.status === 'active') active += 1
+      else if (p.status === 'done') done += 1
+    }
+    return { active, done, total: projectsFile.data.projects.length }
+  }, [projectsFile.data.projects])
+
   const financesSummary = useMemo(() => {
     let income = 0
     let expense = 0
@@ -920,6 +1155,14 @@ export function DesignLab({
     () => tasksByDay.get(selectedDay) ?? [],
     [tasksByDay, selectedDay],
   )
+  const statsBadgesByDay = useMemo(
+    () => buildStatsCalendarBadges(gamification.state),
+    [gamification.state],
+  )
+  const selectedDayStatsBadges = useMemo(
+    () => statsBadgesByDay.get(selectedDay) ?? [],
+    [statsBadgesByDay, selectedDay],
+  )
 
   // Mutations backed by useDiskFile
   const handleAddTask = (draft: TaskDraft): void => {
@@ -946,9 +1189,133 @@ export function DesignLab({
   }
 
   const handleToggleTask = (id: string): void => {
+    const target = tasksFile.data.tasks.find((t) => t.id === id)
     tasksFile.update((prev) => ({
       tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
     }))
+
+    if (
+      gamification.status !== 'ready' ||
+      !target ||
+      target.done ||
+      target.gamificationSynced
+    ) {
+      return
+    }
+
+    const taskType = target.type ?? 'personal'
+    const normalizedSubject = (target.subject ?? '').trim().toUpperCase()
+
+    if (taskType === 'class' && normalizedSubject !== 'IOAI') {
+      const minutes = computeTaskDurationMinutes(target)
+      const examMatch = findTargetExamForStudyTask(
+        target,
+        gamification.state.exams,
+        gamification.state.subjects,
+      )
+      if (examMatch) {
+        void gamification
+          .logExamStudySession({
+            examId: examMatch.id,
+            minutes,
+            note: target.title,
+            date: target.date,
+          })
+          .then((res) => {
+            if (!res) return
+            tasksFile.update((prev) => ({
+              tasks: prev.tasks.map((t) =>
+                t.id === id
+                  ? {
+                      ...t,
+                      gamificationSynced: true,
+                      linkedExamId: examMatch.id,
+                      linkedCredits: res.frozenDelta,
+                    }
+                  : t,
+              ),
+            }))
+            showSyncToast(
+              `+${res.frozenDelta} frozen cr → ${examMatch.title}`,
+              'Academic →',
+              () => openStatsSubView('academic'),
+            )
+          })
+          .catch(() => undefined)
+      } else {
+        showSyncToast(
+          `No open exam for ${target.subject ?? target.title}`,
+          'Schedule →',
+          () => openStatsSubView('academic'),
+        )
+      }
+      return
+    }
+
+    if (taskType === 'class' && normalizedSubject === 'IOAI') {
+      const minutes = computeTaskDurationMinutes(target)
+      void gamification
+        .logLinkedStudyCredits({
+          title: target.title,
+          minutes,
+          date: target.date,
+          taskId: target.id,
+        })
+        .then((res) => {
+          tasksFile.update((prev) => ({
+            tasks: prev.tasks.map((t) =>
+              t.id === id
+                ? {
+                    ...t,
+                    gamificationSynced: true,
+                    linkedCredits: res.awarded,
+                  }
+                : t,
+            ),
+          }))
+          if (res.awarded > 0) {
+            showSyncToast(`+${res.awarded} cr · IOAI Study`, 'Stats →', () =>
+              openStatsSubView('hub'),
+            )
+          }
+        })
+        .catch(() => undefined)
+      return
+    }
+
+    if (taskType === 'referee') {
+      tasksFile.update((prev) => ({
+        tasks: prev.tasks.map((t) =>
+          t.id === id ? { ...t, gamificationSynced: true } : t,
+        ),
+      }))
+      showSyncToast('Referee match done · Log € in Interrail', 'Log € →', () =>
+        openStatsSubView('hub'),
+      )
+      return
+    }
+
+    if (taskType === 'dayoff') {
+      void gamification
+        .logDayActivity({
+          date: target.date,
+          dayType: 'rest',
+          earnCredits: 0,
+        })
+        .then(() => {
+          tasksFile.update((prev) => ({
+            tasks: prev.tasks.map((t) =>
+              t.id === id
+                ? { ...t, gamificationSynced: true, linkedCredits: 0 }
+                : t,
+            ),
+          }))
+          showSyncToast('Honest Rest logged · 0 cr', 'Stats →', () =>
+            openStatsSubView('hub'),
+          )
+        })
+        .catch(() => undefined)
+    }
   }
 
   const handleDeleteTask = (id: string): void => {
@@ -1027,35 +1394,217 @@ export function DesignLab({
     time?: string,
     endDate?: string,
   ): void => {
+    const eventId = uid()
+    const inferredSubjectSlug =
+      kind === 'exam'
+        ? (matchSubjectSlugFromText(title, gamification.state.subjects) ??
+          gamification.state.subjects[0]?.slug ??
+          'mathematics-ii')
+        : undefined
+
+    const slot =
+      kind === 'exam' && !time
+        ? findScheduleSlotForExam(date, title, scheduleFile.data, gamification.state.subjects)
+        : null
+    const resolvedTime = time || slot?.start
+    const resolvedEndTime = !time && slot ? slot.end : undefined
+
     calendarFile.update((prev) => ({
       events: [
         ...prev.events,
         {
-          id: uid(),
+          id: eventId,
           title,
           date,
           kind,
-          ...(time ? { time } : {}),
+          ...(resolvedTime ? { time: resolvedTime } : {}),
+          ...(resolvedEndTime ? { endTime: resolvedEndTime } : {}),
           ...(endDate && endDate > date ? { endDate } : {}),
+          ...(inferredSubjectSlug ? { subjectSlug: inferredSubjectSlug } : {}),
         },
       ],
     }))
+
+    if (kind === 'exam' && gamification.status === 'ready') {
+      const subjectSlug = inferredSubjectSlug ?? 'mathematics-ii'
+      void gamification
+        .createExam({ subjectSlug, title, examDate: date })
+        .then((created) => {
+          calendarFile.update((prev) => ({
+            events: prev.events.map((ev) =>
+              ev.id === eventId
+                ? { ...ev, linkedExamId: created.id, subjectSlug: created.subjectSlug }
+                : ev,
+            ),
+          }))
+          showSyncToast(
+            slot ? `Exam linked · ${slot.start}–${slot.end}` : `Linked to Stats · ${created.title}`,
+            'Academic →',
+            () => openStatsSubView('academic'),
+          )
+        })
+        .catch(() => undefined)
+    }
   }
 
   const handleUpdateEvent = (
     id: string,
     patch: Partial<Omit<CalendarEvent, 'id'>>,
   ): void => {
+    const existing = calendarFile.data.events.find((e) => e.id === id)
+    let nextPatch: Partial<Omit<CalendarEvent, 'id'>> = patch
+    let resolvedSlot: ReturnType<typeof findScheduleSlotForExam> = null
+
+    if (existing && patch.time === undefined) {
+      const nextKind = patch.kind ?? existing.kind
+      const nextTitle = patch.title ?? existing.title
+      const nextDate = patch.date ?? existing.date
+      const convertedToExam = existing.kind !== 'exam' && nextKind === 'exam'
+      const examModified =
+        nextKind === 'exam' &&
+        ((patch.title !== undefined && patch.title !== existing.title) ||
+          (patch.date !== undefined && patch.date !== existing.date))
+      const canAutoSlot =
+        (convertedToExam && !existing.time) ||
+        (examModified && (!existing.time || Boolean(existing.endTime)))
+
+      if (canAutoSlot) {
+        resolvedSlot = findScheduleSlotForExam(
+          nextDate,
+          nextTitle,
+          scheduleFile.data,
+          gamification.state.subjects,
+        )
+        if (resolvedSlot) {
+          nextPatch = {
+            ...patch,
+            time: resolvedSlot.start,
+            endTime: resolvedSlot.end,
+          }
+        }
+      }
+    }
+
     calendarFile.update((prev) => ({
-      events: prev.events.map((ev) => (ev.id === id ? { ...ev, ...patch } : ev)),
+      events: prev.events.map((item) => (item.id === id ? { ...item, ...nextPatch } : item)),
     }))
+
+    if (!existing || gamification.status !== 'ready') return
+
+    if (existing.linkedExamId && patch.kind !== 'event') {
+      const titleChanged = patch.title !== undefined && patch.title !== existing.title
+      const dateChanged = patch.date !== undefined && patch.date !== existing.date
+      if (titleChanged || dateChanged) {
+        void gamification
+          .updateExam(existing.linkedExamId, {
+            title: patch.title ?? existing.title,
+            examDate: patch.date ?? existing.date,
+          })
+          .catch(() => undefined)
+      }
+      return
+    }
+
+    if (existing.kind !== 'exam' && patch.kind === 'exam' && !existing.linkedExamId) {
+      const nextTitle = patch.title ?? existing.title
+      const nextDate = patch.date ?? existing.date
+      const subjectSlug =
+        matchSubjectSlugFromText(nextTitle, gamification.state.subjects) ??
+        gamification.state.subjects[0]?.slug ??
+        'mathematics-ii'
+      void gamification
+        .createExam({ subjectSlug, title: nextTitle, examDate: nextDate })
+        .then((created) => {
+          calendarFile.update((prev) => ({
+            events: prev.events.map((item) =>
+              item.id === id
+                ? { ...item, linkedExamId: created.id, subjectSlug: created.subjectSlug }
+                : item,
+            ),
+          }))
+          showSyncToast(
+            resolvedSlot
+              ? `Exam linked · ${resolvedSlot.start}–${resolvedSlot.end}`
+              : `Linked to Stats · ${created.title}`,
+            'Academic →',
+            () => openStatsSubView('academic'),
+          )
+        })
+        .catch(() => undefined)
+    }
   }
 
   const handleDeleteEvent = (id: string): void => {
+    const ev = calendarFile.data.events.find((e) => e.id === id)
     calendarFile.update((prev) => ({
-      events: prev.events.filter((ev) => ev.id !== id),
+      events: prev.events.filter((item) => item.id !== id),
     }))
+    if (ev?.linkedExamId && gamification.status === 'ready') {
+      void gamification.deleteExam(ev.linkedExamId).catch(() => {})
+    }
   }
+
+  const handleExamCreatedFromStats = useCallback(
+    (exam: ExamRecord): void => {
+      const slot = findScheduleSlotForExam(
+        exam.examDate,
+        exam.subjectSlug,
+        scheduleFile.data,
+        gamification.state.subjects,
+      )
+      calendarFile.update((prev) => {
+        const targetTitle = exam.title.trim().toLowerCase()
+        const existingIndex = prev.events.findIndex(
+          (ev) =>
+            ev.linkedExamId === exam.id ||
+            (ev.kind === 'exam' &&
+              ev.date === exam.examDate &&
+              ev.title.trim().toLowerCase() === targetTitle),
+        )
+        if (existingIndex >= 0) {
+          const existing = prev.events[existingIndex]!
+          const needsTime = !existing.time && Boolean(slot)
+          if (existing.linkedExamId === exam.id && !needsTime) return prev
+          return {
+            events: prev.events.map((ev, idx) =>
+              idx === existingIndex
+                ? {
+                    ...ev,
+                    linkedExamId: exam.id,
+                    subjectSlug: exam.subjectSlug,
+                    ...(needsTime && slot ? { time: slot.start, endTime: slot.end } : {}),
+                  }
+                : ev,
+            ),
+          }
+        }
+        return {
+          events: [
+            ...prev.events,
+            {
+              id: uid(),
+              title: exam.title,
+              date: exam.examDate,
+              kind: 'exam',
+              linkedExamId: exam.id,
+              subjectSlug: exam.subjectSlug,
+              ...(slot ? { time: slot.start, endTime: slot.end } : {}),
+            },
+          ],
+        }
+      })
+    },
+    [calendarFile.update, scheduleFile.data, gamification.state.subjects],
+  )
+
+  const handleExamDeletedFromStats = useCallback(
+    (examId: string): void => {
+      calendarFile.update((prev) => ({
+        events: prev.events.filter((ev) => ev.linkedExamId !== examId),
+      }))
+    },
+    [calendarFile.update],
+  )
 
   const handleUpdateScheduleTitle = (title: string): void => {
     const trimmed = title.trim()
@@ -1293,14 +1842,22 @@ export function DesignLab({
     if (section === 'stats') {
       return (
         <SystemHub
+          gamification={gamification}
           activeTab={statsTab}
           onTabChange={handleStatsTabChange}
           initialQuickView={statsQuickView}
           onClearQuickView={handleClearStatsQuickView}
+          onOpenPractice={(tab = 'typing') => {
+            setPracticeTab(tab)
+            openSection('practice')
+          }}
           calendarEvents={calendarFile.data.events}
           learningProgress={learningProgress.data}
           totalCurriculumLessons={curriculum?.totalLessons ?? 0}
-          typingProgress={typingFile.data}
+          typingProgress={liveTypingProgress}
+          planningTasks={tasksFile.data.tasks}
+          onExamCreated={handleExamCreatedFromStats}
+          onExamDeleted={handleExamDeletedFromStats}
         />
       )
     }
@@ -1386,6 +1943,7 @@ export function DesignLab({
                       events={calendarFile.data.events}
                       today={today}
                       subjects={taskSubjectOptions}
+                      statsBadgesByDay={statsBadgesByDay}
                       onAddTask={handleAddTask}
                       onUpdateTask={handleUpdateTask}
                     />
@@ -1428,6 +1986,7 @@ export function DesignLab({
                       const spans = eventSpanDays.get(cell.iso) ?? []
                       const dayTasks = tasksByDay.get(cell.iso) ?? []
                       const openDayTasks = dayTasks.filter((t) => !t.done).length
+                      const dayStatsBadges = statsBadgesByDay.get(cell.iso) ?? []
                       const spanStart = spans.find((ev) => ev.date === cell.iso)
                       const inSpan = spans.length > 0
                       const indicator =
@@ -1448,6 +2007,13 @@ export function DesignLab({
                           <span className="dlab-cal-num">{cell.day}</span>
                           {openDayTasks > 0 && (
                             <span className="dlab-cal-taskdot" aria-hidden="true" />
+                          )}
+                          {dayStatsBadges.length > 0 && (
+                            <span
+                              className="dlab-cal-statsdot"
+                              aria-hidden="true"
+                              title={`${dayStatsBadges.length} Stats`}
+                            />
                           )}
                           {indicator && <span className="dlab-cal-ev">{indicator}</span>}
                         </button>
@@ -1510,7 +2076,7 @@ export function DesignLab({
                         <div key={ev.id} className="dlab-slot-row">
                           <span className="dlab-slot-row__time">
                             {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
-                            {ev.time ? ` · ${ev.time}` : ''}
+                            {ev.time ? ` · ${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}` : ''}
                           </span>
                           <span className="dlab-slot-row__name">{ev.title}</span>
                         </div>
@@ -1531,6 +2097,20 @@ export function DesignLab({
                             onUpdate={handleUpdateTask}
                           />
                         ))}
+                      </div>
+                    )}
+
+                    {selectedDayStatsBadges.length > 0 && (
+                      <div className="dlab-stats-day-strip">
+                        <span className="dlab-mono-label">STATS · {selectedDay}</span>
+                        <div className="dlab-stats-day-strip__list">
+                          {selectedDayStatsBadges.map((badge) => (
+                            <span key={badge.id} className="dlab-stats-badge">
+                              <span className="dlab-stats-badge__label">{badge.label}</span>
+                              <span className="dlab-stats-badge__cr">{badge.creditsLabel}</span>
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
 
@@ -1724,7 +2304,7 @@ export function DesignLab({
               <div>
                 <h1 className="dlab-page-title">Personal</h1>
                 <p className="dlab-page-sub dlab-page-sub--mono">
-                  4 quiet workspaces synced to local disk
+                  5 quiet workspaces synced to local disk
                 </p>
               </div>
             </header>
@@ -1830,6 +2410,31 @@ export function DesignLab({
                   </div>
                 </div>
               </button>
+
+              <button
+                type="button"
+                className="dlab-course-card dlab-course-card--concept"
+                onClick={() => setPersonalView('projects')}
+              >
+                <div className="dlab-course-card__preview">
+                  <span className="dlab-course-card__kicker">BUILDS &amp; IDEAS</span>
+                  <span className="dlab-course-card__corner">
+                    {projectsSummary.total} TRACKED
+                  </span>
+                  <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
+                    Projects
+                  </span>
+                </div>
+                <div className="dlab-course-card__body">
+                  <div className="dlab-course-card__title">Projects</div>
+                  <div className="dlab-course-card__meta">
+                    {projectsSummary.active} active · {projectsSummary.done} done
+                  </div>
+                  <div className="dlab-course-card__desc">
+                    Personal builds, milestones, links, and active ideas
+                  </div>
+                </div>
+              </button>
             </div>
           </section>
         )
@@ -1852,6 +2457,7 @@ export function DesignLab({
                   {personalView === 'habits' && 'Habits'}
                   {personalView === 'finances' && 'Finances'}
                   {personalView === 'workouts' && 'Workouts'}
+                  {personalView === 'projects' && 'Projects'}
                 </h1>
                 <p className="dlab-page-sub">
                   {personalView === 'notes' &&
@@ -1862,6 +2468,8 @@ export function DesignLab({
                     `${financesSummary.currency} ledger · ${financesFile.data.transactions.length} entries synced to disk`}
                   {personalView === 'workouts' &&
                     `${workoutsThisMonthCount} sessions this month · ${workoutsFile.data.splits.length} training splits`}
+                  {personalView === 'projects' &&
+                    `${projectsSummary.active} active · ${projectsSummary.total} tracked`}
                 </p>
               </div>
             </header>
@@ -2051,6 +2659,14 @@ export function DesignLab({
               onDeleteSession={handleDeleteSession}
             />
           )}
+
+          {personalView === 'projects' && (
+            <ProjectsBentoView
+              projectsFile={projectsFile.data}
+              onUpdateProjects={projectsFile.update}
+              isReady={projectsFile.status === 'ready'}
+            />
+          )}
         </section>
       )
     }
@@ -2061,46 +2677,114 @@ export function DesignLab({
         <header className="dlab-page-head">
           <div>
             <h1 className="dlab-page-title">Practice</h1>
-            <p className="dlab-page-sub">
-              Dedicated space for technical drills, fluency, and active experiments.
-            </p>
           </div>
-          <span className="dlab-mono-label">Typing Lab live</span>
+          <span className="dlab-mono-label">Typing · Zetamac · Olympiad · Whiteboard</span>
         </header>
 
-        <TypingPractice />
-
-        <div className="dlab-practice-grid">
-          <article className="dlab-surface-card dlab-slot-placeholder">
-            <div className="dlab-surface-card__head">
-              <h2 className="dlab-surface-card__title">Coding &amp; Math Drills</h2>
-              <span className="dlab-mono-label">EXTENSIBLE</span>
-            </div>
-            <p className="dlab-muted-line">
-              Timed NumPy, vector calculus, and algorithmic exercises designed for rapid problem
-              decomposition and derivation speed.
-            </p>
-            <div className="dlab-ext-meta">
-              <span>Focus: Math &amp; Python</span>
-              <span>Status: Clean slot</span>
-            </div>
-          </article>
-
-          <article className="dlab-surface-card dlab-slot-placeholder">
-            <div className="dlab-surface-card__head">
-              <h2 className="dlab-surface-card__title">Projects &amp; Experiments</h2>
-              <span className="dlab-mono-label">EXTENSIBLE</span>
-            </div>
-            <p className="dlab-muted-line">
-              Dedicated container for active IOAI experiments, micro-builds, and scratchpads. Ready
-              to connect when projects tracking goes live.
-            </p>
-            <div className="dlab-ext-meta">
-              <span>Scope: IOAI &amp; Tools</span>
-              <span>Status: Clean slot</span>
-            </div>
-          </article>
+        <div className="dlab-cal-viewbar" role="tablist" aria-label="Practice lab">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={practiceTab === 'typing'}
+            className={`dlab-filter-btn${practiceTab === 'typing' ? ' is-active' : ''}`}
+            onClick={() => setPracticeTab('typing')}
+          >
+            Typing Lab
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={practiceTab === 'zetamac'}
+            className={`dlab-filter-btn${practiceTab === 'zetamac' ? ' is-active' : ''}`}
+            onClick={() => setPracticeTab('zetamac')}
+          >
+            Zetamac
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={practiceTab === 'olympiad'}
+            className={`dlab-filter-btn${practiceTab === 'olympiad' ? ' is-active' : ''}`}
+            onClick={() => setPracticeTab('olympiad')}
+          >
+            Olympiad Drills
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={practiceTab === 'whiteboard'}
+            className={`dlab-filter-btn${practiceTab === 'whiteboard' ? ' is-active' : ''}`}
+            onClick={() => setPracticeTab('whiteboard')}
+          >
+            Whiteboard Lab
+          </button>
         </div>
+
+        {practiceTab === 'typing' && (
+          <TypingPractice
+            onSessionComplete={(session) => {
+              setSessionTypingUpdates((prev) => [...prev, session])
+              void gamification
+                .logTypingSessionReward({
+                  wpm: session.wpm,
+                  accuracy: session.accuracy,
+                })
+                .then((res) => {
+                  if (!res.validated) {
+                    showSyncToast('ACCURACY < 96% · 0 CR')
+                  } else if (res.creditsAwarded > 0) {
+                    showSyncToast(
+                      `+${res.creditsAwarded} CR · TYPING (>=96% ACC)`,
+                      'Stats →',
+                      () => {
+                        openStatsSubView('mental')
+                      },
+                    )
+                  } else {
+                    showSyncToast(
+                      'TYPING VALIDATED · DAILY CAP REACHED',
+                      'Stats →',
+                      () => {
+                        openStatsSubView('mental')
+                      },
+                    )
+                  }
+                })
+                .catch(() => {
+                  showSyncToast('TYPING SYNC FAILED')
+                })
+            }}
+          />
+        )}
+
+        {practiceTab === 'zetamac' && (
+          <ZetamacPractice
+            gamification={gamification}
+            onSprintSaved={(res) => {
+              if (res.creditsAwarded > 0) {
+                showSyncToast(
+                  `+${res.creditsAwarded} cr · Zetamac (${res.score} pts)`,
+                  'Stats →',
+                  () => {
+                    setStatsTab('mental')
+                    openSection('stats')
+                  },
+                )
+              } else if (res.isNewPr) {
+                showSyncToast(`New PR · ${res.score} pts`, 'Stats →', () => {
+                  setStatsTab('mental')
+                  openSection('stats')
+                })
+              } else {
+                showSyncToast(`Zetamac sprint saved · ${res.score} pts`)
+              }
+            }}
+          />
+        )}
+
+        {practiceTab === 'olympiad' && <OlympiadDrillsView />}
+
+        {practiceTab === 'whiteboard' && <WhiteboardLab />}
       </section>
     )
   }
@@ -2237,6 +2921,29 @@ export function DesignLab({
           )}
         </main>
       </div>
+
+      {syncToast && (
+        <div className="dlab-sync-toast" role="status" aria-live="polite">
+          <span className="dlab-sync-toast__msg">{syncToast.message}</span>
+          {syncToast.actionLabel && syncToast.onAction && (
+            <button
+              type="button"
+              className="dlab-sync-toast__btn"
+              onClick={() => {
+                const action = syncToast.onAction
+                if (syncToastTimerRef.current !== null) {
+                  window.clearTimeout(syncToastTimerRef.current)
+                  syncToastTimerRef.current = null
+                }
+                setSyncToast(null)
+                action?.()
+              }}
+            >
+              {syncToast.actionLabel}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

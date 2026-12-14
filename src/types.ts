@@ -44,6 +44,12 @@ export interface Task {
   /** Optional due date, YYYY-MM-DD (may differ from `date`). */
   deadline?: string
   subtasks?: Subtask[]
+  /** Whether completing this task has already synced credits to gamification. */
+  gamificationSynced?: boolean
+  /** Optional linked exam id in gamification state. */
+  linkedExamId?: string
+  /** Credits awarded or frozen when synced to gamification. */
+  linkedCredits?: number
 }
 export interface TasksFile {
   tasks: Task[]
@@ -110,7 +116,13 @@ export interface CalendarEvent {
   endDate?: string
   /** Optional hour, "HH:MM". */
   time?: string
+  /** Optional end hour, "HH:MM". */
+  endTime?: string
   kind: EventKind
+  /** Optional linked exam id in gamification state. */
+  linkedExamId?: string
+  /** Optional academic subject slug for exam events. */
+  subjectSlug?: string
 }
 export interface CalendarFile {
   events: CalendarEvent[]
@@ -398,4 +410,77 @@ export interface TypingProgressFile {
   totalCharsTyped: number
   /** Daily practice streak. */
   streak: { lastDate: string | null; count: number }
+}
+
+export type ProjectStatus = 'idea' | 'active' | 'paused' | 'done'
+export type ProjectCategory = 'personal' | 'ioai' | 'web' | 'hardware' | 'other'
+
+export interface ProjectMilestone {
+  id: string
+  title: string
+  done: boolean
+}
+
+export interface ProjectItem {
+  id: string
+  title: string
+  category: ProjectCategory
+  status: ProjectStatus
+  summary: string
+  url: string
+  milestones: ProjectMilestone[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Personal projects catalog stored in `personal/projects.json`. */
+export interface ProjectsFile {
+  projects: ProjectItem[]
+}
+
+export type OlympiadDrillArea = 'math' | 'ioai' | 'physics' | 'algorithms'
+export type OlympiadDrillStatus = 'planned' | 'practicing' | 'solved'
+
+export interface OlympiadDrillItem {
+  id: string
+  title: string
+  area: OlympiadDrillArea
+  status: OlympiadDrillStatus
+  minutesSpent: number
+  difficulty: 'easy' | 'medium' | 'hard'
+  notes: string
+  date: string
+}
+
+/** Olympiad practice drills log stored in `practice/olympiad-drills.json`. */
+export interface OlympiadDrillsFile {
+  drills: OlympiadDrillItem[]
+}
+
+export type WhiteboardTool = 'pen' | 'line' | 'vector' | 'circle' | 'rect' | 'eraser'
+export type WhiteboardGridMode = 'blank' | 'square' | 'isometric'
+export type WhiteboardTemplate = 'clean' | 'cartesian' | 'inclined-plane' | 'dihedral'
+
+export interface WhiteboardStroke {
+  id: string
+  tool: Exclude<WhiteboardTool, 'eraser'>
+  color: string
+  width: number
+  points: Array<{ x: number; y: number }>
+}
+
+export interface WhiteboardBoard {
+  id: string
+  name: string
+  gridMode: WhiteboardGridMode
+  template: WhiteboardTemplate
+  snapToGrid: boolean
+  strokes: WhiteboardStroke[]
+  updatedAt: string
+}
+
+/** Virtual whiteboard workspace stored in `practice/whiteboard.json`. */
+export interface WhiteboardFile {
+  activeBoardId: string
+  boards: WhiteboardBoard[]
 }

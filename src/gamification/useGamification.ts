@@ -15,25 +15,44 @@ import {
   getTodayFixedLoad,
   parseLocalIsoDate,
   runWeeklyQuotaClose,
+  settleExam,
   shouldCatchUpWeeklyClose,
   toLocalIsoDate,
   type MorningCheckinInput,
   type MorningCheckinOutcome,
+  type SettleExamResult,
 } from './engine'
+import {
+  calculateExamStudyFrozenCredits,
+  formatPercentProgress,
+  IOAI_DIFFICULTY_CREDITS,
+  isReadingNoteValid,
+} from './knowledgeEngine'
+import { calculateIoaiTaskCredits } from './planningBridge'
 import {
   calculateClubSessionCredits,
   calculateGymSessionCredits,
   countGymSessionsThisIsoWeek,
   resolveExerciseSessionOutcome,
 } from './physicalEngine'
+import {
+  MENTAL_DISCIPLINE_REWARD,
+  computeMentalAgilityDailyCap,
+  isEligibleTypingReward,
+  normalizeAccuracyFraction,
+} from './mentalAgilityEngine'
 import { createInitialGamificationState } from './seed'
 import {
   checkinFromRow,
   checkinToRow,
+  chessSessionFromRow,
+  chessSessionToRow,
   clubSessionFromRow,
   clubSessionToRow,
   comebackFromRow,
   comebackToRow,
+  ebookFromRow,
+  ebookToRow,
   examFromRow,
   examToRow,
   gemFromRow,
@@ -42,10 +61,16 @@ import {
   gymExerciseToRow,
   gymSessionFromRow,
   gymSessionToRow,
+  ioaiDeliverableFromRow,
+  ioaiDeliverableToRow,
   ledgerFromRow,
   ledgerToRow,
+  mentalMathFromRow,
+  mentalMathToRow,
   profileFromRow,
   profileToRow,
+  readingNoteFromRow,
+  readingNoteToRow,
   skillNodeFromRow,
   skillNodeToRow,
   subjectFromRow,
@@ -53,25 +78,38 @@ import {
   weeklyCycleFromRow,
   weeklyCycleToRow,
   type RpgAcademicSubjectRow,
+  type RpgChessSessionRow,
   type RpgClubSessionRow,
   type RpgComebackRow,
   type RpgCreditLedgerRow,
   type RpgDailyCheckinRow,
+  type RpgEbookRow,
   type RpgExamRow,
   type RpgGemTransactionRow,
   type RpgGymExerciseRow,
   type RpgGymSessionRow,
+  type RpgIoaiDeliverableRow,
+  type RpgMentalMathSessionRow,
   type RpgProfileRow,
+  type RpgReadingNoteRow,
   type RpgSkillNodeRow,
   type RpgWeeklyCycleRow,
 } from './supabaseMapper'
 import type {
+  AcademicSubject,
   BodyZone,
+  ChessSyncSnapshot,
+  ChessTrainingKind,
+  ChessTrainingPlatform,
+  ChessTrainingSession,
   ClubSessionRecord,
   ComebackContract,
   CreditLedgerEntry,
   DailyCheckin,
   DayActivityType,
+  EbookCategory,
+  EbookRecord,
+  ExamRecord,
   GamificationState,
   GemCategory,
   GemTransaction,
@@ -81,9 +119,14 @@ import type {
   GymSessionRecord,
   GymSetLog,
   GymTier,
+  IoaiDeliverable,
+  IoaiDifficulty,
+  MentalMathSession,
+  ReadingNoteBlock,
   RpgProfile,
   SkillNode,
 } from './types'
+import type { ZetamacConfig } from './zetamacEngine'
 
 export type GamificationLoadStatus = 'loading' | 'ready' | 'error'
 
@@ -155,6 +198,11 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
     gymExercisesRes,
     gymSessionsRes,
     clubSessionsRes,
+    ioaiDeliverablesRes,
+    ebooksRes,
+    readingNotesRes,
+    mentalMathSessionsRes,
+    chessSessionsRes,
     docRes,
   ] = await Promise.all([
     supabase
@@ -228,6 +276,41 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       .limit(100)
       .returns<RpgClubSessionRow[]>(),
     supabase
+      .from('rpg_ioai_deliverables')
+      .select('*')
+      .eq('user_id', userId)
+      .order('date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(150)
+      .returns<RpgIoaiDeliverableRow[]>(),
+    supabase
+      .from('rpg_ebooks')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false })
+      .returns<RpgEbookRow[]>(),
+    supabase
+      .from('rpg_reading_notes')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .returns<RpgReadingNoteRow[]>(),
+    supabase
+      .from('rpg_mental_math_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .returns<RpgMentalMathSessionRow[]>(),
+    supabase
+      .from('rpg_chess_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .returns<RpgChessSessionRow[]>(),
+    supabase
       .from('user_documents')
       .select('content')
       .eq('user_id', userId)
@@ -247,6 +330,11 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
     gymExercisesRes,
     gymSessionsRes,
     clubSessionsRes,
+    ioaiDeliverablesRes,
+    ebooksRes,
+    readingNotesRes,
+    mentalMathSessionsRes,
+    chessSessionsRes,
   ]) {
     if (res.error) throw new Error(res.error.message)
   }
@@ -308,6 +396,11 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       gymExercises,
       gymSessions: (gymSessionsRes.data ?? []).map(gymSessionFromRow),
       clubSessions: (clubSessionsRes.data ?? []).map(clubSessionFromRow),
+      ioaiDeliverables: (ioaiDeliverablesRes.data ?? []).map(ioaiDeliverableFromRow),
+      ebooks: (ebooksRes.data ?? []).map(ebookFromRow),
+      readingNotes: (readingNotesRes.data ?? []).map(readingNoteFromRow),
+      mentalMathSessions: (mentalMathSessionsRes.data ?? []).map(mentalMathFromRow),
+      chessSessions: (chessSessionsRes.data ?? []).map(chessSessionFromRow),
     },
   }
 }
@@ -319,11 +412,20 @@ interface CloudDelta {
   newGem?: GemTransaction
   newCycle?: GamificationState['weeklyCycles'][number]
   comebacks?: ComebackContract[]
+  subjects?: AcademicSubject[]
   exams?: GamificationState['exams']
+  deleteExamId?: string
   skillNodes?: SkillNode[]
+  deleteSkillNodeId?: string
   gymExercises?: GymExercise[]
   newGymSession?: GymSessionRecord
   newClubSession?: ClubSessionRecord
+  newIoaiDeliverable?: IoaiDeliverable
+  ebooks?: EbookRecord[]
+  deleteEbookId?: string
+  newReadingNote?: ReadingNoteBlock
+  newMentalMathSession?: MentalMathSession
+  newChessSession?: ChessTrainingSession
 }
 
 async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<void> {
@@ -372,6 +474,13 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
     if (error) throw new Error(error.message)
   }
 
+  if (delta.subjects && delta.subjects.length > 0) {
+    const { error } = await supabase
+      .from('rpg_academic_subjects')
+      .upsert(delta.subjects.map((sub) => subjectToRow(userId, sub)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+
   if (delta.exams && delta.exams.length > 0) {
     const { error } = await supabase
       .from('rpg_exams')
@@ -379,10 +488,28 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
     if (error) throw new Error(error.message)
   }
 
+  if (delta.deleteExamId) {
+    const { error } = await supabase
+      .from('rpg_exams')
+      .delete()
+      .eq('user_id', userId)
+      .eq('id', delta.deleteExamId)
+    if (error) throw new Error(error.message)
+  }
+
   if (delta.skillNodes && delta.skillNodes.length > 0) {
     const { error } = await supabase
       .from('rpg_skill_nodes')
       .upsert(delta.skillNodes.map((node) => skillNodeToRow(userId, node)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.deleteSkillNodeId) {
+    const { error } = await supabase
+      .from('rpg_skill_nodes')
+      .delete()
+      .eq('user_id', userId)
+      .eq('id', delta.deleteSkillNodeId)
     if (error) throw new Error(error.message)
   }
 
@@ -406,6 +533,50 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
       .insert(clubSessionToRow(userId, delta.newClubSession))
     if (error) throw new Error(error.message)
   }
+
+  if (delta.newIoaiDeliverable) {
+    const { error } = await supabase
+      .from('rpg_ioai_deliverables')
+      .insert(ioaiDeliverableToRow(userId, delta.newIoaiDeliverable))
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.ebooks && delta.ebooks.length > 0) {
+    const { error } = await supabase
+      .from('rpg_ebooks')
+      .upsert(delta.ebooks.map((book) => ebookToRow(userId, book)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.deleteEbookId) {
+    const { error } = await supabase
+      .from('rpg_ebooks')
+      .delete()
+      .eq('user_id', userId)
+      .eq('id', delta.deleteEbookId)
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.newReadingNote) {
+    const { error } = await supabase
+      .from('rpg_reading_notes')
+      .insert(readingNoteToRow(userId, delta.newReadingNote))
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.newMentalMathSession) {
+    const { error } = await supabase
+      .from('rpg_mental_math_sessions')
+      .insert(mentalMathToRow(userId, delta.newMentalMathSession))
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.newChessSession) {
+    const { error } = await supabase
+      .from('rpg_chess_sessions')
+      .insert(chessSessionToRow(userId, delta.newChessSession))
+    if (error) throw new Error(error.message)
+  }
 }
 
 function normalizeLocalState(raw: Partial<GamificationState> | null | undefined): GamificationState {
@@ -417,7 +588,15 @@ function normalizeLocalState(raw: Partial<GamificationState> | null | undefined)
 
   return {
     version: 1,
-    profile: raw.profile ? { ...seed.profile, ...raw.profile } : seed.profile,
+    profile: raw.profile
+      ? {
+          ...seed.profile,
+          ...raw.profile,
+          chessComUsername: raw.profile.chessComUsername ?? '',
+          lichessUsername: raw.profile.lichessUsername ?? '',
+          chessSnapshot: raw.profile.chessSnapshot ?? null,
+        }
+      : seed.profile,
     checkins: raw.checkins ?? {},
     ledger: Array.isArray(raw.ledger) ? raw.ledger : [],
     gemTransactions: Array.isArray(raw.gemTransactions) ? raw.gemTransactions : [],
@@ -436,6 +615,11 @@ function normalizeLocalState(raw: Partial<GamificationState> | null | undefined)
         : seed.gymExercises,
     gymSessions: Array.isArray(raw.gymSessions) ? raw.gymSessions : [],
     clubSessions: Array.isArray(raw.clubSessions) ? raw.clubSessions : [],
+    ioaiDeliverables: Array.isArray(raw.ioaiDeliverables) ? raw.ioaiDeliverables : [],
+    ebooks: Array.isArray(raw.ebooks) ? raw.ebooks : [],
+    readingNotes: Array.isArray(raw.readingNotes) ? raw.readingNotes : [],
+    mentalMathSessions: Array.isArray(raw.mentalMathSessions) ? raw.mentalMathSessions : [],
+    chessSessions: Array.isArray(raw.chessSessions) ? raw.chessSessions : [],
   }
 }
 
@@ -1465,6 +1649,955 @@ export function useGamification() {
     [commitState],
   )
 
+  const createExam = useCallback(
+    async (input: { subjectSlug: string; title: string; examDate: string }) => {
+      const current = stateRef.current
+      const cleanTitle = input.title.trim()
+      if (!cleanTitle) throw new Error('Exam title is required')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.examDate)) {
+        throw new Error('Exam date must be YYYY-MM-DD')
+      }
+
+      const newExam: ExamRecord = {
+        id: makeClientId('exam'),
+        subjectSlug: input.subjectSlug,
+        title: cleanTitle,
+        examDate: input.examDate,
+        frozenCredits: 0,
+        usedAsQuotaCollateral: 0,
+        grade: null,
+        settledAt: null,
+        riskTag: null,
+      }
+
+      const nextExams = [...current.exams, newExam].sort((a, b) =>
+        a.examDate.localeCompare(b.examDate),
+      )
+
+      const nextState: GamificationState = {
+        ...current,
+        exams: nextExams,
+      }
+
+      await commitState(nextState, { exams: [newExam] })
+      return newExam
+    },
+    [commitState],
+  )
+
+  const deleteExam = useCallback(
+    async (examId: string) => {
+      const current = stateRef.current
+      const target = current.exams.find((e) => e.id === examId)
+      if (!target) return false
+      if (target.settledAt || target.usedAsQuotaCollateral > 0) {
+        throw new Error('Cannot delete an exam that is already settled or has used collateral')
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        exams: current.exams.filter((e) => e.id !== examId),
+      }
+
+      await commitState(nextState, { deleteExamId: examId })
+      return true
+    },
+    [commitState],
+  )
+
+  const updateExam = useCallback(
+    async (
+      examId: string,
+      patch: { title?: string; examDate?: string; subjectSlug?: string },
+    ) => {
+      const current = stateRef.current
+      const target = current.exams.find((e) => e.id === examId)
+      if (!target) return null
+
+      const nextTitle = patch.title !== undefined ? patch.title.trim() : target.title
+      if (!nextTitle) throw new Error('Exam title is required')
+
+      const nextExamDate = patch.examDate !== undefined ? patch.examDate : target.examDate
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(nextExamDate)) {
+        throw new Error('Exam date must be YYYY-MM-DD')
+      }
+
+      const nextSubjectSlug =
+        patch.subjectSlug !== undefined ? patch.subjectSlug : target.subjectSlug
+
+      const updatedExam: ExamRecord = {
+        ...target,
+        title: nextTitle,
+        examDate: nextExamDate,
+        subjectSlug: nextSubjectSlug,
+      }
+
+      const nextExams = current.exams
+        .map((e) => (e.id === examId ? updatedExam : e))
+        .sort((a, b) => a.examDate.localeCompare(b.examDate))
+
+      const nextState: GamificationState = {
+        ...current,
+        exams: nextExams,
+      }
+
+      await commitState(nextState, { exams: [updatedExam] })
+      return updatedExam
+    },
+    [commitState],
+  )
+
+  const logExamStudySession = useCallback(
+    async (input: { examId: string; minutes: number; note?: string; date?: string }) => {
+      const current = stateRef.current
+      const target = current.exams.find((e) => e.id === input.examId)
+      if (!target || target.settledAt) return null
+
+      const frozenDelta = calculateExamStudyFrozenCredits(input.minutes)
+      if (frozenDelta <= 0) return null
+
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+      const cleanNote = (input.note ?? '').trim()
+
+      const updatedExam: ExamRecord = {
+        ...target,
+        frozenCredits: target.frozenCredits + frozenDelta,
+      }
+
+      // Exam study freezes credits inside the exam pool without adding spendable credits yet.
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: 0,
+        kind: 'collateral',
+        label: `Exam study frozen (+${frozenDelta} cr): ${target.title}`,
+        meta: {
+          examId: target.id,
+          frozenDelta,
+          minutes: Math.round(input.minutes),
+          ...(cleanNote ? { note: cleanNote } : {}),
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        exams: current.exams.map((e) => (e.id === target.id ? updatedExam : e)),
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        exams: [updatedExam],
+        newLedger: [ledgerEntry],
+      })
+
+      return { exam: updatedExam, frozenDelta }
+    },
+    [commitState],
+  )
+
+  const settleExamGrade = useCallback(
+    async (input: {
+      examId: string
+      grade: number
+      updateSubjectGrade?: boolean
+    }): Promise<SettleExamResult | null> => {
+      const current = stateRef.current
+      const target = current.exams.find((e) => e.id === input.examId)
+      if (!target || target.settledAt) return null
+
+      const nowIso = new Date().toISOString()
+      const date = toLocalIsoDate()
+      const result = settleExam(target, input.grade, nowIso)
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + result.totalCreditDelta,
+        updatedAt: nowIso,
+      }
+
+      let updatedSubjects: AcademicSubject[] | undefined
+      let nextSubjects = current.subjects
+      if (input.updateSubjectGrade) {
+        const matched = current.subjects.find((s) => s.slug === target.subjectSlug)
+        if (matched && result.exam.grade !== null) {
+          const updatedSub: AcademicSubject = {
+            ...matched,
+            currentGrade: result.exam.grade,
+          }
+          updatedSubjects = [updatedSub]
+          nextSubjects = current.subjects.map((s) => (s.id === matched.id ? updatedSub : s))
+        }
+      }
+
+      let newComeback: ComebackContract | undefined
+      let nextComebacks = current.comebacks
+      if (result.needsComeback) {
+        const createdMs = Date.parse(nowIso)
+        const expiresIso = new Date(
+          (Number.isNaN(createdMs) ? Date.now() : createdMs) + 48 * 3_600_000,
+        ).toISOString()
+        newComeback = {
+          id: makeClientId('cb'),
+          kind: 'exam',
+          status: 'active',
+          createdAt: nowIso,
+          expiresAt: expiresIso,
+          cleanDaysLogged: 0,
+          cleanDates: [],
+          examId: target.id,
+          mistakes: [],
+          redoneExercise: false,
+          resolvedAt: null,
+        }
+        nextComebacks = [newComeback, ...current.comebacks]
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: result.totalCreditDelta,
+        kind: 'exam_settlement',
+        label: `Exam settled (${result.exam.grade}/10): ${target.title}`,
+        meta: {
+          examId: target.id,
+          subjectSlug: target.subjectSlug,
+          grade: result.exam.grade,
+          releaseRate: result.releaseRate,
+          grossReleased: result.grossReleased,
+          collateralDeducted: result.collateralDeducted,
+          creditsReturned: result.creditsReturned,
+          bonusCredits: result.bonusCredits,
+          totalCreditDelta: result.totalCreditDelta,
+          needsComeback: result.needsComeback,
+          riskTag: result.riskTag,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        subjects: nextSubjects,
+        exams: current.exams.map((e) => (e.id === target.id ? result.exam : e)),
+        comebacks: nextComebacks,
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        subjects: updatedSubjects,
+        exams: [result.exam],
+        comebacks: newComeback ? [newComeback] : undefined,
+        newLedger: [ledgerEntry],
+      })
+
+      return result
+    },
+    [commitState],
+  )
+
+  const updateSubjectGrade = useCallback(
+    async (subjectId: string, grade: number) => {
+      const current = stateRef.current
+      const target = current.subjects.find((s) => s.id === subjectId)
+      if (!target) return null
+
+      const cleanGrade = Math.round(Math.max(0, Math.min(10, grade)) * 100) / 100
+      const updatedSubject: AcademicSubject = {
+        ...target,
+        currentGrade: cleanGrade,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        subjects: current.subjects.map((s) => (s.id === subjectId ? updatedSubject : s)),
+      }
+
+      await commitState(nextState, { subjects: [updatedSubject] })
+      return updatedSubject
+    },
+    [commitState],
+  )
+
+  const toggleSubjectBoss = useCallback(
+    async (subjectId: string) => {
+      const current = stateRef.current
+      const target = current.subjects.find((s) => s.id === subjectId)
+      if (!target) return null
+
+      const updatedSubject: AcademicSubject = {
+        ...target,
+        isBoss: !target.isBoss,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        subjects: current.subjects.map((s) => (s.id === subjectId ? updatedSubject : s)),
+      }
+
+      await commitState(nextState, { subjects: [updatedSubject] })
+      return updatedSubject
+    },
+    [commitState],
+  )
+
+  const addSkillNode = useCallback(
+    async (input: {
+      tree: 'gam' | 'ioai'
+      branch: string
+      title: string
+      metricNote?: string
+      isWeakPoint?: boolean
+    }) => {
+      const current = stateRef.current
+      const cleanBranch = input.branch.trim()
+      const cleanTitle = input.title.trim()
+      if (!cleanBranch || !cleanTitle) {
+        throw new Error('Branch and title are required')
+      }
+
+      const baseSlug =
+        `${input.tree}-${cleanBranch}-${cleanTitle}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || `${input.tree}-node`
+
+      const existingSlugs = new Set(current.skillNodes.map((n) => n.slug))
+      let slug = baseSlug
+      let suffix = 2
+      while (existingSlugs.has(slug)) {
+        slug = `${baseSlug}-${suffix}`
+        suffix += 1
+      }
+
+      const newNode: SkillNode = {
+        id: makeClientId(input.tree),
+        tree: input.tree,
+        branch: cleanBranch,
+        slug,
+        title: cleanTitle,
+        level: 0,
+        isWeakPoint: Boolean(input.isWeakPoint),
+        isMonthlyBoss: false,
+        masteredRewardClaimed: false,
+        metricNote: (input.metricNote ?? '').trim(),
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        skillNodes: [...current.skillNodes, newNode],
+      }
+
+      await commitState(nextState, { skillNodes: [newNode] })
+      return newNode
+    },
+    [commitState],
+  )
+
+  const deleteSkillNode = useCallback(
+    async (nodeId: string) => {
+      const current = stateRef.current
+      const exists = current.skillNodes.some((n) => n.id === nodeId)
+      if (!exists) return false
+
+      const nextState: GamificationState = {
+        ...current,
+        skillNodes: current.skillNodes.filter((n) => n.id !== nodeId),
+      }
+
+      await commitState(nextState, { deleteSkillNodeId: nodeId })
+      return true
+    },
+    [commitState],
+  )
+
+  const logIoaiDeliverable = useCallback(
+    async (input: {
+      title: string
+      nodeId?: string | null
+      metricObtained: string
+      linkUrl?: string
+      durationMinutes?: number
+      difficulty: IoaiDifficulty
+      notes?: string
+      date?: string
+    }) => {
+      const current = stateRef.current
+      const cleanTitle = input.title.trim()
+      const cleanMetric = input.metricObtained.trim()
+      if (!cleanTitle || !cleanMetric) {
+        throw new Error('Deliverable title and metric obtained are required')
+      }
+
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+      const creditsAwarded = IOAI_DIFFICULTY_CREDITS[input.difficulty]
+
+      const deliverable: IoaiDeliverable = {
+        id: makeClientId('ioai-del'),
+        externalId: null,
+        date,
+        createdAt: nowIso,
+        title: cleanTitle,
+        nodeId: input.nodeId ?? null,
+        metricObtained: cleanMetric,
+        linkUrl: (input.linkUrl ?? '').trim(),
+        durationMinutes: Math.max(0, Math.round(input.durationMinutes ?? 0)),
+        difficulty: input.difficulty,
+        creditsAwarded,
+        notes: (input.notes ?? '').trim(),
+      }
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + creditsAwarded,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: creditsAwarded,
+        kind: 'ioai_deliverable',
+        label: `IOAI deliverable (${input.difficulty}): ${cleanTitle}`,
+        meta: {
+          deliverableId: deliverable.id,
+          nodeId: deliverable.nodeId,
+          difficulty: input.difficulty,
+          metricObtained: cleanMetric,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        ioaiDeliverables: [deliverable, ...current.ioaiDeliverables],
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        newIoaiDeliverable: deliverable,
+        newLedger: [ledgerEntry],
+      })
+
+      return deliverable
+    },
+    [commitState],
+  )
+
+  const logLinkedStudyCredits = useCallback(
+    async (input: { title: string; minutes: number; date?: string; taskId: string }) => {
+      const current = stateRef.current
+      if (current.ledger.some((e) => e.meta?.taskId === input.taskId)) {
+        return { awarded: 0, alreadySynced: true }
+      }
+
+      const cleanTitle = input.title.trim() || 'Study task'
+      const cleanMinutes = Math.max(0, Math.round(input.minutes))
+      const awarded = calculateIoaiTaskCredits(cleanMinutes)
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + awarded,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: awarded,
+        kind: 'earn',
+        label: `IOAI study task: ${cleanTitle}`,
+        meta: {
+          taskId: input.taskId,
+          minutes: cleanMinutes,
+          source: 'planning',
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        newLedger: [ledgerEntry],
+      })
+
+      return { awarded, alreadySynced: false, ledgerEntry }
+    },
+    [commitState],
+  )
+
+  const addEbook = useCallback(
+    async (input: { title: string; author?: string; category: EbookCategory }) => {
+      const current = stateRef.current
+      const cleanTitle = input.title.trim()
+      if (!cleanTitle) throw new Error('Book title is required')
+
+      const nowIso = new Date().toISOString()
+      const todayIso = toLocalIsoDate()
+
+      const ebook: EbookRecord = {
+        id: makeClientId('book'),
+        title: cleanTitle,
+        author: (input.author ?? '').trim(),
+        category: input.category,
+        progressPercent: 0,
+        status: 'reading',
+        startedAt: todayIso,
+        completedAt: null,
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        ebooks: [ebook, ...current.ebooks],
+      }
+
+      await commitState(nextState, { ebooks: [ebook] })
+      return ebook
+    },
+    [commitState],
+  )
+
+  const updateEbookProgress = useCallback(
+    async (ebookId: string, progressPercent: number) => {
+      const current = stateRef.current
+      const target = current.ebooks.find((b) => b.id === ebookId)
+      if (!target) return null
+
+      const clamped = formatPercentProgress(progressPercent)
+      const nowIso = new Date().toISOString()
+      const todayIso = toLocalIsoDate()
+      const completed = clamped === 100
+
+      const updatedEbook: EbookRecord = {
+        ...target,
+        progressPercent: clamped,
+        status: completed ? 'completed' : 'reading',
+        startedAt: target.startedAt ?? todayIso,
+        completedAt: completed ? todayIso : null,
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        ebooks: current.ebooks.map((b) => (b.id === ebookId ? updatedEbook : b)),
+      }
+
+      await commitState(nextState, { ebooks: [updatedEbook] })
+      return updatedEbook
+    },
+    [commitState],
+  )
+
+  const deleteEbook = useCallback(
+    async (ebookId: string) => {
+      const current = stateRef.current
+      const exists = current.ebooks.some((b) => b.id === ebookId)
+      if (!exists) return false
+
+      const nextState: GamificationState = {
+        ...current,
+        ebooks: current.ebooks.filter((b) => b.id !== ebookId),
+      }
+
+      await commitState(nextState, { deleteEbookId: ebookId })
+      return true
+    },
+    [commitState],
+  )
+
+  const logReadingNote = useCallback(
+    async (input: {
+      ebookId: string
+      chapterLabel?: string
+      authorIdea: string
+      whyDefended: string
+      exampleConnection: string
+      date?: string
+    }) => {
+      const current = stateRef.current
+      if (!isReadingNoteValid(input)) {
+        throw new Error('All three reading note reflection blocks are required')
+      }
+
+      const ebook = current.ebooks.find((b) => b.id === input.ebookId)
+      if (!ebook) throw new Error('Ebook not found')
+
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+      const creditsAwarded = 6
+
+      const noteBlock: ReadingNoteBlock = {
+        id: makeClientId('rnote'),
+        ebookId: ebook.id,
+        date,
+        createdAt: nowIso,
+        chapterLabel: (input.chapterLabel ?? '').trim(),
+        authorIdea: input.authorIdea.trim(),
+        whyDefended: input.whyDefended.trim(),
+        exampleConnection: input.exampleConnection.trim(),
+        creditsAwarded,
+      }
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + creditsAwarded,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: creditsAwarded,
+        kind: 'reading_note',
+        label: `Reading note: ${ebook.title}`,
+        meta: {
+          noteId: noteBlock.id,
+          ebookId: ebook.id,
+          chapterLabel: noteBlock.chapterLabel,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        readingNotes: [noteBlock, ...current.readingNotes],
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        newReadingNote: noteBlock,
+        newLedger: [ledgerEntry],
+      })
+
+      return noteBlock
+    },
+    [commitState],
+  )
+
+  const logMentalMathSession = useCallback(
+    async (input: {
+      durationSec: number
+      score: number
+      mistakes: number
+      accuracy: number
+      config: ZetamacConfig
+      date?: string
+    }) => {
+      const current = stateRef.current
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+      const cleanDurationSec = Math.max(0, Math.round(input.durationSec))
+      const cleanScore = Math.max(0, Math.round(input.score))
+      const cleanMistakes = Math.max(0, Math.round(input.mistakes))
+      const cleanAccuracy = Math.round(Math.max(0, Math.min(100, input.accuracy)) * 100) / 100
+
+      const cap = computeMentalAgilityDailyCap(current.ledger, date)
+      const creditsAwarded =
+        !cap.zetamacClaimed && cleanScore > 0 && cleanDurationSec >= 120
+          ? Math.min(MENTAL_DISCIPLINE_REWARD, cap.remainingCr)
+          : 0
+
+      const previousPr = current.mentalMathSessions.reduce(
+        (max, s) => Math.max(max, s.score),
+        0,
+      )
+      const isNewPr = cleanScore > previousPr && cleanScore > 0
+
+      const session: MentalMathSession = {
+        id: makeClientId('zm'),
+        date,
+        createdAt: nowIso,
+        durationSec: cleanDurationSec,
+        score: cleanScore,
+        mistakes: cleanMistakes,
+        accuracy: cleanAccuracy,
+        config: input.config,
+        creditsAwarded,
+      }
+
+      const nextProfile: RpgProfile =
+        creditsAwarded > 0
+          ? {
+              ...current.profile,
+              creditsBalance: current.profile.creditsBalance + creditsAwarded,
+              updatedAt: nowIso,
+            }
+          : current.profile
+
+      const newLedgerEntries: CreditLedgerEntry[] =
+        creditsAwarded > 0
+          ? [
+              {
+                id: makeClientId('led'),
+                createdAt: nowIso,
+                date,
+                amount: creditsAwarded,
+                kind: 'mental_math',
+                label: `Zetamac sprint (${cleanScore} pts)`,
+                meta: {
+                  sessionId: session.id,
+                  score: cleanScore,
+                  mistakes: cleanMistakes,
+                  accuracy: cleanAccuracy,
+                  durationSec: cleanDurationSec,
+                },
+              },
+            ]
+          : []
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        mentalMathSessions: [session, ...current.mentalMathSessions],
+        ledger: [...newLedgerEntries, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: creditsAwarded > 0 ? nextProfile : undefined,
+        newMentalMathSession: session,
+        newLedger: newLedgerEntries,
+      })
+
+      return { session, creditsAwarded, isNewPr }
+    },
+    [commitState],
+  )
+
+  const logTypingSessionReward = useCallback(
+    async (input: { wpm: number; accuracy: number; date?: string }) => {
+      if (!isEligibleTypingReward(input.accuracy)) {
+        return { validated: false, creditsAwarded: 0, alreadyClaimed: false }
+      }
+
+      const current = stateRef.current
+      const date = input.date ?? toLocalIsoDate()
+      const cap = computeMentalAgilityDailyCap(current.ledger, date)
+      if (cap.typingClaimed) {
+        return { validated: true, creditsAwarded: 0, alreadyClaimed: true }
+      }
+
+      const creditsAwarded = Math.min(MENTAL_DISCIPLINE_REWARD, cap.remainingCr)
+      if (creditsAwarded <= 0) {
+        return { validated: true, creditsAwarded: 0, alreadyClaimed: false }
+      }
+
+      const nowIso = new Date().toISOString()
+      const cleanWpm = Math.max(0, Math.round(input.wpm))
+      const accFrac = normalizeAccuracyFraction(input.accuracy)
+      const accPct = Math.round(accFrac * 1000) / 10
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + creditsAwarded,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: creditsAwarded,
+        kind: 'typing',
+        label: `Typing drill (${cleanWpm} WPM · ${accPct}%)`,
+        meta: {
+          wpm: cleanWpm,
+          accuracy: accFrac,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        newLedger: [ledgerEntry],
+      })
+
+      return { validated: true, creditsAwarded, alreadyClaimed: false }
+    },
+    [commitState],
+  )
+
+  const updateChessUsernames = useCallback(
+    async (input: { chessComUsername?: string; lichessUsername?: string }) => {
+      const current = stateRef.current
+      const nowIso = new Date().toISOString()
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        chessComUsername:
+          input.chessComUsername !== undefined
+            ? input.chessComUsername.trim()
+            : (current.profile.chessComUsername ?? ''),
+        lichessUsername:
+          input.lichessUsername !== undefined
+            ? input.lichessUsername.trim()
+            : (current.profile.lichessUsername ?? ''),
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+      }
+
+      await commitState(nextState, { profile: nextProfile })
+      return nextProfile
+    },
+    [commitState],
+  )
+
+  const syncChessAccounts = useCallback(
+    async (overrides?: { chessComUsername?: string; lichessUsername?: string }) => {
+      const current = stateRef.current
+      const chessComUsername =
+        overrides?.chessComUsername !== undefined
+          ? overrides.chessComUsername.trim()
+          : (current.profile.chessComUsername ?? '').trim()
+      const lichessUsername =
+        overrides?.lichessUsername !== undefined
+          ? overrides.lichessUsername.trim()
+          : (current.profile.lichessUsername ?? '').trim()
+
+      const res = await fetch('/api/gamification/chess-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chessComUsername,
+          lichessUsername,
+          todayIso: toLocalIsoDate(),
+        }),
+      })
+
+      if (!res.ok) {
+        const msg = await res.text().catch(() => '')
+        throw new Error(msg || `Chess sync failed (${res.status})`)
+      }
+
+      const snapshot = (await res.json()) as ChessSyncSnapshot
+      const latest = stateRef.current
+      const nowIso = new Date().toISOString()
+
+      const nextProfile: RpgProfile = {
+        ...latest.profile,
+        chessComUsername:
+          overrides?.chessComUsername !== undefined
+            ? chessComUsername
+            : (latest.profile.chessComUsername ?? ''),
+        lichessUsername:
+          overrides?.lichessUsername !== undefined
+            ? lichessUsername
+            : (latest.profile.lichessUsername ?? ''),
+        chessSnapshot: snapshot,
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...latest,
+        profile: nextProfile,
+      }
+
+      await commitState(nextState, { profile: nextProfile })
+      return snapshot
+    },
+    [commitState],
+  )
+
+  const logChessTrainingSession = useCallback(
+    async (input: {
+      kind: ChessTrainingKind
+      platform: ChessTrainingPlatform
+      puzzlesSolved?: number
+      notes?: string
+      date?: string
+    }) => {
+      const current = stateRef.current
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+      const cap = computeMentalAgilityDailyCap(current.ledger, date)
+      const creditsAwarded = !cap.chessClaimed
+        ? Math.min(MENTAL_DISCIPLINE_REWARD, cap.remainingCr)
+        : 0
+
+      const puzzlesSolved = Math.max(0, Math.round(input.puzzlesSolved ?? 0))
+      const notes = (input.notes ?? '').trim()
+
+      const session: ChessTrainingSession = {
+        id: makeClientId('chess'),
+        date,
+        createdAt: nowIso,
+        kind: input.kind,
+        platform: input.platform,
+        puzzlesSolved,
+        notes,
+        creditsAwarded,
+      }
+
+      const nextProfile: RpgProfile =
+        creditsAwarded > 0
+          ? {
+              ...current.profile,
+              creditsBalance: current.profile.creditsBalance + creditsAwarded,
+              updatedAt: nowIso,
+            }
+          : current.profile
+
+      const newLedgerEntries: CreditLedgerEntry[] =
+        creditsAwarded > 0
+          ? [
+              {
+                id: makeClientId('led'),
+                createdAt: nowIso,
+                date,
+                amount: creditsAwarded,
+                kind: 'chess_training',
+                label: `Chess training (${input.kind.replace('_', ' ')})`,
+                meta: {
+                  sessionId: session.id,
+                  kind: input.kind,
+                  platform: input.platform,
+                  puzzlesSolved,
+                },
+              },
+            ]
+          : []
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        chessSessions: [session, ...current.chessSessions],
+        ledger: [...newLedgerEntries, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: creditsAwarded > 0 ? nextProfile : undefined,
+        newChessSession: session,
+        newLedger: newLedgerEntries,
+      })
+
+      return { session, creditsAwarded }
+    },
+    [commitState],
+  )
+
   const derived = useMemo(() => {
     const now = new Date()
     const discipline14d = calculateDiscipline14d(state.checkins, state.ledger, now)
@@ -1516,6 +2649,28 @@ export function useGamification() {
     toggleSkillNodeWeakPoint,
     setMonthlyBossNode,
     updateSkillNodeMetricNote,
+    createExam,
+    deleteExam,
+    updateExam,
+    logExamStudySession,
+    settleExamGrade,
+    updateSubjectGrade,
+    toggleSubjectBoss,
+    addSkillNode,
+    deleteSkillNode,
+    logIoaiDeliverable,
+    logLinkedStudyCredits,
+    addEbook,
+    updateEbookProgress,
+    deleteEbook,
+    logReadingNote,
+    logMentalMathSession,
+    logTypingSessionReward,
+    updateChessUsernames,
+    syncChessAccounts,
+    logChessTrainingSession,
     refresh: load,
   }
 }
+
+export type UseGamificationReturn = ReturnType<typeof useGamification>

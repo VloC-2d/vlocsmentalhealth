@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { computeTypingStats30d } from '../../gamification/mentalAgilityEngine'
 import { addDays, toISODate, todayISO, uid } from '../../lib/dates'
 import { useDiskFile } from '../../lib/useDiskFile'
-import type { TypingKeyStat, TypingProgressFile } from '../../types'
+import type { TypingKeyStat, TypingProgressFile, TypingSessionRecord } from '../../types'
 import {
   KEYBOARD_ROWS,
   KEY_GROUPS,
@@ -274,6 +275,7 @@ function TypingRunner({
 /* ── Results ───────────────────────────────────────────────────────────────────────────── */
 
 function ResultPanel({ result, onAgain }: { result: SessionResult; onAgain: () => void }) {
+  const validated = result.accuracy >= 0.96
   const weakKeys = Object.entries(result.perKey)
     .filter(([k]) => k !== 'space')
     .map(([k, v]) => ({ key: k, acc: v.typed > 0 ? v.correct / v.typed : 0, typed: v.typed }))
@@ -283,7 +285,12 @@ function ResultPanel({ result, onAgain }: { result: SessionResult; onAgain: () =
 
   return (
     <div className="dlab-typing__result">
-      <p className="dlab-mono-label">SESSION COMPLETE</p>
+      <div className="dlab-typing__result-head">
+        <p className="dlab-mono-label">SESSION COMPLETE</p>
+        <span className={`dlab-typing__acc-pill ${validated ? 'is-valid' : 'is-invalid'}`}>
+          {validated ? '>= 96% · VALIDATED' : '< 96% · 0 CR'}
+        </span>
+      </div>
       <div className="dlab-typing__result-grid">
         <div className="dlab-typing__result-cell is-hero">
           <span className="dlab-typing__result-val">{Math.round(result.wpm)}</span>
@@ -387,7 +394,11 @@ function KeyAccuracyGrid({ keyStats }: { keyStats: Record<string, TypingKeyStat>
 
 /* ── Main ──────────────────────────────────────────────────────────────────────────────── */
 
-export function TypingPractice() {
+export interface TypingPracticeProps {
+  onSessionComplete?: (session: TypingSessionRecord) => void
+}
+
+export function TypingPractice({ onSessionComplete }: TypingPracticeProps = {}) {
   const progressFile = useDiskFile<TypingProgressFile>('typing', 'json', EMPTY_PROGRESS)
   const progress = progressFile.data
   const safeStats = progress.keyStats ?? {}
@@ -451,6 +462,18 @@ export function TypingPractice() {
 
   const handleComplete = (result: SessionResult): void => {
     const today = todayISO()
+    const session: TypingSessionRecord = {
+      id: uid(),
+      at: new Date().toISOString(),
+      wpm: Math.round(result.wpm),
+      cps: Math.round(result.cps * 10) / 10,
+      accuracy: result.accuracy,
+      consistency: result.consistency,
+      durationMs: result.durationMs,
+      charsTyped: result.charsTyped,
+      step: stepIndex,
+    }
+
     progressFile.update((prev) => {
       const prevKeyStats = prev.keyStats ?? {}
       const prevSessions = prev.sessions ?? []
@@ -463,18 +486,6 @@ export function TypingPractice() {
           typed: existing.typed + v.typed,
           correct: existing.correct + v.correct,
         }
-      }
-
-      const session = {
-        id: uid(),
-        at: new Date().toISOString(),
-        wpm: Math.round(result.wpm),
-        cps: Math.round(result.cps * 10) / 10,
-        accuracy: result.accuracy,
-        consistency: result.consistency,
-        durationMs: result.durationMs,
-        charsTyped: result.charsTyped,
-        step: stepIndex,
       }
 
       let currentStep = prev.currentStep ?? 0
@@ -502,6 +513,8 @@ export function TypingPractice() {
       }
     })
 
+    onSessionComplete?.(session)
+
     if (
       mode === 'structured' &&
       result.accuracy >= 0.97 &&
@@ -513,16 +526,25 @@ export function TypingPractice() {
     setSummary(result)
   }
 
-  const sessionCount = (progress.sessions ?? []).length
+  const sessionCount = safeSessions.length
+  const stats30d = useMemo(() => computeTypingStats30d(safeSessions, []), [safeSessions])
 
   return (
     <article className="dlab-surface-card dlab-typing">
       <div className="dlab-typing__head">
-        <div>
+        <div className="dlab-typing__title-col">
           <h2 className="dlab-surface-card__title">Typing Lab</h2>
-          <p className="dlab-muted-line">
-            Progressive, weakness-weighted drills — speed, accuracy and consistency on disk.
-          </p>
+          <div className="dlab-typing__stat-pills">
+            <span className="dlab-typing__stat-pill is-sage">
+              BEST {progress.bestWpm ?? 0} WPM
+            </span>
+            <span className="dlab-typing__stat-pill">
+              30D AVG {stats30d.avgWpm30d} WPM
+            </span>
+            <span className="dlab-typing__stat-pill is-sage">
+              &gt;= 96% VALID {stats30d.validSessions30d}
+            </span>
+          </div>
         </div>
         <div className="dlab-typing__controls">
           <div className="dlab-order-toggle" role="tablist" aria-label="Typing mode">

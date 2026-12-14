@@ -4,12 +4,19 @@ import type {
   AcademicSubject,
   BodyState,
   BodyZone,
+  ChessSyncSnapshot,
+  ChessTrainingKind,
+  ChessTrainingPlatform,
+  ChessTrainingSession,
   ClubSessionRecord,
   ComebackContract,
   CreditLedgerEntry,
   CreditLedgerKind,
   DailyCheckin,
   DayActivityType,
+  EbookCategory,
+  EbookRecord,
+  EbookStatus,
   ExamRecord,
   GemCategory,
   GemTransaction,
@@ -18,10 +25,15 @@ import type {
   GymSessionEntry,
   GymSessionRecord,
   GymTier,
+  IoaiDeliverable,
+  IoaiDifficulty,
+  MentalMathSession,
+  ReadingNoteBlock,
   RpgProfile,
   SkillNode,
   WeeklyCycleRecord,
 } from './types'
+import { DEFAULT_ZETAMAC_CONFIG, type ZetamacConfig } from './zetamacEngine'
 
 export interface RpgProfileRow {
   user_id: string
@@ -37,6 +49,9 @@ export interface RpgProfileRow {
   physical_battery: number
   mental_battery: number
   last_closed_week_key: string | null
+  chess_com_username?: string | null
+  lichess_username?: string | null
+  chess_snapshot?: ChessSyncSnapshot | Record<string, unknown> | null
   seeded_at: string
   updated_at: string
 }
@@ -199,10 +214,93 @@ export interface RpgClubSessionRow {
   notes: string
 }
 
+export interface RpgIoaiDeliverableRow {
+  id: string
+  user_id: string
+  external_id: string | null
+  date: string
+  created_at: string
+  title: string
+  node_id: string | null
+  metric_obtained: string
+  link_url: string
+  duration_minutes: number
+  difficulty: IoaiDifficulty
+  credits_awarded: number
+  notes: string
+}
+
+export interface RpgEbookRow {
+  id: string
+  user_id: string
+  title: string
+  author: string
+  category: EbookCategory
+  progress_percent: number
+  status: EbookStatus
+  started_at: string | null
+  completed_at: string | null
+  updated_at: string
+}
+
+export interface RpgReadingNoteRow {
+  id: string
+  user_id: string
+  ebook_id: string
+  date: string
+  created_at: string
+  chapter_label: string
+  author_idea: string
+  why_defended: string
+  example_connection: string
+  credits_awarded: number
+}
+
+export interface RpgMentalMathSessionRow {
+  id: string
+  user_id: string
+  date: string
+  created_at: string
+  duration_sec: number
+  score: number
+  mistakes: number
+  accuracy: number | string
+  config: ZetamacConfig | null
+  credits_awarded: number
+}
+
+export interface RpgChessSessionRow {
+  id: string
+  user_id: string
+  date: string
+  created_at: string
+  kind: ChessTrainingKind
+  platform: ChessTrainingPlatform
+  puzzles_solved: number
+  notes: string
+  credits_awarded: number
+}
+
 const num = (v: number | string | null | undefined, fallback = 0): number => {
   if (v === null || v === undefined) return fallback
   const n = typeof v === 'number' ? v : Number(v)
   return Number.isFinite(n) ? n : fallback
+}
+
+function parseChessSnapshot(raw: unknown): ChessSyncSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null
+  const candidate = raw as Partial<ChessSyncSnapshot>
+  if (typeof candidate.syncedAt !== 'string' || !candidate.syncedAt) return null
+  return {
+    chessCom: candidate.chessCom ?? null,
+    lichess: candidate.lichess ?? null,
+    recentGames: Array.isArray(candidate.recentGames) ? candidate.recentGames : [],
+    blitzBulletTodayCount:
+      typeof candidate.blitzBulletTodayCount === 'number' ? candidate.blitzBulletTodayCount : 0,
+    blitzBulletTodayMinutes:
+      typeof candidate.blitzBulletTodayMinutes === 'number' ? candidate.blitzBulletTodayMinutes : 0,
+    syncedAt: candidate.syncedAt,
+  }
 }
 
 export function profileFromRow(row: RpgProfileRow): RpgProfile {
@@ -219,6 +317,9 @@ export function profileFromRow(row: RpgProfileRow): RpgProfile {
     physicalBattery: row.physical_battery,
     mentalBattery: row.mental_battery,
     lastClosedWeekKey: row.last_closed_week_key,
+    chessComUsername: row.chess_com_username ?? '',
+    lichessUsername: row.lichess_username ?? '',
+    chessSnapshot: parseChessSnapshot(row.chess_snapshot),
     seededAt: row.seeded_at,
     updatedAt: row.updated_at,
   }
@@ -239,6 +340,9 @@ export function profileToRow(userId: string, p: RpgProfile): RpgProfileRow {
     physical_battery: p.physicalBattery,
     mental_battery: p.mentalBattery,
     last_closed_week_key: p.lastClosedWeekKey,
+    chess_com_username: p.chessComUsername?.trim() || null,
+    lichess_username: p.lichessUsername?.trim() || null,
+    chess_snapshot: p.chessSnapshot ?? {},
     seeded_at: p.seededAt,
     updated_at: p.updatedAt,
   }
@@ -590,5 +694,179 @@ export function clubSessionToRow(userId: string, c: ClubSessionRecord): RpgClubS
     weak_point_bonus: c.weakPointBonus,
     total_credits: c.totalCredits,
     notes: c.notes,
+  }
+}
+
+export function ioaiDeliverableFromRow(row: RpgIoaiDeliverableRow): IoaiDeliverable {
+  return {
+    id: row.id,
+    externalId: row.external_id,
+    date: row.date,
+    createdAt: row.created_at,
+    title: row.title,
+    nodeId: row.node_id,
+    metricObtained: row.metric_obtained,
+    linkUrl: row.link_url ?? '',
+    durationMinutes: row.duration_minutes ?? 0,
+    difficulty: row.difficulty,
+    creditsAwarded: row.credits_awarded,
+    notes: row.notes ?? '',
+  }
+}
+
+export function ioaiDeliverableToRow(userId: string, d: IoaiDeliverable): RpgIoaiDeliverableRow {
+  return {
+    id: d.id,
+    user_id: userId,
+    external_id: d.externalId,
+    date: d.date,
+    created_at: d.createdAt,
+    title: d.title,
+    node_id: d.nodeId,
+    metric_obtained: d.metricObtained,
+    link_url: d.linkUrl,
+    duration_minutes: d.durationMinutes,
+    difficulty: d.difficulty,
+    credits_awarded: d.creditsAwarded,
+    notes: d.notes,
+  }
+}
+
+export function ebookFromRow(row: RpgEbookRow): EbookRecord {
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author ?? '',
+    category: row.category,
+    progressPercent: row.progress_percent,
+    status: row.status,
+    startedAt: row.started_at,
+    completedAt: row.completed_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export function ebookToRow(userId: string, b: EbookRecord): RpgEbookRow {
+  return {
+    id: b.id,
+    user_id: userId,
+    title: b.title,
+    author: b.author,
+    category: b.category,
+    progress_percent: b.progressPercent,
+    status: b.status,
+    started_at: b.startedAt,
+    completed_at: b.completedAt,
+    updated_at: b.updatedAt,
+  }
+}
+
+export function readingNoteFromRow(row: RpgReadingNoteRow): ReadingNoteBlock {
+  return {
+    id: row.id,
+    ebookId: row.ebook_id,
+    date: row.date,
+    createdAt: row.created_at,
+    chapterLabel: row.chapter_label ?? '',
+    authorIdea: row.author_idea,
+    whyDefended: row.why_defended,
+    exampleConnection: row.example_connection,
+    creditsAwarded: row.credits_awarded,
+  }
+}
+
+export function readingNoteToRow(userId: string, n: ReadingNoteBlock): RpgReadingNoteRow {
+  return {
+    id: n.id,
+    user_id: userId,
+    ebook_id: n.ebookId,
+    date: n.date,
+    created_at: n.createdAt,
+    chapter_label: n.chapterLabel,
+    author_idea: n.authorIdea,
+    why_defended: n.whyDefended,
+    example_connection: n.exampleConnection,
+    credits_awarded: n.creditsAwarded,
+  }
+}
+
+export function mentalMathFromRow(row: RpgMentalMathSessionRow): MentalMathSession {
+  const rawConfig = row.config
+  const config: ZetamacConfig = rawConfig
+    ? {
+        durationSec:
+          typeof rawConfig.durationSec === 'number'
+            ? rawConfig.durationSec
+            : DEFAULT_ZETAMAC_CONFIG.durationSec,
+        ops: rawConfig.ops
+          ? { ...DEFAULT_ZETAMAC_CONFIG.ops, ...rawConfig.ops }
+          : { ...DEFAULT_ZETAMAC_CONFIG.ops },
+        addRange:
+          Array.isArray(rawConfig.addRange) && rawConfig.addRange.length === 2
+            ? rawConfig.addRange
+            : DEFAULT_ZETAMAC_CONFIG.addRange,
+        mulLeftRange:
+          Array.isArray(rawConfig.mulLeftRange) && rawConfig.mulLeftRange.length === 2
+            ? rawConfig.mulLeftRange
+            : DEFAULT_ZETAMAC_CONFIG.mulLeftRange,
+        mulRightRange:
+          Array.isArray(rawConfig.mulRightRange) && rawConfig.mulRightRange.length === 2
+            ? rawConfig.mulRightRange
+            : DEFAULT_ZETAMAC_CONFIG.mulRightRange,
+      }
+    : DEFAULT_ZETAMAC_CONFIG
+
+  return {
+    id: row.id,
+    date: row.date,
+    createdAt: row.created_at,
+    durationSec: row.duration_sec,
+    score: row.score,
+    mistakes: row.mistakes,
+    accuracy: num(row.accuracy, 100),
+    config,
+    creditsAwarded: row.credits_awarded,
+  }
+}
+
+export function mentalMathToRow(userId: string, s: MentalMathSession): RpgMentalMathSessionRow {
+  return {
+    id: s.id,
+    user_id: userId,
+    date: s.date,
+    created_at: s.createdAt,
+    duration_sec: s.durationSec,
+    score: s.score,
+    mistakes: s.mistakes,
+    accuracy: s.accuracy,
+    config: s.config,
+    credits_awarded: s.creditsAwarded,
+  }
+}
+
+export function chessSessionFromRow(row: RpgChessSessionRow): ChessTrainingSession {
+  return {
+    id: row.id,
+    date: row.date,
+    createdAt: row.created_at,
+    kind: row.kind,
+    platform: row.platform,
+    puzzlesSolved: row.puzzles_solved ?? 0,
+    notes: row.notes ?? '',
+    creditsAwarded: row.credits_awarded ?? 0,
+  }
+}
+
+export function chessSessionToRow(userId: string, s: ChessTrainingSession): RpgChessSessionRow {
+  return {
+    id: s.id,
+    user_id: userId,
+    date: s.date,
+    created_at: s.createdAt,
+    kind: s.kind,
+    platform: s.platform,
+    puzzles_solved: s.puzzlesSolved,
+    notes: s.notes,
+    credits_awarded: s.creditsAwarded,
   }
 }

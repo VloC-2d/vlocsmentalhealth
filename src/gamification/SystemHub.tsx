@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   CalendarEvent,
   LearningProgressFile,
+  Task,
   TypingProgressFile,
 } from '../types'
+import { AcademicPanel } from './AcademicPanel'
+import { ClubAndHomePanel } from './ClubAndHomePanel'
+import { ConfigModal } from './ConfigModal'
 import {
   calculateGamingPrice,
   createEmptyCheckin,
@@ -11,29 +15,65 @@ import {
   getSleepStreakDays,
   toLocalIsoDate,
 } from './engine'
+import { GamSkillTree } from './GamSkillTree'
+import {
+  computeConsistencyHeatmap,
+  computeRadarAxes,
+  computeTrend14d,
+  type RadarTargetView,
+} from './hudAnalytics'
+import {
+  ConsistencyHeatmap84d,
+  InterrailCampaignTrack,
+  PlayerHexagonRadar,
+  QuotaTerminalMonitor,
+  SegmentedBatteryBar,
+  SocialLeakGauge,
+  Trend14dChart,
+} from './HudVisuals'
+import { IoaiPanel } from './IoaiPanel'
+import { LibraryPanel } from './LibraryPanel'
+import { LiveGymLogger } from './LiveGymLogger'
+import { MentalAgilityPanel } from './MentalAgilityPanel'
 import {
   BODY_ZONE_OPTIONS,
   QuickCheckinModal,
   type NightSavePayload,
 } from './QuickCheckinModal'
-import { ClubAndHomePanel } from './ClubAndHomePanel'
-import { GamSkillTree } from './GamSkillTree'
-import { LiveGymLogger } from './LiveGymLogger'
-import type { ComebackContract, GemCategory } from './types'
-import { useGamification } from './useGamification'
+import type { ComebackContract, ExamRecord, GemCategory } from './types'
+import type { UseGamificationReturn } from './useGamification'
 import './gamification.css'
 
-export type StatsTab = 'hub' | 'gym' | 'club' | 'gam-tree'
+export type StatsTab =
+  | 'hub'
+  | 'gym'
+  | 'club'
+  | 'gam-tree'
+  | 'academic'
+  | 'ioai'
+  | 'library'
+  | 'mental'
 
 export interface SystemHubProps {
+  gamification: UseGamificationReturn
   activeTab?: StatsTab
   onTabChange?: (tab: StatsTab) => void
   initialQuickView?: 'checkin' | 'night' | null
   onClearQuickView?: () => void
+  onOpenPractice?: (tab?: 'typing' | 'zetamac') => void
   calendarEvents?: CalendarEvent[]
   learningProgress?: LearningProgressFile
   totalCurriculumLessons?: number
   typingProgress?: TypingProgressFile
+  planningTasks?: Task[]
+  onExamCreated?: (exam: ExamRecord) => void
+  onExamDeleted?: (examId: string) => void
+}
+
+interface HudToastState {
+  id: number
+  text: string
+  tone: 'accent' | 'warn' | 'neg'
 }
 
 const GEM_CATEGORY_OPTIONS: ReadonlyArray<{ id: GemCategory; label: string }> = [
@@ -56,6 +96,25 @@ function formatExpiry(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+function formatActiveBuffLabel(id: string, factor: number): string {
+  switch (id) {
+    case 'daily_reading':
+      return 'READING -25%'
+    case 'discipline_14d':
+      return `DISCIPLINE ×${factor}`
+    case 'exam_48h':
+      return `EXAM <48H ×${factor}`
+    case 'debtor':
+      return `DEBTOR ×${factor}`
+    case 'late_weeknight':
+      return `LATE NIGHT ×${factor}`
+    case 'daily_tier':
+      return `HOUR TIER ×${factor}`
+    default:
+      return `${id.toUpperCase()} ×${factor}`
+  }
 }
 
 function ExamComebackCard({
@@ -141,14 +200,19 @@ function ExamComebackCard({
 }
 
 export function SystemHub({
+  gamification,
   activeTab,
   onTabChange,
   initialQuickView = null,
   onClearQuickView,
+  onOpenPractice,
   calendarEvents,
   learningProgress,
   totalCurriculumLessons = 0,
   typingProgress,
+  planningTasks,
+  onExamCreated,
+  onExamDeleted,
 }: SystemHubProps) {
   const {
     state,
@@ -178,8 +242,21 @@ export function SystemHub({
     toggleSkillNodeWeakPoint,
     setMonthlyBossNode,
     updateSkillNodeMetricNote,
+    createExam,
+    deleteExam,
+    logExamStudySession,
+    settleExamGrade,
+    updateSubjectGrade,
+    toggleSubjectBoss,
+    addSkillNode,
+    deleteSkillNode,
+    logIoaiDeliverable,
+    addEbook,
+    updateEbookProgress,
+    deleteEbook,
+    logReadingNote,
     refresh,
-  } = useGamification()
+  } = gamification
 
   const [internalTab, setInternalTab] = useState<StatsTab>(activeTab ?? 'hub')
   const currentTab: StatsTab = activeTab ?? internalTab
@@ -188,10 +265,13 @@ export function SystemHub({
     if (activeTab) setInternalTab(activeTab)
   }, [activeTab])
 
-  const selectTab = (next: StatsTab): void => {
-    setInternalTab(next)
-    if (onTabChange) onTabChange(next)
-  }
+  const selectTab = useCallback(
+    (next: StatsTab): void => {
+      setInternalTab(next)
+      if (onTabChange) onTabChange(next)
+    },
+    [onTabChange],
+  )
 
   const [modalOpen, setModalOpen] = useState<boolean>(
     initialQuickView === 'checkin' || initialQuickView === 'night',
@@ -199,6 +279,7 @@ export function SystemHub({
   const [modalMode, setModalMode] = useState<'checkin' | 'night'>(
     initialQuickView === 'night' ? 'night' : 'checkin',
   )
+  const [configOpen, setConfigOpen] = useState<boolean>(false)
 
   useEffect(() => {
     if (initialQuickView === 'checkin' || initialQuickView === 'night') {
@@ -207,30 +288,83 @@ export function SystemHub({
     }
   }, [initialQuickView])
 
-  const openModal = (mode: 'checkin' | 'night'): void => {
+  const openModal = useCallback((mode: 'checkin' | 'night'): void => {
     setModalMode(mode)
     setModalOpen(true)
-  }
+  }, [])
 
-  const closeModal = (): void => {
+  const closeModal = useCallback((): void => {
     setModalOpen(false)
     if (initialQuickView && onClearQuickView) {
       onClearQuickView()
     }
-  }
+  }, [initialQuickView, onClearQuickView])
+
+  // Ephemeral HUD Toast (auto-clears after 2400ms)
+  const [hudToast, setHudToast] = useState<HudToastState | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
+  const toastSeqRef = useRef(0)
+
+  const showToast = useCallback(
+    (text: string, tone: HudToastState['tone'] = 'accent'): void => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+      toastSeqRef.current += 1
+      setHudToast({ id: toastSeqRef.current, text, tone })
+      toastTimerRef.current = window.setTimeout(() => {
+        setHudToast(null)
+        toastTimerRef.current = null
+      }, 2400)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
 
   const todayIso = toLocalIsoDate()
   const {
     profile,
     checkins,
+    subjects,
     exams,
     comebacks,
     ledger,
+    weeklyCycles,
     skillNodes,
     gymExercises,
     gymSessions,
     clubSessions,
+    ioaiDeliverables,
+    ebooks,
+    readingNotes,
+    chessSessions,
   } = state
+
+  // Pulse QuotaTerminalMonitor whenever creditsBalance changes after initial load
+  const [quotaPulseKey, setQuotaPulseKey] = useState(0)
+  const readyHydratedRef = useRef(false)
+  const prevBalanceRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (status !== 'ready') return
+    if (!readyHydratedRef.current) {
+      readyHydratedRef.current = true
+      prevBalanceRef.current = profile.creditsBalance
+      return
+    }
+    if (prevBalanceRef.current !== profile.creditsBalance) {
+      prevBalanceRef.current = profile.creditsBalance
+      setQuotaPulseKey((prev) => prev + 1)
+    }
+  }, [status, profile.creditsBalance])
+
   const todayCheckin = useMemo(
     () => checkins[todayIso] ?? createEmptyCheckin(todayIso, profile),
     [checkins, todayIso, profile],
@@ -252,34 +386,8 @@ export function SystemHub({
     [ledger, todayIso],
   )
 
-  // Edit mode for weeklyQuota & freeCap
-  const [editMode, setEditMode] = useState(false)
-  const [quotaDraft, setQuotaDraft] = useState(String(profile.weeklyQuota))
-  const [freeCapDraft, setFreeCapDraft] = useState(String(profile.freeCap))
-
-  useEffect(() => {
-    setQuotaDraft(String(profile.weeklyQuota))
-    setFreeCapDraft(String(profile.freeCap))
-  }, [profile.weeklyQuota, profile.freeCap])
-
-  const commitEditMode = async (): Promise<void> => {
-    const nextQuota = Number.parseFloat(quotaDraft)
-    const nextCap = Number.parseFloat(freeCapDraft)
-    await updateQuotaAndCap({
-      weeklyQuota:
-        Number.isFinite(nextQuota) && nextQuota >= 0 ? Math.round(nextQuota) : profile.weeklyQuota,
-      freeCap:
-        Number.isFinite(nextCap) && nextCap >= 0
-          ? Math.round(nextCap * 100) / 100
-          : profile.freeCap,
-    })
-    setEditMode(false)
-  }
-
   // Social leak inline input
   const [socialInput, setSocialInput] = useState(String(todayCheckin.socialMinutes))
-  const [copiedJson, setCopiedJson] = useState(false)
-
   useEffect(() => {
     setSocialInput(String(todayCheckin.socialMinutes))
   }, [todayCheckin.socialMinutes])
@@ -312,13 +420,20 @@ export function SystemHub({
     if (!validGemAmount || gemBusy) return
     setGemBusy(true)
     try {
-      await logGemTransaction({
+      const tx = await logGemTransaction({
         amount: parsedGemAmount,
         category: gemCategory,
         note: gemNote,
       })
       setGemAmountStr('')
       setGemNote('')
+      if (tx.toVault > 0) {
+        showToast(`+${tx.toVault.toFixed(2)} € VAULT`, 'accent')
+      } else if (tx.toFree > 0) {
+        showToast(`+${tx.toFree.toFixed(2)} € FREE`, 'accent')
+      } else {
+        showToast(`${tx.toFree.toFixed(2)} € FREE`, 'warn')
+      }
     } finally {
       setGemBusy(false)
     }
@@ -337,6 +452,11 @@ export function SystemHub({
     [profile, checkins, exams, calendarEvents, discipline14d],
   )
 
+  const activeMultipliers = useMemo(
+    () => pricing.multipliers.filter((m) => m.active),
+    [pricing.multipliers],
+  )
+
   const frozenCollateral = useMemo(
     () =>
       exams
@@ -349,16 +469,10 @@ export function SystemHub({
   )
 
   const rolloverCap = Math.floor(profile.weeklyQuota * 0.15)
-  const quotaPct =
-    profile.weeklyQuota > 0
-      ? Math.max(0, Math.min(100, Math.round((profile.creditsBalance / profile.weeklyQuota) * 100)))
-      : 100
-
   const activeComebacks = useMemo(
     () => comebacks.filter((c) => c.status === 'active'),
     [comebacks],
   )
-
   const sundayCountdown = getNextSundayCloseLabel()
 
   const sleepRiskAlert =
@@ -366,29 +480,87 @@ export function SystemHub({
   const sleepBuffActive = sleepStreakDays >= 3
   const injuredZones = todayCheckin.injuredZones ?? []
 
-  // Overview derived stats
-  const weakPointCount = useMemo(
-    () => skillNodes.filter((n) => n.tree === 'gam' && n.isWeakPoint).length,
-    [skillNodes],
-  )
-  const seededGymPrCount = useMemo(
-    () => gymExercises.filter((ex) => ex.prDisplay && ex.prDisplay !== '—').length,
-    [gymExercises],
-  )
-  const activeGamBoss = useMemo(
-    () => skillNodes.find((n) => n.tree === 'gam' && n.isMonthlyBoss) ?? null,
-    [skillNodes],
-  )
-  const ioaiNodes = useMemo(
-    () => skillNodes.filter((n) => n.tree === 'ioai'),
-    [skillNodes],
-  )
-  const ioaiActiveCount = useMemo(
-    () => ioaiNodes.filter((n) => n.level > 0).length,
-    [ioaiNodes],
-  )
-  const completedLessonsCount = learningProgress?.completedLessons?.length ?? 0
   const curriculumTotal = totalCurriculumLessons > 0 ? totalCurriculumLessons : 81
+
+  // Radar, 14-day trend, and 84-day heatmap analytics
+  const radarAxes = useMemo(
+    () =>
+      computeRadarAxes({
+        subjects,
+        skillNodes,
+        gymExercises,
+        gymSessions,
+        checkins,
+        ledger,
+        ioaiDeliverables,
+        ebooks,
+        readingNotes,
+        learningProgress,
+        totalCurriculumLessons: curriculumTotal,
+        typingProgress,
+        mentalMathSessions: state.mentalMathSessions,
+        chessSnapshot: profile.chessSnapshot ?? null,
+        chessSessions,
+        discipline14d,
+      }),
+    [
+      subjects,
+      skillNodes,
+      gymExercises,
+      gymSessions,
+      checkins,
+      ledger,
+      ioaiDeliverables,
+      ebooks,
+      readingNotes,
+      learningProgress,
+      curriculumTotal,
+      typingProgress,
+      state.mentalMathSessions,
+      profile.chessSnapshot,
+      chessSessions,
+      discipline14d,
+    ],
+  )
+
+  const trend14d = useMemo(
+    () => computeTrend14d(checkins, ledger),
+    [checkins, ledger],
+  )
+
+  const heatmap84d = useMemo(
+    () => computeConsistencyHeatmap(checkins, ledger, weeklyCycles),
+    [checkins, ledger, weeklyCycles],
+  )
+
+  const handleRadarNavigate = useCallback(
+    (target: RadarTargetView): void => {
+      if (target === 'practice') {
+        onOpenPractice?.()
+        return
+      }
+      if (target === 'mental') {
+        selectTab('mental')
+        return
+      }
+      if (target === 'checkin') {
+        openModal('checkin')
+        return
+      }
+      if (target === 'night') {
+        openModal('night')
+        return
+      }
+      selectTab(target)
+    },
+    [onOpenPractice, openModal, selectTab],
+  )
+
+  const handleMorningSave = async (input: Parameters<typeof submitMorningCheckin>[0]): Promise<unknown> => {
+    const res = await submitMorningCheckin(input)
+    showToast('CHECK-IN SAVED', 'accent')
+    return res
+  }
 
   const handleNightSave = async (payload: NightSavePayload): Promise<void> => {
     if (payload.socialMinutes !== todayCheckin.socialMinutes) {
@@ -409,15 +581,55 @@ export function SystemHub({
       microMissionDone: payload.microMissionDone,
       notes: payload.notes,
     })
+    showToast('DAY CLOSED', 'accent')
   }
 
-  const handleCopyJson = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText('{ "minutes": 45 }')
-      setCopiedJson(true)
-      window.setTimeout(() => setCopiedJson(false), 1800)
-    } catch {
-      setCopiedJson(false)
+  const handleSaveConfig = async (input: { weeklyQuota: number; freeCap: number }): Promise<void> => {
+    await updateQuotaAndCap(input)
+    showToast('CONFIG SAVED', 'accent')
+  }
+
+  const handleLogRest = async (): Promise<void> => {
+    await logDayActivity({
+      dayType: 'rest',
+      earnCredits: 0,
+      label: 'Honest Rest logged',
+    })
+    showToast('REST · 0 CR', 'accent')
+  }
+
+  const handleLogMobility = async (): Promise<void> => {
+    const earned = hasEarnedDayActivityToday ? 0 : 10
+    await logDayActivity({
+      dayType: 'mobility',
+      earnCredits: earned,
+      label: 'Mobility session logged',
+    })
+    showToast(earned > 0 ? '+10 CR · MOBILITY' : 'MOBILITY · 0 CR', 'accent')
+  }
+
+  const handleLogGaming = async (): Promise<void> => {
+    const res = await logGamingHour(1, calendarEvents)
+    showToast(`-${res.cost} CR · GAMING`, 'warn')
+  }
+
+  const handleToggleReading = async (): Promise<void> => {
+    const nextDone = await toggleDailyReading()
+    showToast(
+      nextDone ? '+8 CR · -25% GAMING' : 'READING UNCHECKED',
+      nextDone ? 'accent' : 'warn',
+    )
+  }
+
+  const handleLogSocial = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault()
+    const mins = Number.parseInt(socialInput, 10)
+    if (!Number.isFinite(mins) || mins < 0) return
+    const res = await logSocialMinutes(mins)
+    if (res.deltaBurned > 0) {
+      showToast(`-${res.deltaBurned} CR LEAK`, 'neg')
+    } else {
+      showToast('LEAK LOGGED', 'accent')
     }
   }
 
@@ -464,7 +676,19 @@ export function SystemHub({
 
   return (
     <section className="stats-hub">
-      {/* ── Header Bar ─────────────────────────────────────────────────────────────────── */}
+      {/* ── Ephemeral HUD Toast ────────────────────────────────────────────────────────── */}
+      {hudToast && (
+        <div
+          key={hudToast.id}
+          role="status"
+          aria-live="polite"
+          className={`stats-toast stats-toast--${hudToast.tone}`}
+        >
+          {hudToast.text}
+        </div>
+      )}
+
+      {/* ── Player HUD Bar ─────────────────────────────────────────────────────────────── */}
       <header className="stats-header">
         <div className="stats-header__left">
           <div className="stats-header__title-row">
@@ -476,10 +700,10 @@ export function SystemHub({
               <span className="stats-pill stats-pill--debtor">DEBTOR</span>
             )}
             <span className="stats-pill stats-pill--healthy">
-              14d Discipline · {discipline14d}%
+              14D DISC · {discipline14d}%
             </span>
             <span className="stats-pill">
-              Quota Streak · {profile.quotaStreak}w
+              STREAK · {profile.quotaStreak}W
             </span>
           </div>
         </div>
@@ -499,26 +723,17 @@ export function SystemHub({
           >
             Night Close
           </button>
-          {currentTab === 'hub' && (
-            <button
-              type="button"
-              className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
-              aria-pressed={editMode}
-              onClick={() => {
-                if (editMode) {
-                  void commitEditMode()
-                } else {
-                  setEditMode(true)
-                }
-              }}
-            >
-              {editMode ? 'Done' : 'Edit'}
-            </button>
-          )}
+          <button
+            type="button"
+            className="stats-btn stats-btn--ghost"
+            onClick={() => setConfigOpen(true)}
+          >
+            Config
+          </button>
         </div>
       </header>
 
-      {/* ── Sub-Tab Navigation ───────────────────────────────────────────────────────────── */}
+      {/* ── Sub-Tab Navigation ─────────────────────────────────────────────────────────── */}
       <nav className="stats-subnav" aria-label="Stats sections">
         {(
           [
@@ -526,6 +741,10 @@ export function SystemHub({
             { id: 'gym', label: 'Gym Logger' },
             { id: 'club', label: 'Club & Home' },
             { id: 'gam-tree', label: 'GAM Tree' },
+            { id: 'academic', label: 'Academic' },
+            { id: 'ioai', label: 'IOAI' },
+            { id: 'library', label: 'Library' },
+            { id: 'mental', label: 'Mental' },
           ] as const
         ).map((tab) => (
           <button
@@ -567,634 +786,508 @@ export function SystemHub({
           setMonthlyBossNode={setMonthlyBossNode}
           updateSkillNodeMetricNote={updateSkillNodeMetricNote}
         />
+      ) : currentTab === 'academic' ? (
+        <AcademicPanel
+          subjects={subjects}
+          exams={exams}
+          academicSummary={academicSummary}
+          createExam={createExam}
+          deleteExam={deleteExam}
+          logExamStudySession={logExamStudySession}
+          settleExamGrade={settleExamGrade}
+          updateSubjectGrade={updateSubjectGrade}
+          toggleSubjectBoss={toggleSubjectBoss}
+          planningTasks={planningTasks}
+          onExamCreated={onExamCreated}
+          onExamDeleted={onExamDeleted}
+        />
+      ) : currentTab === 'ioai' ? (
+        <IoaiPanel
+          skillNodes={skillNodes}
+          ioaiDeliverables={ioaiDeliverables}
+          updateSkillNodeLevel={updateSkillNodeLevel}
+          toggleSkillNodeWeakPoint={toggleSkillNodeWeakPoint}
+          setMonthlyBossNode={setMonthlyBossNode}
+          updateSkillNodeMetricNote={updateSkillNodeMetricNote}
+          addSkillNode={addSkillNode}
+          deleteSkillNode={deleteSkillNode}
+          logIoaiDeliverable={logIoaiDeliverable}
+        />
+      ) : currentTab === 'library' ? (
+        <LibraryPanel
+          todayCheckin={todayCheckin}
+          ebooks={ebooks}
+          readingNotes={readingNotes}
+          toggleDailyReading={toggleDailyReading}
+          addEbook={addEbook}
+          updateEbookProgress={updateEbookProgress}
+          deleteEbook={deleteEbook}
+          logReadingNote={logReadingNote}
+        />
+      ) : currentTab === 'mental' ? (
+        <MentalAgilityPanel
+          gamification={gamification}
+          typingProgress={typingProgress}
+          onOpenPractice={onOpenPractice}
+          onOpenOverview={() => selectTab('hub')}
+        />
       ) : (
         <>
-
-      {/* ── Row 1: Anti-Burnout & Today's Load ─────────────────────────────────────────── */}
-      <article className="stats-panel stats-panel--featured">
-        <div className="stats-panel__head">
-          <div className="stats-panel__title-wrap">
-            <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">01 / Anti-Burnout &amp; Today&apos;s Load</h2>
-          </div>
-          <div className="stats-panel__head-right">
-            <button
-              type="button"
-              className="stats-btn stats-btn--ghost"
-              onClick={() =>
-                void logDayActivity({
-                  dayType: 'rest',
-                  earnCredits: 0,
-                  label: 'Honest Rest logged',
-                })
-              }
-            >
-              Log Rest (0 cr)
-            </button>
-            <button
-              type="button"
-              className={`stats-btn${
-                todayCheckin.dayType === 'mobility' ? ' is-active' : ' stats-btn--accent'
-              }`}
-              onClick={() =>
-                void logDayActivity({
-                  dayType: 'mobility',
-                  earnCredits: hasEarnedDayActivityToday ? 0 : 10,
-                  label: 'Mobility session logged',
-                })
-              }
-            >
-              {hasEarnedDayActivityToday
-                ? 'Log Mobility (0 cr)'
-                : 'Log Mobility (+10 cr)'}
-            </button>
-          </div>
-        </div>
-
-        <div className="stats-panel__body">
-          <div className="stats-batteries">
-            <div className="stats-battery-card">
-              <div className="stats-battery-top">
-                <span className="stats-label">Physical Battery</span>
-                <span className={`stats-battery-val is-${batteryStatus.physicalTone}`}>
-                  {batteryStatus.physical} / 100
-                </span>
-              </div>
-              <div className="stats-bar-track">
-                <div
-                  className={`stats-bar-fill is-${batteryStatus.physicalTone}`}
-                  style={{ width: `${batteryStatus.physical}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="stats-battery-card">
-              <div className="stats-battery-top">
-                <span className="stats-label">Mental Battery</span>
-                <span className={`stats-battery-val is-${batteryStatus.mentalTone}`}>
-                  {batteryStatus.mental} / 100
-                </span>
-              </div>
-              <div className="stats-bar-track">
-                <div
-                  className={`stats-bar-fill is-${batteryStatus.mentalTone}`}
-                  style={{ width: `${batteryStatus.mental}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="stats-alerts-row">
-            <div className="stats-badges-cluster">
-              {sleepBuffActive && (
-                <span className="stats-pill stats-pill--healthy">
-                  Sleep Streak Buff · {sleepStreakDays}d &gt;= 7.5h
-                </span>
-              )}
-              {sleepRiskAlert && (
-                <span className="stats-pill stats-pill--debtor">
-                  Sleep &lt; 6h · Injury Risk Alert
-                </span>
-              )}
-              {todayCheckin.bodyState === 'injured' && injuredZones.length > 0 && (
-                <span className="stats-pill stats-pill--debtor">
-                  Injured:{' '}
-                  {injuredZones.map((z) => ZONE_LABEL_MAP.get(z) ?? z).join(' · ')}
-                </span>
-              )}
-              {todayCheckin.bodyState === 'loaded' && (
-                <span className="stats-pill stats-pill--warn">Body: Loaded</span>
-              )}
-              {todayCheckin.dayType && (
-                <span className="stats-pill stats-pill--healthy">
-                  Today: {todayCheckin.dayType}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div
-            className={`stats-load-strip${fixedLoad.isHighLoadDay ? ' is-high' : ''}`}
-          >
-            <span className="stats-load-title">{fixedLoad.label}</span>
-            <div className="stats-load-meta">
-              <span>{fixedLoad.slot}</span>
-              <span>
-                Gym {fixedLoad.gymSessionsThisWeek}/{fixedLoad.gymWeeklyTarget}
-              </span>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      {/* ── Row 2: Credits Wallet, Lethal Company Weekly Quota & Comeback ──────────────── */}
-      <article className="stats-panel">
-        <div className="stats-panel__head">
-          <div className="stats-panel__title-wrap">
-            <span
-              className={`stats-panel__glyph${
-                profile.creditsBalance < 0 ? ' stats-panel__glyph--neg' : ''
-              }`}
-              aria-hidden="true"
-            />
-            <h2 className="stats-panel__title">
-              02 / Credits Wallet &amp; Weekly Quota
-            </h2>
-          </div>
-          <span className="stats-mono stats-label">{sundayCountdown}</span>
-        </div>
-
-        <div className="stats-panel__body">
-          <div className="stats-wallet-hero">
-            <div>
-              <span className="stats-label">Credits Balance</span>
-              <div
-                className={`stats-big-num${
-                  profile.creditsBalance < 0
-                    ? ' is-neg'
-                    : profile.creditsBalance >= profile.weeklyQuota
-                      ? ' is-pos'
-                      : ''
-                }`}
-              >
-                {profile.creditsBalance} cr
-              </div>
-            </div>
-
-            {editMode ? (
-              <div className="stats-inline-edit-row">
-                <label className="stats-label" htmlFor="stats-edit-quota">
-                  Weekly Quota (cr)
-                </label>
-                <input
-                  id="stats-edit-quota"
-                  type="number"
-                  min="0"
-                  step="5"
-                  className="stats-input stats-input--compact"
-                  value={quotaDraft}
-                  onChange={(e) => setQuotaDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void commitEditMode()
-                  }}
-                />
-              </div>
-            ) : (
-              <div className="stats-label">
-                Quota Target · {profile.weeklyQuota} cr ({quotaPct}%)
-              </div>
-            )}
-          </div>
-
-          <div className="stats-bar-track">
-            <div
-              className={`stats-bar-fill${profile.creditsBalance < 0 ? ' is-red' : ''}`}
-              style={{ width: `${quotaPct}%` }}
-            />
-          </div>
-
-          <div className="stats-quota-meta">
-            <div className="stats-kv">
-              <span className="stats-label">Frozen Collateral</span>
-              <span className="stats-kv__val">{frozenCollateral} cr</span>
-            </div>
-            <div className="stats-kv">
-              <span className="stats-label">Rollover Cap (15%)</span>
-              <span className="stats-kv__val">{rolloverCap} cr</span>
-            </div>
-            <div className="stats-kv">
-              <span className="stats-label">Sunday Close</span>
-              <span className="stats-kv__val">{sundayCountdown}</span>
-            </div>
-          </div>
-
-          {activeComebacks.map((cb) =>
-            cb.kind === 'quota' ? (
-              <div key={cb.id} className="stats-comeback-box">
-                <div className="stats-comeback-head">
-                  <span className="stats-comeback-title">
-                    Quota Comeback Contract · {cb.cleanDaysLogged} / 2 Clean Days
-                  </span>
-                  <span className="stats-pill stats-pill--debtor">
-                    Expires {formatExpiry(cb.expiresAt)}
-                  </span>
-                </div>
-                <div className="stats-alerts-row">
-                  <span className="stats-mono stats-label">
-                    0h gaming · &lt;= 20m social · micro-missions
-                  </span>
-                  <button
-                    type="button"
-                    className="stats-btn stats-btn--accent"
-                    onClick={() => void recordComebackCleanDay(cb.id)}
-                  >
-                    Log Clean Day ({cb.cleanDaysLogged}/2)
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <ExamComebackCard
-                key={cb.id}
-                contract={cb}
-                onResolve={resolveExamComeback}
-              />
-            ),
-          )}
-        </div>
-      </article>
-
-      {/* ── Rows 3 & 4: Dynamic Gaming Pricing & Social Media Leaks ────────────────────── */}
-      <div className="stats-two-col">
-        {/* Row 3 — Dynamic Video Game Pricing + Reading Discount */}
-        <article className="stats-panel">
-          <div className="stats-panel__head">
-            <div className="stats-panel__title-wrap">
-              <span className="stats-panel__glyph" aria-hidden="true" />
-              <h2 className="stats-panel__title">03 / Dynamic Gaming Price</h2>
-            </div>
-            <span className="stats-pill">
-              Today · {todayCheckin.gamingHours}h
-            </span>
-          </div>
-
-          <div className="stats-panel__body">
-            <div className="stats-gaming-top">
-              <div>
-                <span className="stats-label">Live Hourly Rate</span>
-                <div className="stats-big-num">{pricing.finalPrice} cr/h</div>
-              </div>
-
-              <div className="stats-badges-cluster">
-                <button
-                  type="button"
-                  className="stats-btn stats-btn--warn"
-                  onClick={() => void logGamingHour(1, calendarEvents)}
-                >
-                  Log 1h Gaming (-{pricing.finalPrice} cr)
-                </button>
-                <button
-                  type="button"
-                  className={`stats-btn${todayCheckin.readingDone ? ' is-active' : ''}`}
-                  aria-pressed={todayCheckin.readingDone}
-                  onClick={() => void toggleDailyReading()}
-                >
-                  Daily Reading (+8 cr · -25%)
-                </button>
-              </div>
-            </div>
-
-            <div className="stats-factor-list">
-              <div className="stats-factor-item is-active">
-                <span>Base 25</span>
-                <span>{pricing.base} cr</span>
-              </div>
-              {pricing.multipliers.map((m) => {
-                const toneCls = !m.active
-                  ? ''
-                  : m.factor < 1
-                    ? ' is-discount'
-                    : ' is-surcharge'
-                return (
-                  <div
-                    key={m.id}
-                    className={`stats-factor-item${m.active ? ' is-active' : ''}${toneCls}`}
-                    title={m.detail}
-                  >
-                    <span>{m.label}</span>
-                    <span>×{m.factor}</span>
+          {/* ── Conditional Active Comebacks Banner ────────────────────────────────────── */}
+          {activeComebacks.length > 0 && (
+            <div className="stats-comebacks-stack">
+              {activeComebacks.map((cb) =>
+                cb.kind === 'quota' ? (
+                  <div key={cb.id} className="stats-comeback-box">
+                    <div className="stats-comeback-head">
+                      <span className="stats-comeback-title">
+                        Quota Comeback · {cb.cleanDaysLogged} / 2 Clean Days
+                      </span>
+                      <span className="stats-pill stats-pill--debtor">
+                        Expires {formatExpiry(cb.expiresAt)}
+                      </span>
+                    </div>
+                    <div className="stats-alerts-row">
+                      <span className="stats-mono stats-label">
+                        0h gaming · &lt;= 20m social · micro-missions
+                      </span>
+                      <button
+                        type="button"
+                        className="stats-btn stats-btn--accent"
+                        onClick={() => void recordComebackCleanDay(cb.id)}
+                      >
+                        Log Clean Day ({cb.cleanDaysLogged}/2)
+                      </button>
+                    </div>
                   </div>
-                )
-              })}
-            </div>
-          </div>
-        </article>
-
-        {/* Row 4 — Social Media Leaks (iOS) */}
-        <article className="stats-panel">
-          <div className="stats-panel__head">
-            <div className="stats-panel__title-wrap">
-              <span
-                className={`stats-panel__glyph${
-                  todayCheckin.socialBurnedCredits > 0 ? ' stats-panel__glyph--neg' : ''
-                }`}
-                aria-hidden="true"
-              />
-              <h2 className="stats-panel__title">04 / Social Media Leaks (iOS)</h2>
-            </div>
-            <span
-              className={`stats-pill${
-                todayCheckin.socialBurnedCredits > 0
-                  ? ' stats-pill--debtor'
-                  : ' stats-pill--healthy'
-              }`}
-            >
-              Burned · {todayCheckin.socialBurnedCredits} cr
-            </span>
-          </div>
-
-          <div className="stats-panel__body">
-            <div className="stats-social-row">
-              <div>
-                <span className="stats-label">Today vs 20 min free</span>
-                <div
-                  className={`stats-big-num${
-                    todayCheckin.socialMinutes > 20 ? ' is-neg' : ' is-pos'
-                  }`}
-                >
-                  {todayCheckin.socialMinutes} / 20m
-                </div>
-              </div>
-
-              <form
-                className="stats-inline-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const mins = Number.parseInt(socialInput, 10)
-                  if (Number.isFinite(mins) && mins >= 0) {
-                    void logSocialMinutes(mins)
-                  }
-                }}
-              >
-                <input
-                  type="number"
-                  min="0"
-                  max="1440"
-                  step="1"
-                  aria-label="Today social media minutes"
-                  className="stats-input stats-input--compact"
-                  value={socialInput}
-                  onChange={(e) => setSocialInput(e.target.value)}
-                />
-                <button type="submit" className="stats-btn stats-btn--accent">
-                  Log Minutes
-                </button>
-              </form>
-            </div>
-
-            <details className="stats-details">
-              <summary className="stats-details__summary">
-                iOS Shortcut Endpoint
-              </summary>
-              <div className="stats-details__body">
-                <div>POST /api/gamification/social-leak</div>
-                <div>Authorization: Bearer &lt;DAILYOS_SHORTCUT_TOKEN&gt;</div>
-                <pre className="stats-code-pre">{'{ "minutes": 45 }'}</pre>
-                <div>
-                  <button
-                    type="button"
-                    className="stats-btn"
-                    onClick={() => void handleCopyJson()}
-                  >
-                    {copiedJson ? 'Copied JSON' : 'Copy JSON'}
-                  </button>
-                </div>
-              </div>
-            </details>
-          </div>
-        </article>
-      </div>
-
-      {/* ── Row 5: Real € Gems & Interrail Vault (850 € Summer 2027) ───────────────────── */}
-      <article className="stats-panel">
-        <div className="stats-panel__head">
-          <div className="stats-panel__title-wrap">
-            <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">
-              05 / Real € Gems &amp; Interrail Vault (Summer 2027)
-            </h2>
-          </div>
-          <div className="stats-panel__head-right">
-            <span className="stats-pill stats-pill--healthy">
-              {interrailSummary.weeklyPaceNeededEur.toFixed(2)} €/wk pace
-            </span>
-            <span className="stats-pill">
-              Referee Matches Left: ~{interrailSummary.estimatedMatchesRemaining} ·{' '}
-              {interrailSummary.averageRefereePayoutEur.toFixed(0)} €/match
-              {interrailSummary.isEstimatedAvg ? ' (10–14 € est.)' : ''}
-            </span>
-          </div>
-        </div>
-
-        <div className="stats-panel__body">
-          <div className="stats-vault-split">
-            <div className="stats-vault-box">
-              <div className="stats-vault-stats">
-                <span className="stats-label">Free Balance</span>
-                {editMode && (
-                  <div className="stats-inline-edit-row">
-                    <label className="stats-label" htmlFor="stats-edit-freecap">
-                      Cap €
-                    </label>
-                    <input
-                      id="stats-edit-freecap"
-                      type="number"
-                      min="0"
-                      step="1"
-                      className="stats-input stats-input--compact"
-                      value={freeCapDraft}
-                      onChange={(e) => setFreeCapDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') void commitEditMode()
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="stats-big-num">
-                {profile.freeBalance.toFixed(2)} / {profile.freeCap.toFixed(0)} €
-              </div>
-              <div className="stats-bar-track">
-                <div
-                  className="stats-bar-fill"
-                  style={{
-                    width: `${
-                      profile.freeCap > 0
-                        ? Math.min(100, Math.round((profile.freeBalance / profile.freeCap) * 100))
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="stats-vault-box">
-              <div className="stats-vault-stats">
-                <span className="stats-label">Interrail Vault</span>
-                <span className="stats-pill stats-pill--healthy">
-                  {interrailSummary.totalPercent}%
-                </span>
-              </div>
-              <div className="stats-big-num is-pos">
-                {interrailSummary.vaultEur.toFixed(2)} / {interrailSummary.goalEur} €
-              </div>
-              <div className="stats-bar-track">
-                <div
-                  className="stats-bar-fill"
-                  style={{ width: `${interrailSummary.totalPercent}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <form className="stats-gem-form" onSubmit={handleGemSubmit}>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder="Amount €"
-              aria-label="Amount EUR"
-              className="stats-input"
-              value={gemAmountStr}
-              onChange={(e) => setGemAmountStr(e.target.value)}
-            />
-            <select
-              aria-label="Transaction category"
-              className="stats-select"
-              value={gemCategory}
-              onChange={(e) => setGemCategory(e.target.value as GemCategory)}
-            >
-              {GEM_CATEGORY_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              placeholder="Note (optional)"
-              aria-label="Transaction note"
-              className="stats-input"
-              value={gemNote}
-              onChange={(e) => setGemNote(e.target.value)}
-            />
-            <button
-              type="submit"
-              className="stats-btn stats-btn--accent"
-              disabled={!validGemAmount || gemBusy}
-            >
-              {gemBusy ? 'Adding…' : 'Add'}
-            </button>
-          </form>
-
-          {gemPreview && (
-            <div className="stats-preview-bar">
-              20 € Cushion Split · {gemPreview}
+                ) : (
+                  <ExamComebackCard
+                    key={cb.id}
+                    contract={cb}
+                    onResolve={resolveExamComeback}
+                  />
+                ),
+              )}
             </div>
           )}
 
-          <div className="stats-blocks-grid">
-            {interrailSummary.blocks.map((block) => (
-              <div
-                key={block.id}
-                className={`stats-block-card${block.completed ? ' is-complete' : ''}`}
-              >
-                <div className="stats-vault-stats">
-                  <span className="stats-label">{block.label}</span>
-                  <span className="stats-mono stats-label">{block.percent}%</span>
+          {/* ── Asymmetric 12-Column Tactical Bento Grid ───────────────────────────────── */}
+          <div className="stats-bento">
+            {/* ── Row 1: 7 cols Player Hexagon | 5 cols Quota + Vitals & Gaming ──────── */}
+            <div className="stats-col-7">
+              <article className="stats-panel stats-panel--featured stats-panel--fill">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span className="stats-panel__glyph" aria-hidden="true" />
+                    <h2 className="stats-panel__title">01 / Player Hexagon</h2>
+                  </div>
+                  <span className="stats-pill stats-pill--healthy">6-AXIS · 30D GHOST</span>
                 </div>
-                <div className="stats-kv__val">
-                  {block.fundedEur.toFixed(0)} / {block.targetEur} €
-                </div>
-                <div className="stats-bar-track">
-                  <div
-                    className="stats-bar-fill"
-                    style={{ width: `${block.percent}%` }}
+
+                <div className="stats-panel__body">
+                  <PlayerHexagonRadar
+                    axes={radarAxes}
+                    onNavigate={handleRadarNavigate}
                   />
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </article>
+              </article>
+            </div>
 
-      {/* ── Row 6: 5 Stats Overview (Read-Only Telemetry Grid) ─────────────────────────── */}
-      <div className="stats-overview-grid">
-        <article className="stats-overview-card">
-          <div className="stats-overview-card__head">
-            <h3 className="stats-overview-card__title">Academic · 2º Bach</h3>
-            <span className="stats-overview-card__tag is-live">Live</span>
-          </div>
-          <div className="stats-overview-card__metric">
-            {academicSummary.average.toFixed(2)} / 9.0
-          </div>
-          <div className="stats-overview-card__sub">
-            {academicSummary.totalPoints} pts · +{academicSummary.pointsToNine} needed
-          </div>
-          <div className="stats-boss-pills">
-            {academicSummary.bossSubjects.map((boss) => (
-              <span key={boss.id} className="stats-boss-pill">
-                {boss.name} · {boss.currentGrade}
-              </span>
-            ))}
-          </div>
-        </article>
+            <div className="stats-col-5 stats-bento-stack">
+              <article className="stats-panel">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span
+                      className={`stats-panel__glyph${
+                        profile.creditsBalance < 0 || profile.isDebtor
+                          ? ' stats-panel__glyph--neg'
+                          : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <h2 className="stats-panel__title">02 / Quota Monitor</h2>
+                  </div>
+                  <span className="stats-mono stats-label">
+                    {profile.weeklyQuota} CR TARGET
+                  </span>
+                </div>
 
-        <article className="stats-overview-card">
-          <div className="stats-overview-card__head">
-            <h3 className="stats-overview-card__title">GAM &amp; Strength</h3>
-            <span className="stats-overview-card__tag is-live">Live</span>
-          </div>
-          <div className="stats-overview-card__metric">
-            {seededGymPrCount} PRs tracked
-          </div>
-          <div className="stats-overview-card__sub">
-            Gym {gymSessionsThisWeek} / 3 base · {weakPointCount} Weak Points
-            <br />
-            Boss: {activeGamBoss ? activeGamBoss.title : 'None'}
-          </div>
-          <div className="stats-overview-card__links">
-            <button
-              type="button"
-              className="stats-btn stats-btn--accent"
-              onClick={() => selectTab('gym')}
-            >
-              Open Gym Logger
-            </button>
-            <button
-              type="button"
-              className="stats-btn"
-              onClick={() => selectTab('gam-tree')}
-            >
-              Open GAM Tree
-            </button>
-          </div>
-        </article>
+                <div className="stats-panel__body">
+                  <QuotaTerminalMonitor
+                    creditsBalance={profile.creditsBalance}
+                    frozenCollateral={frozenCollateral}
+                    weeklyQuota={profile.weeklyQuota}
+                    quotaStreak={profile.quotaStreak}
+                    sundayCountdown={sundayCountdown}
+                    rolloverCap={rolloverCap}
+                    isDebtor={profile.isDebtor}
+                    pulseKey={quotaPulseKey}
+                  />
+                </div>
+              </article>
 
-        <article className="stats-overview-card">
-          <div className="stats-overview-card__head">
-            <h3 className="stats-overview-card__title">IOAI</h3>
-            <span className="stats-overview-card__tag">Phase 3</span>
-          </div>
-          <div className="stats-overview-card__metric">
-            {completedLessonsCount} / {curriculumTotal} lessons
-          </div>
-          <div className="stats-overview-card__sub">
-            {ioaiActiveCount} / {ioaiNodes.length} active tree nodes
-          </div>
-        </article>
+              <article className="stats-panel">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span className="stats-panel__glyph" aria-hidden="true" />
+                    <h2 className="stats-panel__title">03 / Vitals &amp; Gaming</h2>
+                  </div>
+                  <span className="stats-pill">
+                    Today · {todayCheckin.gamingHours}h
+                  </span>
+                </div>
 
-        <article className="stats-overview-card">
-          <div className="stats-overview-card__head">
-            <h3 className="stats-overview-card__title">Mental Agility</h3>
-            <span className="stats-overview-card__tag">Phase 4</span>
-          </div>
-          <div className="stats-overview-card__metric">
-            {typingProgress?.bestWpm ?? 0} WPM
-          </div>
-          <div className="stats-overview-card__sub">0 / 15 cr daily cap</div>
-        </article>
+                <div className="stats-panel__body">
+                  {/* Top half: Batteries, Status tags, Load & Recovery actions */}
+                  <div className="stats-vitals-block">
+                    <div className="stats-batteries">
+                      <SegmentedBatteryBar
+                        label="Physical"
+                        value={batteryStatus.physical}
+                        segments={16}
+                      />
+                      <SegmentedBatteryBar
+                        label="Mental"
+                        value={batteryStatus.mental}
+                        segments={16}
+                      />
+                    </div>
 
-        <article className="stats-overview-card">
-          <div className="stats-overview-card__head">
-            <h3 className="stats-overview-card__title">Library</h3>
-            <span className="stats-overview-card__tag">Phase 3</span>
+                    {(sleepBuffActive ||
+                      sleepRiskAlert ||
+                      (todayCheckin.bodyState === 'injured' && injuredZones.length > 0) ||
+                      todayCheckin.bodyState === 'loaded' ||
+                      todayCheckin.dayType) && (
+                      <div className="stats-badges-cluster">
+                        {sleepBuffActive && (
+                          <span className="stats-pill stats-pill--healthy">
+                            Sleep Buff · {sleepStreakDays}d
+                          </span>
+                        )}
+                        {sleepRiskAlert && (
+                          <span className="stats-pill stats-pill--debtor">
+                            &lt;6h Risk
+                          </span>
+                        )}
+                        {todayCheckin.bodyState === 'injured' &&
+                          injuredZones.length > 0 && (
+                            <span className="stats-pill stats-pill--debtor">
+                              Injured:{' '}
+                              {injuredZones
+                                .map((z) => ZONE_LABEL_MAP.get(z) ?? z)
+                                .join(' · ')}
+                            </span>
+                          )}
+                        {todayCheckin.bodyState === 'loaded' && (
+                          <span className="stats-pill stats-pill--warn">Loaded</span>
+                        )}
+                        {todayCheckin.dayType && (
+                          <span className="stats-pill stats-pill--healthy">
+                            Today: {todayCheckin.dayType}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div
+                      className={`stats-load-strip${
+                        fixedLoad.isHighLoadDay ? ' is-high' : ''
+                      }`}
+                    >
+                      <span className="stats-load-title">{fixedLoad.label}</span>
+                      <div className="stats-load-meta">
+                        <span>{fixedLoad.slot}</span>
+                        <span>
+                          Gym {fixedLoad.gymSessionsThisWeek}/{fixedLoad.gymWeeklyTarget} base
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="stats-badges-cluster">
+                      <button
+                        type="button"
+                        className="stats-btn stats-btn--ghost"
+                        onClick={() => void handleLogRest()}
+                      >
+                        Rest (0 cr)
+                      </button>
+                      <button
+                        type="button"
+                        className={`stats-btn${
+                          todayCheckin.dayType === 'mobility'
+                            ? ' is-active'
+                            : ' stats-btn--accent'
+                        }`}
+                        onClick={() => void handleLogMobility()}
+                      >
+                        {hasEarnedDayActivityToday
+                          ? 'Mobility (0 cr)'
+                          : 'Mobility (+10 cr)'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="stats-divider" />
+
+                  {/* Bottom half: Live Gaming Rate, Quick Actions, Active Badges + Details */}
+                  <div className="stats-gaming-block">
+                    <div className="stats-gaming-top">
+                      <div>
+                        <span className="stats-label">Live Gaming Rate</span>
+                        <div className="stats-gaming-rate">
+                          {pricing.finalPrice} cr/h
+                        </div>
+                      </div>
+
+                      <div className="stats-badges-cluster">
+                        <button
+                          type="button"
+                          className="stats-btn stats-btn--warn"
+                          onClick={() => void handleLogGaming()}
+                        >
+                          Log 1h Gaming (-{pricing.finalPrice} cr)
+                        </button>
+                        <button
+                          type="button"
+                          className={`stats-btn${
+                            todayCheckin.readingDone ? ' is-active' : ''
+                          }`}
+                          aria-pressed={todayCheckin.readingDone}
+                          onClick={() => void handleToggleReading()}
+                        >
+                          Daily Reading (+8 cr · -25%)
+                        </button>
+                      </div>
+                    </div>
+
+                    {activeMultipliers.length > 0 && (
+                      <div className="stats-badges-cluster">
+                        {activeMultipliers.map((m) => (
+                          <span
+                            key={m.id}
+                            title={m.detail}
+                            className={`stats-pill ${
+                              m.factor < 1
+                                ? 'stats-pill--healthy'
+                                : 'stats-pill--warn'
+                            }`}
+                          >
+                            {formatActiveBuffLabel(m.id, m.factor)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <details className="stats-details">
+                      <summary className="stats-details__summary">Details</summary>
+                      <div className="stats-details__body">
+                        <div className="stats-factor-list">
+                          <div className="stats-factor-item is-active">
+                            <span>Base 25</span>
+                            <span>{pricing.base} cr</span>
+                          </div>
+                          {pricing.multipliers.map((m) => {
+                            const toneCls = !m.active
+                              ? ''
+                              : m.factor < 1
+                                ? ' is-discount'
+                                : ' is-surcharge'
+                            return (
+                              <div
+                                key={m.id}
+                                className={`stats-factor-item${
+                                  m.active ? ' is-active' : ''
+                                }${toneCls}`}
+                                title={m.detail}
+                              >
+                                <span>{m.label}</span>
+                                <span>×{m.factor}</span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            {/* ── Row 2: 7 cols 14-Day Trend | 5 cols Consistency 84d ────────────────── */}
+            <div className="stats-col-7">
+              <article className="stats-panel stats-panel--fill">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span className="stats-panel__glyph" aria-hidden="true" />
+                    <h2 className="stats-panel__title">04 / 14-Day Trend</h2>
+                  </div>
+                  <span className="stats-mono stats-label">DISC % + CREDITS</span>
+                </div>
+                <div className="stats-panel__body">
+                  <Trend14dChart days={trend14d} />
+                </div>
+              </article>
+            </div>
+
+            <div className="stats-col-5">
+              <article className="stats-panel stats-panel--fill">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span className="stats-panel__glyph" aria-hidden="true" />
+                    <h2 className="stats-panel__title">05 / Consistency · 84d</h2>
+                  </div>
+                  <span className="stats-mono stats-label">12 WEEKS</span>
+                </div>
+                <div className="stats-panel__body">
+                  <ConsistencyHeatmap84d cells={heatmap84d} />
+                </div>
+              </article>
+            </div>
+
+            {/* ── Row 3: 8 cols Interrail Campaign | 4 cols Social Leak Guard ────────── */}
+            <div className="stats-col-8">
+              <article className="stats-panel stats-panel--fill">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span className="stats-panel__glyph" aria-hidden="true" />
+                    <h2 className="stats-panel__title">06 / Interrail Campaign</h2>
+                  </div>
+                  <div className="stats-panel__head-right">
+                    <span className="stats-pill stats-pill--healthy">
+                      {interrailSummary.weeklyPaceNeededEur.toFixed(2)} €/wk
+                    </span>
+                    <span className="stats-pill">
+                      ~{interrailSummary.estimatedMatchesRemaining} matches ·{' '}
+                      {interrailSummary.averageRefereePayoutEur.toFixed(0)} €/match
+                      {interrailSummary.isEstimatedAvg ? ' est.' : ''}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="stats-panel__body">
+                  <div className="stats-campaign-kpis">
+                    <div className="stats-kv">
+                      <span className="stats-label">Free Balance</span>
+                      <span className="stats-campaign-val">
+                        {profile.freeBalance.toFixed(2)} / {profile.freeCap.toFixed(0)} €
+                      </span>
+                    </div>
+                    <div className="stats-kv">
+                      <span className="stats-label">Interrail Vault</span>
+                      <span className="stats-campaign-val is-pos">
+                        {interrailSummary.vaultEur.toFixed(2)} / {interrailSummary.goalEur} € ·{' '}
+                        {interrailSummary.totalPercent}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <InterrailCampaignTrack
+                    vaultEur={profile.interrailVault}
+                    goalEur={profile.interrailGoal}
+                  />
+
+                  <form className="stats-gem-form" onSubmit={handleGemSubmit}>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="Amount €"
+                      aria-label="Amount EUR"
+                      className="stats-input"
+                      value={gemAmountStr}
+                      onChange={(e) => setGemAmountStr(e.target.value)}
+                    />
+                    <select
+                      aria-label="Transaction category"
+                      className="stats-select"
+                      value={gemCategory}
+                      onChange={(e) => setGemCategory(e.target.value as GemCategory)}
+                    >
+                      {GEM_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Note (optional)"
+                      aria-label="Transaction note"
+                      className="stats-input"
+                      value={gemNote}
+                      onChange={(e) => setGemNote(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      className="stats-btn stats-btn--accent"
+                      disabled={!validGemAmount || gemBusy}
+                    >
+                      {gemBusy ? 'Adding…' : 'Add'}
+                    </button>
+                  </form>
+
+                  {gemPreview && (
+                    <div className="stats-preview-bar">
+                      {profile.freeCap.toFixed(0)} € Cushion Split · {gemPreview}
+                    </div>
+                  )}
+                </div>
+              </article>
+            </div>
+
+            <div className="stats-col-4">
+              <article className="stats-panel stats-panel--fill">
+                <div className="stats-panel__head">
+                  <div className="stats-panel__title-wrap">
+                    <span
+                      className={`stats-panel__glyph${
+                        todayCheckin.socialBurnedCredits > 0
+                          ? ' stats-panel__glyph--neg'
+                          : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <h2 className="stats-panel__title">07 / Social Leak Guard</h2>
+                  </div>
+                  <span
+                    className={`stats-pill${
+                      todayCheckin.socialBurnedCredits > 0
+                        ? ' stats-pill--debtor'
+                        : ' stats-pill--healthy'
+                    }`}
+                  >
+                    {todayCheckin.socialMinutes} / 20M
+                  </span>
+                </div>
+
+                <div className="stats-panel__body">
+                  <SocialLeakGauge
+                    minutes={todayCheckin.socialMinutes}
+                    burnedCredits={todayCheckin.socialBurnedCredits}
+                  />
+
+                  <form
+                    className="stats-leak-form"
+                    onSubmit={(e) => void handleLogSocial(e)}
+                  >
+                    <input
+                      type="number"
+                      min="0"
+                      max="1440"
+                      step="1"
+                      aria-label="Today social media minutes"
+                      className="stats-input"
+                      value={socialInput}
+                      onChange={(e) => setSocialInput(e.target.value)}
+                    />
+                    <button type="submit" className="stats-btn stats-btn--accent">
+                      Log
+                    </button>
+                  </form>
+                </div>
+              </article>
+            </div>
           </div>
-          <div className="stats-overview-card__metric">
-            Reading: {todayCheckin.readingDone ? 'Done' : 'Pending'}
-          </div>
-          <div className="stats-overview-card__sub">+8 cr · -25% gaming</div>
-        </article>
-      </div>
         </>
       )}
 
@@ -1207,8 +1300,17 @@ export function SystemHub({
         hasEarnedDayActivityToday={hasEarnedDayActivityToday}
         onSwitchMode={setModalMode}
         onClose={closeModal}
-        onSaveMorning={submitMorningCheckin}
+        onSaveMorning={handleMorningSave}
         onSaveNight={handleNightSave}
+      />
+
+      {/* ── System Config & iOS Shortcut Modal ─────────────────────────────────────────── */}
+      <ConfigModal
+        open={configOpen}
+        weeklyQuota={profile.weeklyQuota}
+        freeCap={profile.freeCap}
+        onClose={() => setConfigOpen(false)}
+        onSaveConfig={handleSaveConfig}
       />
     </section>
   )

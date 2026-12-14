@@ -11,11 +11,11 @@ const PALETTE = {
   headerWash: '#121216',
   border: '#1c1c21',
   borderStrong: '#2a2a31',
-  accentBorder: '#264a3b',
+  accentBorder: '#4c3680',
   text: '#f1f1f3',
   secondary: '#84848c',
   faint: '#52525b',
-  accent: '#63c195',
+  accent: '#a78bfa',
   neg: '#cf6a6a',
   warn: '#cca45a',
 } as const
@@ -43,6 +43,7 @@ function resolveColor(token: unknown, fallback: string = PALETTE.accent): string
     case 'accent':
     case 'pos':
     case 'primary':
+    case 'violet':
     case 'sage':
       return PALETTE.accent
     case 'neg':
@@ -1341,7 +1342,7 @@ function HeatmapMatrixSvg({ visual }: { visual: VisualSpec }) {
   const colLabels = Array.isArray(cfg.colLabels)
     ? cfg.colLabels.map(String)
     : Array.from({ length: cols }, (_, j) => `c${j}`)
-  const colorScale = cfg.colorScale === 'diverging' ? 'diverging' : 'sage'
+  const colorScale = cfg.colorScale === 'diverging' ? 'diverging' : 'violet'
   const showValues = cfg.showValues !== false
   const valueFormat = cfg.valueFormat
 
@@ -1373,12 +1374,12 @@ function HeatmapMatrixSvg({ visual }: { visual: VisualSpec }) {
     if (colorScale === 'diverging') {
       const ratio = Math.min(1, Math.abs(v) / maxAbs)
       const alpha = (0.06 + ratio * 0.56).toFixed(3)
-      return v >= 0 ? `rgba(99, 193, 149, ${alpha})` : `rgba(207, 106, 106, ${alpha})`
+      return v >= 0 ? `rgba(167, 139, 250, ${alpha})` : `rgba(207, 106, 106, ${alpha})`
     }
     const denom = maxVal - minVal
     const ratio = denom > 1e-12 ? (v - minVal) / denom : 0.5
     const alpha = (0.04 + Math.max(0, Math.min(1, ratio)) * 0.58).toFixed(3)
-    return `rgba(99, 193, 149, ${alpha})`
+    return `rgba(167, 139, 250, ${alpha})`
   }
 
   const swatches =

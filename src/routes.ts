@@ -84,7 +84,17 @@ export function resolveSectionRoute(route: RouteId): SectionRouteId {
   }
 }
 
-export type StatsSubView = 'hub' | 'checkin' | 'night' | 'gym' | 'club' | 'gam-tree'
+export type StatsSubView =
+  | 'hub'
+  | 'checkin'
+  | 'night'
+  | 'gym'
+  | 'club'
+  | 'gam-tree'
+  | 'academic'
+  | 'ioai'
+  | 'library'
+  | 'mental'
 
 export interface ParsedAppHash {
   route: RouteId
@@ -119,6 +129,22 @@ export function parseAppHash(rawHash: string): ParsedAppHash {
 
   if (cleaned === 'stats/gam-tree') {
     return { route: 'stats', lessonId: null, statsSubView: 'gam-tree' }
+  }
+
+  if (cleaned === 'stats/academic') {
+    return { route: 'stats', lessonId: null, statsSubView: 'academic' }
+  }
+
+  if (cleaned === 'stats/ioai') {
+    return { route: 'stats', lessonId: null, statsSubView: 'ioai' }
+  }
+
+  if (cleaned === 'stats/library') {
+    return { route: 'stats', lessonId: null, statsSubView: 'library' }
+  }
+
+  if (cleaned === 'stats/mental') {
+    return { route: 'stats', lessonId: null, statsSubView: 'mental' }
   }
 
   if (cleaned === 'learning') {

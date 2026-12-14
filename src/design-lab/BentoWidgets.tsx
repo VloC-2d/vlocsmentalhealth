@@ -515,7 +515,12 @@ export function TaskRow({
         </div>
       </div>
 
-      {(type || task.priority || task.subject || task.deadline || subtasks.length > 0) && (
+      {(type ||
+        task.priority ||
+        task.subject ||
+        task.deadline ||
+        subtasks.length > 0 ||
+        task.gamificationSynced) && (
         <div className="dlab-task-row__meta">
           <span className={`dlab-tbadge is-type-${type}`}>{TASK_TYPE_LABEL[type]}</span>
           <span className={`dlab-tbadge is-prio-${priority}`}>{PRIORITY_LABEL[priority]}</span>
@@ -531,6 +536,15 @@ export function TaskRow({
           {subtasks.length > 0 && (
             <span className="dlab-tbadge is-subtasks">
               ☑ {subtasksDone}/{subtasks.length}
+            </span>
+          )}
+          {task.gamificationSynced && (
+            <span className="dlab-tbadge is-synced">
+              {task.linkedExamId
+                ? `+${task.linkedCredits ?? 0}f cr`
+                : task.linkedCredits
+                  ? `+${task.linkedCredits} cr`
+                  : 'Synced'}
             </span>
           )}
         </div>
@@ -1794,7 +1808,7 @@ export function FinancesBentoView({
           </div>
 
           <div className="dlab-fin-hero">
-            <span className="dlab-fin-bar dlab-fin-bar--sage" aria-hidden="true" />
+            <span className="dlab-fin-bar dlab-fin-bar--violet" aria-hidden="true" />
             <div>
               <div className="dlab-fin-hero__val">
                 {balance.toFixed(2)} {currency}
@@ -1936,7 +1950,7 @@ export function FinancesBentoView({
                     ? Math.max(10, Math.round((bucket.total / cashflowBuckets.maxFlow) * 100))
                     : 0
                 const isPeak = idx === cashflowBuckets.peakIdx
-                const peakTone = bucket.income >= bucket.expense ? 'is-peak-sage' : 'is-peak-amber'
+                const peakTone = bucket.income >= bucket.expense ? 'is-peak-violet' : 'is-peak-amber'
 
                 return (
                   <div key={bucket.key} className="dlab-cashflow-col">

@@ -1,6 +1,6 @@
 /* ==========================================================================
    Daily OS — Field-Guide Technical Minimalism
-   Obsidian (#0a0c0b–#121614) + Deep Pine (#111d18) + Mineral Sage (#63c195)
+   Obsidian (#0a0c0b–#121614) + Deep Violet (#141022) + Tactical Violet (#a78bfa)
    ========================================================================== */
 
 :root {
@@ -8,35 +8,35 @@
   --bg: #0a0c0b;
   --bg-panel: #0d100f;
   --bg-elev: #121614;
-  --header-wash: #111d18;
-  --accent-wash: rgba(99, 193, 149, 0.08);
-  --accent-wash-hover: rgba(99, 193, 149, 0.14);
+  --header-wash: #141022;
+  --accent-wash: rgba(139, 92, 246, 0.10);
+  --accent-wash-hover: rgba(139, 92, 246, 0.16);
 
   /* Structural Borders */
-  --border: #1c211f;
-  --border-strong: #2b332f;
-  --accent-border: #264a3b;
+  --border: #1e1a2e;
+  --border-strong: #2b2442;
+  --accent-border: #4c3680;
 
   /* Typography */
   --text: #ecefed;
   --text-secondary: #7d8681;
-  --text-faint: #4e5652;
+  --text-faint: #585269;
 
-  /* Mineral Accents & Semantic Status */
-  --accent: #63c195;
-  --pos: #63c195;
+  /* Tactical Accents & Semantic Status */
+  --accent: #a78bfa;
+  --pos: #a78bfa;
   --neg: #cf6a6a;
   --warn: #cca45a;
 
   /* Ultra-Sober Mineral Timetable Tokens */
-  --subj-math-bg: rgba(99, 193, 149, 0.07);
-  --subj-math-border: #3d755b;
+  --subj-math-bg: rgba(167, 139, 250, 0.07);
+  --subj-math-border: #8b5cf6;
 
   --subj-physics-bg: rgba(112, 162, 179, 0.07);
   --subj-physics-border: #466672;
 
-  --subj-chemistry-bg: rgba(139, 179, 142, 0.07);
-  --subj-chemistry-border: #527054;
+  --subj-chemistry-bg: rgba(167, 139, 250, 0.07);
+  --subj-chemistry-border: #6d52b3;
 
   --subj-language-bg: rgba(173, 158, 122, 0.07);
   --subj-language-border: #6e634c;
@@ -53,8 +53,8 @@
   --subj-drawing-bg: rgba(164, 144, 118, 0.07);
   --subj-drawing-border: #665947;
 
-  --subj-computing-bg: rgba(108, 168, 156, 0.07);
-  --subj-computing-border: #406860;
+  --subj-computing-bg: rgba(139, 92, 246, 0.07);
+  --subj-computing-border: #5b4696;
 
   --subj-general-bg: rgba(125, 134, 129, 0.06);
   --subj-general-border: #4e5652;
@@ -88,7 +88,7 @@ body {
 }
 
 ::selection {
-  background: rgba(99, 193, 149, 0.25);
+  background: rgba(167, 139, 250, 0.25);
   color: var(--text);
 }
 
@@ -1726,7 +1726,7 @@ code {
 }
 
 .tt td.is-today {
-  background: rgba(99, 193, 149, 0.03);
+  background: rgba(167, 139, 250, 0.03);
 }
 
 .tt__time-col {

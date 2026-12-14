@@ -16,7 +16,10 @@ export type FileKey =
   | 'learning-progress'
   | 'workouts'
   | 'subject-notes'
+  | 'projects'
   | 'typing'
+  | 'olympiad-drills'
+  | 'whiteboard'
   | 'gamification'
 
 export type FileKind = 'json' | 'text'

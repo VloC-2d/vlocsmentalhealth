@@ -23,7 +23,7 @@ interface CardProps {
   children: ReactNode
 }
 
-/** Field-Guide technical panel: deep-pine header wash + optional reticle corner ticks. */
+/** Field-Guide technical panel: deep-violet header wash + optional reticle corner ticks. */
 export function Card({
   title,
   index,
