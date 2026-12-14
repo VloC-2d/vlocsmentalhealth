@@ -21,6 +21,7 @@ export function createInitialProfile(nowIso = new Date().toISOString()): RpgProf
     physicalBattery: 85,
     mentalBattery: 85,
     lastClosedWeekKey: null,
+    lastSeenRank: null,
     chessComUsername: '',
     lichessUsername: '',
     chessSnapshot: null,
@@ -975,5 +976,6 @@ export function createInitialGamificationState(nowIso = new Date().toISOString()
     readingNotes: [],
     mentalMathSessions: [],
     chessSessions: [],
+    shopRewards: [],
   }
 }

@@ -11,22 +11,24 @@ import { ConfigModal } from './ConfigModal'
 import {
   calculateGamingPrice,
   createEmptyCheckin,
-  getNextSundayCloseLabel,
   getSleepStreakDays,
   toLocalIsoDate,
 } from './engine'
+import { EventStatusModal } from './EventStatusModal'
 import { GamSkillTree } from './GamSkillTree'
 import {
-  computeConsistencyHeatmap,
+  buildNextQuests,
+  computeDailyStreak,
+  computeLiveRank,
   computeRadarAxes,
   computeTrend14d,
+  type NextQuestItem,
   type RadarTargetView,
 } from './hudAnalytics'
 import {
-  ConsistencyHeatmap84d,
   InterrailCampaignTrack,
   PlayerHexagonRadar,
-  QuotaTerminalMonitor,
+  QuotaRingGauge,
   SegmentedBatteryBar,
   SocialLeakGauge,
   Trend14dChart,
@@ -40,7 +42,8 @@ import {
   QuickCheckinModal,
   type NightSavePayload,
 } from './QuickCheckinModal'
-import type { ComebackContract, ExamRecord, GemCategory } from './types'
+import { ShopModal, type ShopDynamicPrice } from './ShopModal'
+import type { ComebackContract, ExamRecord, GemCategory, PlayerRank } from './types'
 import type { UseGamificationReturn } from './useGamification'
 import './gamification.css'
 
@@ -61,6 +64,7 @@ export interface SystemHubProps {
   initialQuickView?: 'checkin' | 'night' | null
   onClearQuickView?: () => void
   onOpenPractice?: (tab?: 'typing' | 'zetamac') => void
+  onOpenPlanning?: () => void
   calendarEvents?: CalendarEvent[]
   learningProgress?: LearningProgressFile
   totalCurriculumLessons?: number
@@ -76,6 +80,20 @@ interface HudToastState {
   tone: 'accent' | 'warn' | 'neg'
 }
 
+type EventModalState =
+  | { kind: 'rank_up'; rank: PlayerRank; index: number }
+  | { kind: 'quota_failed'; comebackId: string; summary: string; shortfall?: number }
+  | null
+
+const RANK_ORDER: Record<PlayerRank, number> = {
+  E: 0,
+  D: 1,
+  C: 2,
+  B: 3,
+  A: 4,
+  S: 5,
+}
+
 const GEM_CATEGORY_OPTIONS: ReadonlyArray<{ id: GemCategory; label: string }> = [
   { id: 'referee', label: 'Referee' },
   { id: 'allowance', label: 'Allowance' },
@@ -86,6 +104,16 @@ const GEM_CATEGORY_OPTIONS: ReadonlyArray<{ id: GemCategory; label: string }> = 
 ]
 
 const ZONE_LABEL_MAP = new Map(BODY_ZONE_OPTIONS.map((z) => [z.id, z.label]))
+
+const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const
 
 function formatExpiry(iso: string): string {
   const d = new Date(iso)
@@ -98,23 +126,75 @@ function formatExpiry(iso: string): string {
   })
 }
 
-function formatActiveBuffLabel(id: string, factor: number): string {
-  switch (id) {
-    case 'daily_reading':
-      return 'READING -25%'
-    case 'discipline_14d':
-      return `DISCIPLINE ×${factor}`
-    case 'exam_48h':
-      return `EXAM <48H ×${factor}`
-    case 'debtor':
-      return `DEBTOR ×${factor}`
-    case 'late_weeknight':
-      return `LATE NIGHT ×${factor}`
-    case 'daily_tier':
-      return `HOUR TIER ×${factor}`
-    default:
-      return `${id.toUpperCase()} ×${factor}`
+function getHoursToSundayClose(now: Date = new Date()): number {
+  const dayOfWeek = now.getDay()
+  const daysUntilSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek
+  const nextClose = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + daysUntilSunday,
+    23,
+    59,
+    0,
+    0,
+  )
+  if (nextClose.getTime() <= now.getTime()) {
+    nextClose.setDate(nextClose.getDate() + 7)
   }
+  return Math.max(0, (nextClose.getTime() - now.getTime()) / 3_600_000)
+}
+
+function formatLiveClock(now: Date): string {
+  const timeStr = now.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const dateStr = now.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  })
+  return `${timeStr} · ${dateStr.toUpperCase()}`
+}
+
+function formatQuestCountdown(item: NextQuestItem): string {
+  if (item.daysLeft === null) return 'OPEN'
+  if (item.daysLeft < 0) return 'OVERDUE'
+  if (item.daysLeft === 0) return 'TODAY'
+  return `${item.daysLeft}D`
+}
+
+function StreakFlameSvg({ intensity }: { intensity: 'dim' | 'lit' | 'blazing' }) {
+  const outerFill =
+    intensity === 'blazing'
+      ? '#C084FC'
+      : intensity === 'lit'
+        ? '#A855F7'
+        : '#52525B'
+  const innerFill =
+    intensity === 'blazing'
+      ? '#F4F4F6'
+      : intensity === 'lit'
+        ? '#C084FC'
+        : '#0A0A0E'
+
+  return (
+    <svg
+      viewBox="0 0 20 22"
+      width="16"
+      height="18"
+      aria-hidden="true"
+      className={`stats-flame stats-flame--${intensity}`}
+    >
+      <path
+        d="M10.4 1.5C10.4 1.5 14.8 5.2 14.8 9.4C14.8 10.6 14.3 11.7 13.5 12.4C14.2 11.4 14.3 10.1 13.7 9.1C15.9 10.5 17 12.7 17 14.9C17 18.4 13.9 20.8 10 20.8C6.1 20.8 3 18.4 3 14.8C3 11.6 5.2 9.1 7.2 7.2C8.8 5.6 10 3.7 10.4 1.5Z"
+        fill={outerFill}
+      />
+      <path
+        d="M10 11.2C11.4 12.5 12.6 13.9 12.6 15.6C12.6 17.3 11.4 18.6 10 18.6C8.6 18.6 7.4 17.3 7.4 15.6C7.4 14.1 8.5 12.7 10 11.2Z"
+        fill={innerFill}
+      />
+    </svg>
+  )
 }
 
 function ExamComebackCard({
@@ -206,6 +286,7 @@ export function SystemHub({
   initialQuickView = null,
   onClearQuickView,
   onOpenPractice,
+  onOpenPlanning,
   calendarEvents,
   learningProgress,
   totalCurriculumLessons = 0,
@@ -255,6 +336,10 @@ export function SystemHub({
     updateEbookProgress,
     deleteEbook,
     logReadingNote,
+    createShopReward,
+    deleteShopReward,
+    purchaseShopReward,
+    acknowledgeRank,
     refresh,
   } = gamification
 
@@ -273,13 +358,22 @@ export function SystemHub({
     [onTabChange],
   )
 
+  const [nowClock, setNowClock] = useState<Date>(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNowClock(new Date()), 20_000)
+    return () => window.clearInterval(id)
+  }, [])
+
   const [modalOpen, setModalOpen] = useState<boolean>(
     initialQuickView === 'checkin' || initialQuickView === 'night',
   )
   const [modalMode, setModalMode] = useState<'checkin' | 'night'>(
     initialQuickView === 'night' ? 'night' : 'checkin',
   )
+  const [shopOpen, setShopOpen] = useState<boolean>(false)
   const [configOpen, setConfigOpen] = useState<boolean>(false)
+  const [streakInfoOpen, setStreakInfoOpen] = useState<boolean>(false)
+  const [eventModal, setEventModal] = useState<EventModalState>(null)
 
   useEffect(() => {
     if (initialQuickView === 'checkin' || initialQuickView === 'night') {
@@ -345,9 +439,10 @@ export function SystemHub({
     ebooks,
     readingNotes,
     chessSessions,
+    shopRewards,
   } = state
 
-  // Pulse QuotaTerminalMonitor whenever creditsBalance changes after initial load
+  // Reactive credit delta feedback + QuotaRingGauge pulse
   const [quotaPulseKey, setQuotaPulseKey] = useState(0)
   const readyHydratedRef = useRef(false)
   const prevBalanceRef = useRef<number | null>(null)
@@ -359,14 +454,18 @@ export function SystemHub({
       prevBalanceRef.current = profile.creditsBalance
       return
     }
-    if (prevBalanceRef.current !== profile.creditsBalance) {
+    if (prevBalanceRef.current !== null && prevBalanceRef.current !== profile.creditsBalance) {
+      const delta = Math.round((profile.creditsBalance - prevBalanceRef.current) * 100) / 100
       prevBalanceRef.current = profile.creditsBalance
       setQuotaPulseKey((prev) => prev + 1)
+      if (delta !== 0) {
+        showToast(`${delta > 0 ? '+' : ''}${delta} CR`, delta > 0 ? 'accent' : 'warn')
+      }
     }
-  }, [status, profile.creditsBalance])
+  }, [status, profile.creditsBalance, showToast])
 
   const todayCheckin = useMemo(
-    () => checkins[todayIso] ?? createEmptyCheckin(todayIso, profile),
+    () => checkins[todayIso] ?? createEmptyCheckin(todayIso, profile, profile.updatedAt),
     [checkins, todayIso, profile],
   )
 
@@ -452,9 +551,19 @@ export function SystemHub({
     [profile, checkins, exams, calendarEvents, discipline14d],
   )
 
-  const activeMultipliers = useMemo(
-    () => pricing.multipliers.filter((m) => m.active),
-    [pricing.multipliers],
+  const shopDynamicPrice = useMemo<ShopDynamicPrice>(
+    () => ({
+      pricePerHour: pricing.finalPrice,
+      basePrice: pricing.base,
+      factors: pricing.multipliers.map((m) => ({
+        id: m.id,
+        label: m.label,
+        multiplier: m.factor,
+        applied: m.active,
+        detail: m.detail,
+      })),
+    }),
+    [pricing],
   )
 
   const frozenCollateral = useMemo(
@@ -473,7 +582,12 @@ export function SystemHub({
     () => comebacks.filter((c) => c.status === 'active'),
     [comebacks],
   )
-  const sundayCountdown = getNextSundayCloseLabel()
+  const activeQuotaComeback = useMemo(
+    () => activeComebacks.find((c) => c.kind === 'quota') ?? null,
+    [activeComebacks],
+  )
+
+  const hoursToClose = getHoursToSundayClose(nowClock)
 
   const sleepRiskAlert =
     todayCheckin.sleepHours !== null && todayCheckin.sleepHours < 6
@@ -482,7 +596,7 @@ export function SystemHub({
 
   const curriculumTotal = totalCurriculumLessons > 0 ? totalCurriculumLessons : 81
 
-  // Radar, 14-day trend, and 84-day heatmap analytics
+  // Radar, Live Rank, Daily Streak, Next Quests & 14d Trend
   const radarAxes = useMemo(
     () =>
       computeRadarAxes({
@@ -490,6 +604,7 @@ export function SystemHub({
         skillNodes,
         gymExercises,
         gymSessions,
+        clubSessions,
         checkins,
         ledger,
         ioaiDeliverables,
@@ -508,6 +623,7 @@ export function SystemHub({
       skillNodes,
       gymExercises,
       gymSessions,
+      clubSessions,
       checkins,
       ledger,
       ioaiDeliverables,
@@ -523,15 +639,156 @@ export function SystemHub({
     ],
   )
 
+  const liveRank = useMemo(
+    () =>
+      computeLiveRank({
+        axes: radarAxes,
+        isDebtor: profile.isDebtor,
+        discipline14d,
+      }),
+    [radarAxes, profile.isDebtor, discipline14d],
+  )
+
+  const dailyStreak = useMemo(
+    () =>
+      computeDailyStreak({
+        checkins,
+        ledger,
+        gymSessions,
+        chessSessions,
+        mentalMathSessions: state.mentalMathSessions,
+        readingNotes,
+        isDebtor: profile.isDebtor,
+        today: todayIso,
+      }),
+    [
+      checkins,
+      ledger,
+      gymSessions,
+      chessSessions,
+      state.mentalMathSessions,
+      readingNotes,
+      profile.isDebtor,
+      todayIso,
+    ],
+  )
+
+  const nextQuests = useMemo(
+    () =>
+      buildNextQuests({
+        calendarEvents,
+        planningTasks,
+        exams,
+        today: todayIso,
+      }),
+    [calendarEvents, planningTasks, exams, todayIso],
+  )
+
   const trend14d = useMemo(
     () => computeTrend14d(checkins, ledger),
     [checkins, ledger],
   )
 
-  const heatmap84d = useMemo(
-    () => computeConsistencyHeatmap(checkins, ledger, weeklyCycles),
-    [checkins, ledger, weeklyCycles],
+  // Event & Auto-Popup orchestration
+  const baselineRankAckedRef = useRef(false)
+  const triggeredRankRef = useRef<PlayerRank | null>(null)
+  const dismissedComebacksRef = useRef<Set<string>>(new Set())
+  const autoCheckinTriggeredDateRef = useRef<string | null>(null)
+
+  const needsMorningCalibration =
+    status === 'ready' &&
+    (todayCheckin.sleepHours === null || todayCheckin.bodyState === null)
+
+  // 1. Live Rank baseline / promotion check
+  useEffect(() => {
+    if (status !== 'ready') return
+
+    if (profile.lastSeenRank == null) {
+      if (!baselineRankAckedRef.current) {
+        baselineRankAckedRef.current = true
+        void acknowledgeRank(liveRank.rank)
+      }
+      return
+    }
+
+    if (
+      RANK_ORDER[liveRank.rank] > RANK_ORDER[profile.lastSeenRank] &&
+      triggeredRankRef.current !== liveRank.rank &&
+      !eventModal
+    ) {
+      triggeredRankRef.current = liveRank.rank
+      setEventModal({
+        kind: 'rank_up',
+        rank: liveRank.rank,
+        index: liveRank.index,
+      })
+    }
+  }, [status, profile.lastSeenRank, liveRank.rank, liveRank.index, acknowledgeRank, eventModal])
+
+  // 2. Quota Fail / Debtor Alert check (once per active quota comeback)
+  useEffect(() => {
+    if (status !== 'ready') return
+    if (!profile.isDebtor || !activeQuotaComeback) return
+    if (dismissedComebacksRef.current.has(activeQuotaComeback.id)) return
+    if (eventModal) return
+
+    const latestFailedCycle = weeklyCycles.find((c) => !c.passed)
+    const shortfall = latestFailedCycle
+      ? Math.max(
+          0,
+          latestFailedCycle.quota -
+            (latestFailedCycle.balanceBefore + latestFailedCycle.collateralUsed),
+        )
+      : undefined
+
+    setEventModal({
+      kind: 'quota_failed',
+      comebackId: activeQuotaComeback.id,
+      summary: `Quota Comeback (${activeQuotaComeback.cleanDaysLogged}/2 clean days) · 0h gaming · social <= 20m`,
+      shortfall,
+    })
+  }, [status, profile.isDebtor, activeQuotaComeback, weeklyCycles, eventModal])
+
+  // 3. First visit of today blocking morning check-in
+  const hasPendingQuotaAlert = Boolean(
+    status === 'ready' &&
+      profile.isDebtor &&
+      activeQuotaComeback &&
+      !dismissedComebacksRef.current.has(activeQuotaComeback.id),
   )
+
+  useEffect(() => {
+    if (status !== 'ready') return
+    if (!needsMorningCalibration) return
+    if (hasPendingQuotaAlert || eventModal !== null) return
+    if (initialQuickView === 'night') return
+    if (autoCheckinTriggeredDateRef.current === todayIso) return
+
+    autoCheckinTriggeredDateRef.current = todayIso
+    setModalMode('checkin')
+    setModalOpen(true)
+  }, [
+    status,
+    needsMorningCalibration,
+    hasPendingQuotaAlert,
+    eventModal,
+    initialQuickView,
+    todayIso,
+  ])
+
+  const handleDismissEventModal = useCallback((): void => {
+    if (!eventModal) return
+    const current = eventModal
+    setEventModal(null)
+    if (current.kind === 'rank_up') {
+      void acknowledgeRank(current.rank)
+    } else if (current.kind === 'quota_failed') {
+      dismissedComebacksRef.current.add(current.comebackId)
+    }
+  }, [eventModal, acknowledgeRank])
+
+  const isCheckinBlocking =
+    modalOpen && modalMode === 'checkin' && needsMorningCalibration
 
   const handleRadarNavigate = useCallback(
     (target: RadarTargetView): void => {
@@ -556,7 +813,9 @@ export function SystemHub({
     [onOpenPractice, openModal, selectTab],
   )
 
-  const handleMorningSave = async (input: Parameters<typeof submitMorningCheckin>[0]): Promise<unknown> => {
+  const handleMorningSave = async (
+    input: Parameters<typeof submitMorningCheckin>[0],
+  ): Promise<unknown> => {
     const res = await submitMorningCheckin(input)
     showToast('CHECK-IN SAVED', 'accent')
     return res
@@ -584,41 +843,17 @@ export function SystemHub({
     showToast('DAY CLOSED', 'accent')
   }
 
-  const handleSaveConfig = async (input: { weeklyQuota: number; freeCap: number }): Promise<void> => {
+  const handleSaveConfig = async (input: {
+    weeklyQuota: number
+    freeCap: number
+  }): Promise<void> => {
     await updateQuotaAndCap(input)
     showToast('CONFIG SAVED', 'accent')
   }
 
-  const handleLogRest = async (): Promise<void> => {
-    await logDayActivity({
-      dayType: 'rest',
-      earnCredits: 0,
-      label: 'Honest Rest logged',
-    })
-    showToast('REST · 0 CR', 'accent')
-  }
-
-  const handleLogMobility = async (): Promise<void> => {
-    const earned = hasEarnedDayActivityToday ? 0 : 10
-    await logDayActivity({
-      dayType: 'mobility',
-      earnCredits: earned,
-      label: 'Mobility session logged',
-    })
-    showToast(earned > 0 ? '+10 CR · MOBILITY' : 'MOBILITY · 0 CR', 'accent')
-  }
-
-  const handleLogGaming = async (): Promise<void> => {
-    const res = await logGamingHour(1, calendarEvents)
-    showToast(`-${res.cost} CR · GAMING`, 'warn')
-  }
-
-  const handleToggleReading = async (): Promise<void> => {
-    const nextDone = await toggleDailyReading()
-    showToast(
-      nextDone ? '+8 CR · -25% GAMING' : 'READING UNCHECKED',
-      nextDone ? 'accent' : 'warn',
-    )
+  const handleSpendGamingHour = async (): Promise<void> => {
+    await logGamingHour(1, calendarEvents)
+    setQuotaPulseKey((prev) => prev + 1)
   }
 
   const handleLogSocial = async (e: React.FormEvent): Promise<void> => {
@@ -626,22 +861,28 @@ export function SystemHub({
     const mins = Number.parseInt(socialInput, 10)
     if (!Number.isFinite(mins) || mins < 0) return
     const res = await logSocialMinutes(mins)
-    if (res.deltaBurned > 0) {
-      showToast(`-${res.deltaBurned} CR LEAK`, 'neg')
-    } else {
+    if (res.deltaBurned === 0) {
       showToast('LEAK LOGGED', 'accent')
     }
   }
+
+  const todayWeekdayName = WEEKDAY_NAMES[nowClock.getDay()] ?? 'Today'
+  const todayLoadLine = useMemo(() => {
+    if (fixedLoad.kind === 'high_load') {
+      return `Saturday High-Load · Club GAM 10:00–13:30 + Volleyball Referee`
+    }
+    if (fixedLoad.kind === 'club') {
+      return `${todayWeekdayName} · Club GAM 19:00–20:30`
+    }
+    return `${todayWeekdayName} · Gym Session Window (${fixedLoad.gymSessionsThisWeek}/${fixedLoad.gymWeeklyTarget} wk)`
+  }, [fixedLoad.kind, fixedLoad.gymSessionsThisWeek, fixedLoad.gymWeeklyTarget, todayWeekdayName])
 
   if (status === 'loading') {
     return (
       <section className="stats-hub">
         <header className="stats-header">
           <div className="stats-header__left">
-            <div className="stats-header__title-row">
-              <span className="stats-header__index">05 / TELEMETRY</span>
-              <h1 className="dlab-page-title">Stats</h1>
-            </div>
+            <h1 className="dlab-page-title">Stats</h1>
           </div>
           <span className="stats-pill">Syncing…</span>
         </header>
@@ -654,10 +895,7 @@ export function SystemHub({
       <section className="stats-hub">
         <header className="stats-header">
           <div className="stats-header__left">
-            <div className="stats-header__title-row">
-              <span className="stats-header__index">05 / TELEMETRY</span>
-              <h1 className="dlab-page-title">Stats</h1>
-            </div>
+            <h1 className="dlab-page-title">Stats</h1>
             <div className="stats-preview-bar is-neg">
               {error ?? 'Unable to load gamification telemetry.'}
             </div>
@@ -688,23 +926,35 @@ export function SystemHub({
         </div>
       )}
 
-      {/* ── Player HUD Bar ─────────────────────────────────────────────────────────────── */}
+      {/* ── Header Bar ─────────────────────────────────────────────────────────────────── */}
       <header className="stats-header">
         <div className="stats-header__left">
           <div className="stats-header__title-row">
-            <span className="stats-header__index">05 / TELEMETRY</span>
             <h1 className="dlab-page-title">Stats</h1>
-          </div>
-          <div className="stats-header__pills">
+
+            <div className="stats-streak-wrap">
+              <button
+                type="button"
+                className={`stats-streak-pill stats-streak-pill--${dailyStreak.intensity}`}
+                title="Daily Streak: complete 5s check-in + 1 verified action today."
+                aria-expanded={streakInfoOpen}
+                onClick={() => setStreakInfoOpen((prev) => !prev)}
+              >
+                <StreakFlameSvg intensity={dailyStreak.intensity} />
+                <span className="stats-streak-count">{dailyStreak.days}</span>
+              </button>
+
+              {streakInfoOpen && (
+                <div className="stats-streak-tooltip" role="tooltip">
+                  Daily Streak: 5s check-in + 1 verified action.{' '}
+                  {dailyStreak.completedToday ? 'Completed today.' : 'Pending today.'}
+                </div>
+              )}
+            </div>
+
             {profile.isDebtor && (
               <span className="stats-pill stats-pill--debtor">DEBTOR</span>
             )}
-            <span className="stats-pill stats-pill--healthy">
-              14D DISC · {discipline14d}%
-            </span>
-            <span className="stats-pill">
-              STREAK · {profile.quotaStreak}W
-            </span>
           </div>
         </div>
 
@@ -712,24 +962,32 @@ export function SystemHub({
           <button
             type="button"
             className="stats-btn stats-btn--accent"
+            onClick={() => setShopOpen(true)}
+          >
+            SHOP
+          </button>
+          <button
+            type="button"
+            className="stats-btn"
             onClick={() => openModal('checkin')}
           >
-            5s Check-in
+            5S CHECK-IN
           </button>
           <button
             type="button"
             className="stats-btn"
             onClick={() => openModal('night')}
           >
-            Night Close
+            NIGHT CLOSE
           </button>
           <button
             type="button"
             className="stats-btn stats-btn--ghost"
             onClick={() => setConfigOpen(true)}
           >
-            Config
+            EDIT
           </button>
+          <span className="stats-header-clock">{formatLiveClock(nowClock)}</span>
         </div>
       </header>
 
@@ -737,14 +995,14 @@ export function SystemHub({
       <nav className="stats-subnav" aria-label="Stats sections">
         {(
           [
-            { id: 'hub', label: 'Overview' },
-            { id: 'gym', label: 'Gym Logger' },
-            { id: 'club', label: 'Club & Home' },
-            { id: 'gam-tree', label: 'GAM Tree' },
-            { id: 'academic', label: 'Academic' },
+            { id: 'hub', label: 'OVERVIEW' },
+            { id: 'gym', label: 'GYM LOGGER' },
+            { id: 'club', label: 'CLUB & HOME' },
+            { id: 'gam-tree', label: 'GAM TREE' },
+            { id: 'academic', label: 'ACADEMIC' },
             { id: 'ioai', label: 'IOAI' },
-            { id: 'library', label: 'Library' },
-            { id: 'mental', label: 'Mental' },
+            { id: 'library', label: 'LIBRARY' },
+            { id: 'mental', label: 'MENTAL' },
           ] as const
         ).map((tab) => (
           <button
@@ -832,7 +1090,7 @@ export function SystemHub({
           onOpenOverview={() => selectTab('hub')}
         />
       ) : (
-        <>
+        <div className="stats-overview-monolith">
           {/* ── Conditional Active Comebacks Banner ────────────────────────────────────── */}
           {activeComebacks.length > 0 && (
             <div className="stats-comebacks-stack">
@@ -841,7 +1099,7 @@ export function SystemHub({
                   <div key={cb.id} className="stats-comeback-box">
                     <div className="stats-comeback-head">
                       <span className="stats-comeback-title">
-                        Quota Comeback · {cb.cleanDaysLogged} / 2 Clean Days
+                        DEBTOR · QUOTA COMEBACK ({cb.cleanDaysLogged} / 2 CLEAN DAYS)
                       </span>
                       <span className="stats-pill stats-pill--debtor">
                         Expires {formatExpiry(cb.expiresAt)}
@@ -871,430 +1129,327 @@ export function SystemHub({
             </div>
           )}
 
-          {/* ── Asymmetric 12-Column Tactical Bento Grid ───────────────────────────────── */}
-          <div className="stats-bento">
-            {/* ── Row 1: 7 cols Player Hexagon | 5 cols Quota + Vitals & Gaming ──────── */}
-            <div className="stats-col-7">
-              <article className="stats-panel stats-panel--featured stats-panel--fill">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span className="stats-panel__glyph" aria-hidden="true" />
-                    <h2 className="stats-panel__title">01 / Player Hexagon</h2>
-                  </div>
-                  <span className="stats-pill stats-pill--healthy">6-AXIS · 30D GHOST</span>
-                </div>
-
-                <div className="stats-panel__body">
-                  <PlayerHexagonRadar
-                    axes={radarAxes}
-                    onNavigate={handleRadarNavigate}
-                  />
-                </div>
-              </article>
+          {/* ── Band 1: Hero Radar + Rank | Energy & Quota ─────────────────────────────── */}
+          <div className="stats-bento-band1">
+            <div className="stats-hero-cell">
+              <PlayerHexagonRadar
+                axes={radarAxes}
+                rank={liveRank.rank}
+                index={liveRank.index}
+                locked={liveRank.locked}
+                onNavigate={handleRadarNavigate}
+              />
             </div>
 
-            <div className="stats-col-5 stats-bento-stack">
-              <article className="stats-panel">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span
-                      className={`stats-panel__glyph${
-                        profile.creditsBalance < 0 || profile.isDebtor
-                          ? ' stats-panel__glyph--neg'
-                          : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <h2 className="stats-panel__title">02 / Quota Monitor</h2>
-                  </div>
-                  <span className="stats-mono stats-label">
-                    {profile.weeklyQuota} CR TARGET
-                  </span>
-                </div>
-
-                <div className="stats-panel__body">
-                  <QuotaTerminalMonitor
-                    creditsBalance={profile.creditsBalance}
-                    frozenCollateral={frozenCollateral}
-                    weeklyQuota={profile.weeklyQuota}
-                    quotaStreak={profile.quotaStreak}
-                    sundayCountdown={sundayCountdown}
-                    rolloverCap={rolloverCap}
-                    isDebtor={profile.isDebtor}
-                    pulseKey={quotaPulseKey}
+            <article className="stats-panel stats-panel--fill">
+              <div className="stats-panel__head">
+                <div className="stats-panel__title-wrap">
+                  <span
+                    className={`stats-panel__glyph${
+                      profile.creditsBalance < 0 || profile.isDebtor
+                        ? ' stats-panel__glyph--neg'
+                        : ''
+                    }`}
+                    aria-hidden="true"
                   />
+                  <h2 className="stats-panel__title">ENERGY &amp; QUOTA</h2>
                 </div>
-              </article>
-
-              <article className="stats-panel">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span className="stats-panel__glyph" aria-hidden="true" />
-                    <h2 className="stats-panel__title">03 / Vitals &amp; Gaming</h2>
-                  </div>
-                  <span className="stats-pill">
-                    Today · {todayCheckin.gamingHours}h
+                {frozenCollateral > 0 && (
+                  <span className="stats-pill stats-pill--warn">
+                    FROZEN {frozenCollateral} CR
                   </span>
-                </div>
+                )}
+              </div>
 
-                <div className="stats-panel__body">
-                  {/* Top half: Batteries, Status tags, Load & Recovery actions */}
-                  <div className="stats-vitals-block">
-                    <div className="stats-batteries">
-                      <SegmentedBatteryBar
-                        label="Physical"
-                        value={batteryStatus.physical}
-                        segments={16}
-                      />
-                      <SegmentedBatteryBar
-                        label="Mental"
-                        value={batteryStatus.mental}
-                        segments={16}
-                      />
-                    </div>
+              <div className="stats-panel__body stats-energy-body">
+                <div className="stats-energy-grid">
+                  <div className="stats-energy-ring">
+                    <QuotaRingGauge
+                      creditsBalance={profile.creditsBalance}
+                      frozenCollateral={frozenCollateral}
+                      weeklyQuota={profile.weeklyQuota}
+                      rolloverCap={rolloverCap}
+                      hoursToClose={hoursToClose}
+                      isDebtor={profile.isDebtor}
+                      pulseKey={quotaPulseKey}
+                    />
+                  </div>
+
+                  <div className="stats-energy-batteries">
+                    <SegmentedBatteryBar
+                      label="PHYSICAL BATTERY"
+                      value={batteryStatus.physical}
+                      segments={18}
+                    />
+                    <SegmentedBatteryBar
+                      label="MENTAL BATTERY"
+                      value={batteryStatus.mental}
+                      segments={18}
+                    />
 
                     {(sleepBuffActive ||
                       sleepRiskAlert ||
                       (todayCheckin.bodyState === 'injured' && injuredZones.length > 0) ||
-                      todayCheckin.bodyState === 'loaded' ||
-                      todayCheckin.dayType) && (
+                      todayCheckin.bodyState === 'loaded') && (
                       <div className="stats-badges-cluster">
                         {sleepBuffActive && (
                           <span className="stats-pill stats-pill--healthy">
-                            Sleep Buff · {sleepStreakDays}d
+                            SLEEP BUFF · {sleepStreakDays}D
                           </span>
                         )}
                         {sleepRiskAlert && (
                           <span className="stats-pill stats-pill--debtor">
-                            &lt;6h Risk
+                            &lt;6H RISK
                           </span>
                         )}
                         {todayCheckin.bodyState === 'injured' &&
                           injuredZones.length > 0 && (
                             <span className="stats-pill stats-pill--debtor">
-                              Injured:{' '}
+                              INJURED:{' '}
                               {injuredZones
                                 .map((z) => ZONE_LABEL_MAP.get(z) ?? z)
                                 .join(' · ')}
                             </span>
                           )}
                         {todayCheckin.bodyState === 'loaded' && (
-                          <span className="stats-pill stats-pill--warn">Loaded</span>
-                        )}
-                        {todayCheckin.dayType && (
-                          <span className="stats-pill stats-pill--healthy">
-                            Today: {todayCheckin.dayType}
-                          </span>
+                          <span className="stats-pill stats-pill--warn">LOADED</span>
                         )}
                       </div>
                     )}
-
-                    <div
-                      className={`stats-load-strip${
-                        fixedLoad.isHighLoadDay ? ' is-high' : ''
-                      }`}
-                    >
-                      <span className="stats-load-title">{fixedLoad.label}</span>
-                      <div className="stats-load-meta">
-                        <span>{fixedLoad.slot}</span>
-                        <span>
-                          Gym {fixedLoad.gymSessionsThisWeek}/{fixedLoad.gymWeeklyTarget} base
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="stats-badges-cluster">
-                      <button
-                        type="button"
-                        className="stats-btn stats-btn--ghost"
-                        onClick={() => void handleLogRest()}
-                      >
-                        Rest (0 cr)
-                      </button>
-                      <button
-                        type="button"
-                        className={`stats-btn${
-                          todayCheckin.dayType === 'mobility'
-                            ? ' is-active'
-                            : ' stats-btn--accent'
-                        }`}
-                        onClick={() => void handleLogMobility()}
-                      >
-                        {hasEarnedDayActivityToday
-                          ? 'Mobility (0 cr)'
-                          : 'Mobility (+10 cr)'}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="stats-divider" />
-
-                  {/* Bottom half: Live Gaming Rate, Quick Actions, Active Badges + Details */}
-                  <div className="stats-gaming-block">
-                    <div className="stats-gaming-top">
-                      <div>
-                        <span className="stats-label">Live Gaming Rate</span>
-                        <div className="stats-gaming-rate">
-                          {pricing.finalPrice} cr/h
-                        </div>
-                      </div>
-
-                      <div className="stats-badges-cluster">
-                        <button
-                          type="button"
-                          className="stats-btn stats-btn--warn"
-                          onClick={() => void handleLogGaming()}
-                        >
-                          Log 1h Gaming (-{pricing.finalPrice} cr)
-                        </button>
-                        <button
-                          type="button"
-                          className={`stats-btn${
-                            todayCheckin.readingDone ? ' is-active' : ''
-                          }`}
-                          aria-pressed={todayCheckin.readingDone}
-                          onClick={() => void handleToggleReading()}
-                        >
-                          Daily Reading (+8 cr · -25%)
-                        </button>
-                      </div>
-                    </div>
-
-                    {activeMultipliers.length > 0 && (
-                      <div className="stats-badges-cluster">
-                        {activeMultipliers.map((m) => (
-                          <span
-                            key={m.id}
-                            title={m.detail}
-                            className={`stats-pill ${
-                              m.factor < 1
-                                ? 'stats-pill--healthy'
-                                : 'stats-pill--warn'
-                            }`}
-                          >
-                            {formatActiveBuffLabel(m.id, m.factor)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <details className="stats-details">
-                      <summary className="stats-details__summary">Details</summary>
-                      <div className="stats-details__body">
-                        <div className="stats-factor-list">
-                          <div className="stats-factor-item is-active">
-                            <span>Base 25</span>
-                            <span>{pricing.base} cr</span>
-                          </div>
-                          {pricing.multipliers.map((m) => {
-                            const toneCls = !m.active
-                              ? ''
-                              : m.factor < 1
-                                ? ' is-discount'
-                                : ' is-surcharge'
-                            return (
-                              <div
-                                key={m.id}
-                                className={`stats-factor-item${
-                                  m.active ? ' is-active' : ''
-                                }${toneCls}`}
-                                title={m.detail}
-                              >
-                                <span>{m.label}</span>
-                                <span>×{m.factor}</span>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    </details>
-                  </div>
-                </div>
-              </article>
-            </div>
-
-            {/* ── Row 2: 7 cols 14-Day Trend | 5 cols Consistency 84d ────────────────── */}
-            <div className="stats-col-7">
-              <article className="stats-panel stats-panel--fill">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span className="stats-panel__glyph" aria-hidden="true" />
-                    <h2 className="stats-panel__title">04 / 14-Day Trend</h2>
-                  </div>
-                  <span className="stats-mono stats-label">DISC % + CREDITS</span>
-                </div>
-                <div className="stats-panel__body">
-                  <Trend14dChart days={trend14d} />
-                </div>
-              </article>
-            </div>
-
-            <div className="stats-col-5">
-              <article className="stats-panel stats-panel--fill">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span className="stats-panel__glyph" aria-hidden="true" />
-                    <h2 className="stats-panel__title">05 / Consistency · 84d</h2>
-                  </div>
-                  <span className="stats-mono stats-label">12 WEEKS</span>
-                </div>
-                <div className="stats-panel__body">
-                  <ConsistencyHeatmap84d cells={heatmap84d} />
-                </div>
-              </article>
-            </div>
-
-            {/* ── Row 3: 8 cols Interrail Campaign | 4 cols Social Leak Guard ────────── */}
-            <div className="stats-col-8">
-              <article className="stats-panel stats-panel--fill">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span className="stats-panel__glyph" aria-hidden="true" />
-                    <h2 className="stats-panel__title">06 / Interrail Campaign</h2>
-                  </div>
-                  <div className="stats-panel__head-right">
-                    <span className="stats-pill stats-pill--healthy">
-                      {interrailSummary.weeklyPaceNeededEur.toFixed(2)} €/wk
-                    </span>
-                    <span className="stats-pill">
-                      ~{interrailSummary.estimatedMatchesRemaining} matches ·{' '}
-                      {interrailSummary.averageRefereePayoutEur.toFixed(0)} €/match
-                      {interrailSummary.isEstimatedAvg ? ' est.' : ''}
-                    </span>
                   </div>
                 </div>
 
-                <div className="stats-panel__body">
-                  <div className="stats-campaign-kpis">
-                    <div className="stats-kv">
-                      <span className="stats-label">Free Balance</span>
-                      <span className="stats-campaign-val">
-                        {profile.freeBalance.toFixed(2)} / {profile.freeCap.toFixed(0)} €
-                      </span>
-                    </div>
-                    <div className="stats-kv">
-                      <span className="stats-label">Interrail Vault</span>
-                      <span className="stats-campaign-val is-pos">
-                        {interrailSummary.vaultEur.toFixed(2)} / {interrailSummary.goalEur} € ·{' '}
-                        {interrailSummary.totalPercent}%
-                      </span>
-                    </div>
-                  </div>
-
-                  <InterrailCampaignTrack
-                    vaultEur={profile.interrailVault}
-                    goalEur={profile.interrailGoal}
-                  />
-
-                  <form className="stats-gem-form" onSubmit={handleGemSubmit}>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      placeholder="Amount €"
-                      aria-label="Amount EUR"
-                      className="stats-input"
-                      value={gemAmountStr}
-                      onChange={(e) => setGemAmountStr(e.target.value)}
-                    />
-                    <select
-                      aria-label="Transaction category"
-                      className="stats-select"
-                      value={gemCategory}
-                      onChange={(e) => setGemCategory(e.target.value as GemCategory)}
-                    >
-                      {GEM_CATEGORY_OPTIONS.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      placeholder="Note (optional)"
-                      aria-label="Transaction note"
-                      className="stats-input"
-                      value={gemNote}
-                      onChange={(e) => setGemNote(e.target.value)}
-                    />
-                    <button
-                      type="submit"
-                      className="stats-btn stats-btn--accent"
-                      disabled={!validGemAmount || gemBusy}
-                    >
-                      {gemBusy ? 'Adding…' : 'Add'}
-                    </button>
-                  </form>
-
-                  {gemPreview && (
-                    <div className="stats-preview-bar">
-                      {profile.freeCap.toFixed(0)} € Cushion Split · {gemPreview}
-                    </div>
-                  )}
-                </div>
-              </article>
-            </div>
-
-            <div className="stats-col-4">
-              <article className="stats-panel stats-panel--fill">
-                <div className="stats-panel__head">
-                  <div className="stats-panel__title-wrap">
-                    <span
-                      className={`stats-panel__glyph${
-                        todayCheckin.socialBurnedCredits > 0
-                          ? ' stats-panel__glyph--neg'
-                          : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <h2 className="stats-panel__title">07 / Social Leak Guard</h2>
-                  </div>
-                  <span
-                    className={`stats-pill${
-                      todayCheckin.socialBurnedCredits > 0
-                        ? ' stats-pill--debtor'
-                        : ' stats-pill--healthy'
-                    }`}
-                  >
-                    {todayCheckin.socialMinutes} / 20M
+                <div
+                  className={`stats-load-strip${
+                    fixedLoad.isHighLoadDay ? ' is-high' : ''
+                  }`}
+                >
+                  <span className="stats-load-title" title={todayLoadLine}>
+                    {todayLoadLine}
                   </span>
                 </div>
-
-                <div className="stats-panel__body">
-                  <SocialLeakGauge
-                    minutes={todayCheckin.socialMinutes}
-                    burnedCredits={todayCheckin.socialBurnedCredits}
-                  />
-
-                  <form
-                    className="stats-leak-form"
-                    onSubmit={(e) => void handleLogSocial(e)}
-                  >
-                    <input
-                      type="number"
-                      min="0"
-                      max="1440"
-                      step="1"
-                      aria-label="Today social media minutes"
-                      className="stats-input"
-                      value={socialInput}
-                      onChange={(e) => setSocialInput(e.target.value)}
-                    />
-                    <button type="submit" className="stats-btn stats-btn--accent">
-                      Log
-                    </button>
-                  </form>
-                </div>
-              </article>
-            </div>
+              </div>
+            </article>
           </div>
-        </>
+
+          {/* ── Band 2: Next Quest | Social Media Leaks (iOS) | 14-Day Performance Trend ── */}
+          <div className="stats-bento-band2">
+            {/* 1. NEXT QUEST */}
+            <article className="stats-panel stats-panel--fill">
+              <div className="stats-panel__head">
+                <div className="stats-panel__title-wrap">
+                  <span className="stats-panel__glyph" aria-hidden="true" />
+                  <h2 className="stats-panel__title">NEXT QUEST</h2>
+                </div>
+                <span className="stats-mono stats-label">{nextQuests.length} ACTIVE</span>
+              </div>
+
+              <div className="stats-panel__body">
+                {nextQuests.length === 0 ? (
+                  <div className="stats-quest-empty">No pending exams or tasks.</div>
+                ) : (
+                  <div className="stats-quest-list">
+                    {nextQuests.map((quest) => {
+                      const isExam = quest.kind === 'exam'
+                      const countdown = formatQuestCountdown(quest)
+                      const badgeText = isExam
+                        ? quest.frozenCredits && quest.frozenCredits > 0
+                          ? `EXAM · ${quest.frozenCredits} CR`
+                          : 'EXAM'
+                        : 'TASK'
+
+                      return (
+                        <button
+                          key={quest.id}
+                          type="button"
+                          className="stats-quest-row"
+                          onClick={() => {
+                            if (isExam) {
+                              selectTab('academic')
+                            } else {
+                              onOpenPlanning?.()
+                            }
+                          }}
+                        >
+                          <div className="stats-quest-row__main">
+                            <span className="stats-quest-row__title">{quest.title}</span>
+                            <span className="stats-quest-row__date">
+                              {quest.date ? `${quest.date} · ` : ''}
+                              {countdown}
+                            </span>
+                          </div>
+                          <span
+                            className={`stats-pill ${
+                              isExam ? 'stats-pill--warn' : 'stats-pill--healthy'
+                            }`}
+                          >
+                            {badgeText}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </article>
+
+            {/* 2. SOCIAL MEDIA LEAKS (iOS) */}
+            <article className="stats-panel stats-panel--fill">
+              <div className="stats-panel__head">
+                <div className="stats-panel__title-wrap">
+                  <span
+                    className={`stats-panel__glyph${
+                      todayCheckin.socialBurnedCredits > 0
+                        ? ' stats-panel__glyph--neg'
+                        : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <h2 className="stats-panel__title">SOCIAL MEDIA LEAKS (iOS)</h2>
+                </div>
+              </div>
+
+              <div className="stats-panel__body stats-social-body">
+                <SocialLeakGauge
+                  minutes={todayCheckin.socialMinutes}
+                  burnedCredits={todayCheckin.socialBurnedCredits}
+                />
+
+                <form
+                  className="stats-leak-form"
+                  onSubmit={(e) => void handleLogSocial(e)}
+                >
+                  <input
+                    type="number"
+                    min="0"
+                    max="1440"
+                    step="1"
+                    placeholder="Minutes"
+                    aria-label="Today social media minutes"
+                    className="stats-input"
+                    value={socialInput}
+                    onChange={(e) => setSocialInput(e.target.value)}
+                  />
+                  <button type="submit" className="stats-btn stats-btn--accent">
+                    LOG
+                  </button>
+                </form>
+              </div>
+            </article>
+
+            {/* 3. 14-DAY PERFORMANCE TREND */}
+            <article className="stats-panel stats-panel--fill">
+              <div className="stats-panel__head">
+                <div className="stats-panel__title-wrap">
+                  <span className="stats-panel__glyph" aria-hidden="true" />
+                  <h2 className="stats-panel__title">14-DAY PERFORMANCE TREND</h2>
+                </div>
+              </div>
+
+              <div className="stats-panel__body">
+                <Trend14dChart days={trend14d} />
+              </div>
+            </article>
+          </div>
+
+          {/* ── Band 3: Interrail Campaign (Full Width) ────────────────────────────────── */}
+          <div className="stats-bento-band3">
+            <article className="stats-panel">
+              <div className="stats-panel__head">
+                <div className="stats-panel__title-wrap">
+                  <span className="stats-panel__glyph" aria-hidden="true" />
+                  <h2 className="stats-panel__title">
+                    INTERRAIL CAMPAIGN (SUMMER 2027) — TARGET:{' '}
+                    {profile.interrailGoal.toFixed(2)} €
+                  </h2>
+                </div>
+                <div className="stats-panel__head-right">
+                  <span className="stats-pill">
+                    Free {profile.freeBalance.toFixed(2)} / {profile.freeCap.toFixed(0)} €
+                  </span>
+                  <span className="stats-pill stats-pill--healthy">
+                    ~{interrailSummary.estimatedMatchesRemaining} matches ·{' '}
+                    {interrailSummary.weeklyPaceNeededEur.toFixed(2)} €/wk
+                  </span>
+                </div>
+              </div>
+
+              <div className="stats-panel__body">
+                <InterrailCampaignTrack
+                  vaultEur={profile.interrailVault}
+                  goalEur={profile.interrailGoal}
+                />
+
+                <form className="stats-gem-form" onSubmit={(e) => void handleGemSubmit(e)}>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    placeholder="Amount €"
+                    aria-label="Amount EUR"
+                    className="stats-input"
+                    value={gemAmountStr}
+                    onChange={(e) => setGemAmountStr(e.target.value)}
+                  />
+                  <select
+                    aria-label="Transaction category"
+                    className="stats-select"
+                    value={gemCategory}
+                    onChange={(e) => setGemCategory(e.target.value as GemCategory)}
+                  >
+                    {GEM_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Note (optional)"
+                    aria-label="Transaction note"
+                    className="stats-input"
+                    value={gemNote}
+                    onChange={(e) => setGemNote(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="stats-btn stats-btn--accent"
+                    disabled={!validGemAmount || gemBusy}
+                  >
+                    {gemBusy ? 'ADDING…' : 'ADD'}
+                  </button>
+                </form>
+
+                {gemPreview && (
+                  <div className="stats-preview-bar">
+                    {profile.freeCap.toFixed(0)} € Cushion Split · {gemPreview}
+                  </div>
+                )}
+              </div>
+            </article>
+          </div>
+        </div>
       )}
+
+      {/* ── Shop Modal ─────────────────────────────────────────────────────────────────── */}
+      <ShopModal
+        open={shopOpen}
+        creditsBalance={profile.creditsBalance}
+        dynamicPrice={shopDynamicPrice}
+        activeComebackCount={activeComebacks.length}
+        shopRewards={shopRewards}
+        onClose={() => setShopOpen(false)}
+        onSpendGamingHour={handleSpendGamingHour}
+        onCreateReward={createShopReward}
+        onPurchaseReward={purchaseShopReward}
+        onDeleteReward={deleteShopReward}
+      />
 
       {/* ── Quick Check-in / Night Close Modal ─────────────────────────────────────────── */}
       <QuickCheckinModal
         open={modalOpen}
         mode={modalMode}
+        blocking={isCheckinBlocking}
         todayCheckin={todayCheckin}
         sleepStreakDays={sleepStreakDays}
         hasEarnedDayActivityToday={hasEarnedDayActivityToday}
@@ -1312,6 +1467,23 @@ export function SystemHub({
         onClose={() => setConfigOpen(false)}
         onSaveConfig={handleSaveConfig}
       />
+
+      {/* ── Event Status Modal (Rank Up / Quota Failed) ────────────────────────────────── */}
+      {eventModal && (
+        <EventStatusModal
+          open={true}
+          kind={eventModal.kind}
+          rank={eventModal.kind === 'rank_up' ? eventModal.rank : undefined}
+          index={eventModal.kind === 'rank_up' ? eventModal.index : undefined}
+          activeComebackSummary={
+            eventModal.kind === 'quota_failed' ? eventModal.summary : undefined
+          }
+          quotaShortfall={
+            eventModal.kind === 'quota_failed' ? eventModal.shortfall : undefined
+          }
+          onDismiss={handleDismissEventModal}
+        />
+      )}
     </section>
   )
 }

@@ -1,7 +1,8 @@
-// Tactical Violet HUD SVG visualizations for the Stats workspace (#/stats).
-// Pure SVG + accessible HTML triggers, zero external charting dependencies, zero shadows.
+// A1 — MONOLITH Tactical HUD SVG Visualizations for Stats (#/stats)
+// Pure SVG + accessible HTML controls, zero external charting dependencies, zero shadows, filesystem-backed.
+// Strict Palette: #000000 / #0A0A0E / rgba(255,255,255,0.08) / #A855F7 / #C084FC / #F4F4F6 / #9CA3AF / #52525B / #F59E0B / #EF4444.
 
-import React, { useId, useMemo, useState } from 'react'
+import React, { useEffect, useId, useMemo, useState } from 'react'
 import type {
   HeatmapCell,
   HeatmapStatus,
@@ -10,18 +11,44 @@ import type {
   RadarTargetView,
   TrendDayPoint,
 } from './hudAnalytics'
+import type { PlayerRank } from './types'
 
-const HUD_MONO = 'var(--font-mono, var(--dlab-mono, ui-monospace, SFMono-Regular, Menlo, monospace))'
+const HUD_MONO =
+  "var(--font-mono, var(--dlab-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace))"
+const HUD_SERIF =
+  "var(--dlab-serif, 'Instrument Serif', Georgia, 'Times New Roman', serif)"
 
 const HUD_ANIMATION_CSS = `
+@keyframes hudRadarGrow {
+  0% {
+    opacity: 0.15;
+    transform: scale(0.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes hudVertexPulse {
   0%, 100% {
     opacity: 0.78;
-    stroke-width: 1.5;
+    stroke-width: 1.4;
   }
   50% {
-    opacity: 0.22;
-    stroke-width: 2.5;
+    opacity: 0.25;
+    stroke-width: 2.4;
+  }
+}
+
+@keyframes hudSegEnter {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.35);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
   }
 }
 
@@ -30,55 +57,95 @@ const HUD_ANIMATION_CSS = `
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.5;
   }
 }
 
-@keyframes hudQuotaPulse {
-  0% {
-    border-color: #a78bfa;
-    background-color: rgba(139, 92, 246, 0.14);
+@keyframes hudRingDangerPulse {
+  0%, 100% {
+    opacity: 0.95;
   }
-  100% {
-    border-color: #4c3680;
-    background-color: #0d0c14;
+  50% {
+    opacity: 0.4;
   }
 }
 
-@keyframes hudStatusBlink {
-  0%, 49% {
-    opacity: 1;
+.hud-monolith-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 62%) minmax(0, 38%);
+  width: 100%;
+  background: #0A0A0E;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+}
+
+.hud-monolith-rank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .hud-monolith-hero {
+    grid-template-columns: 1fr;
   }
-  50%, 100% {
-    opacity: 0.25;
+  .hud-monolith-rank {
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 18px 14px;
   }
+}
+
+.hud-radar-live-poly {
+  transform-origin: 170px 155px;
+  animation: hudRadarGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .hud-vertex-pulse {
-  animation: hudVertexPulse 2s ease-in-out infinite;
+  animation: hudVertexPulse 2.1s ease-in-out infinite;
+}
+
+.hud-seg-enter {
+  transform-origin: center bottom;
+  animation: hudSegEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .hud-seg-lead {
   animation: hudSegLeadPulse 1.6s ease-in-out infinite;
 }
 
-.hud-quota-pulse {
-  animation: hudQuotaPulse 650ms ease-out 1;
-}
-
-.hud-status-blink {
-  animation: hudStatusBlink 1.4s steps(2, start) infinite;
+.hud-ring-danger-pulse {
+  animation: hudRingDangerPulse 1.3s ease-in-out infinite;
 }
 
 .hud-info-btn {
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 24px;
+  min-height: 24px;
 }
 
 @media (max-width: 640px) {
   .hud-info-btn {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
+.hud-interrail-track-wrap {
+  position: relative;
+  padding-top: 8px;
+  padding-bottom: 36px;
+}
+
+@media (max-width: 520px) {
+  .hud-interrail-track-wrap {
+    padding-bottom: 24px;
+  }
+  .hud-interrail-cp-sub {
+    display: none;
   }
 }
 `
@@ -96,44 +163,43 @@ function formatSignedCredits(value: number): string {
   return `${rounded}`
 }
 
+function deriveFallbackRank(index: number): PlayerRank {
+  if (index >= 88) return 'S'
+  if (index >= 75) return 'A'
+  if (index >= 60) return 'B'
+  if (index >= 45) return 'C'
+  if (index >= 30) return 'D'
+  return 'E'
+}
+
 // ---------------------------------------------------------------------------
-// 1. PlayerHexagonRadar
+// 1. PlayerHexagonRadar (A1 — MONOLITH Split Hero)
 // ---------------------------------------------------------------------------
 
 export interface PlayerHexagonRadarProps {
   axes: RadarAxisPoint[]
   onNavigate: (target: RadarTargetView) => void
+  rank?: PlayerRank
+  index?: number
+  locked?: boolean
 }
 
 const RADAR_AXIS_DISPLAY_LABELS: Record<RadarAxisKey, string> = {
   academic: 'Academic',
   gam: 'GAM & Strength',
-  ioai: 'IOAI',
+  ioai: 'IOAI & ML',
   mental: 'Mental Agility',
   library: 'Library',
   discipline: '14d Discipline',
 }
 
-interface PolarAnchor {
-  labelX: number
-  labelY: number
-  scoreY: number
-  textAnchor: 'start' | 'middle' | 'end'
-}
-
-const RADAR_CENTER_X = 190
-const RADAR_CENTER_Y = 152
+const RADAR_VIEW_W = 340
+const RADAR_VIEW_H = 310
+const RADAR_CENTER_X = 170
+const RADAR_CENTER_Y = 155
 const RADAR_MAX_RADIUS = 96
+const RADAR_ICON_RADIUS = 124
 const RADAR_RINGS = [0.25, 0.5, 0.75, 1] as const
-
-const RADAR_LABEL_ANCHORS: readonly PolarAnchor[] = [
-  { labelX: 190, labelY: 24, scoreY: 37, textAnchor: 'middle' },
-  { labelX: 285, labelY: 92, scoreY: 105, textAnchor: 'start' },
-  { labelX: 285, labelY: 204, scoreY: 217, textAnchor: 'start' },
-  { labelX: 190, labelY: 274, scoreY: 287, textAnchor: 'middle' },
-  { labelX: 95, labelY: 204, scoreY: 217, textAnchor: 'end' },
-  { labelX: 95, labelY: 92, scoreY: 105, textAnchor: 'end' },
-]
 
 function radarPointAt(index: number, ratio: number): { x: number; y: number } {
   const angle = -Math.PI / 2 + (index * Math.PI) / 3
@@ -144,12 +210,181 @@ function radarPointAt(index: number, ratio: number): { x: number; y: number } {
   }
 }
 
-export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, onNavigate }) => {
+function radarIconAnchorAt(index: number): { x: number; y: number } {
+  const angle = -Math.PI / 2 + (index * Math.PI) / 3
+  return {
+    x: RADAR_CENTER_X + RADAR_ICON_RADIUS * Math.cos(angle),
+    y: RADAR_CENTER_Y + RADAR_ICON_RADIUS * Math.sin(angle),
+  }
+}
+
+const AxisVertexIcon: React.FC<{ axisKey: RadarAxisKey; color: string }> = ({
+  axisKey,
+  color,
+}) => {
+  switch (axisKey) {
+    case 'academic':
+      // Mortarboard cap
+      return (
+        <g aria-hidden="true">
+          <polygon
+            points="0,-6.5 9,-2 0,2.5 -9,-2"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M -5.5,0.5 L -5.5,5 C -5.5,6.8 5.5,6.8 5.5,5 L 5.5,0.5"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+          <line x1="8.5" y1="-1.5" x2="8.5" y2="5.5" stroke={color} strokeWidth="1.1" />
+        </g>
+      )
+    case 'gam':
+      // Gymnastics rings / dumbbell
+      return (
+        <g aria-hidden="true">
+          <line x1="-5" y1="-8" x2="-5" y2="-2.5" stroke={color} strokeWidth="1.1" />
+          <line x1="5" y1="-8" x2="5" y2="-2.5" stroke={color} strokeWidth="1.1" />
+          <circle cx="-5" cy="1.8" r="3.8" fill="none" stroke={color} strokeWidth="1.3" />
+          <circle cx="5" cy="1.8" r="3.8" fill="none" stroke={color} strokeWidth="1.3" />
+        </g>
+      )
+    case 'ioai':
+      // Chip / processor
+      return (
+        <g aria-hidden="true">
+          <rect
+            x="-5.5"
+            y="-5.5"
+            width="11"
+            height="11"
+            rx="1"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.25"
+          />
+          <rect x="-2" y="-2" width="4" height="4" fill={color} />
+          <path
+            d="M -2.5,-8 L -2.5,-5.5 M 2.5,-8 L 2.5,-5.5 M -2.5,5.5 L -2.5,8 M 2.5,5.5 L 2.5,8 M -8,-2.5 L -5.5,-2.5 M -8,2.5 L -5.5,2.5 M 5.5,-2.5 L 8,-2.5 M 5.5,2.5 L 8,2.5"
+            stroke={color}
+            strokeWidth="1.1"
+          />
+        </g>
+      )
+    case 'mental':
+      // Bolt (Agility)
+      return (
+        <g aria-hidden="true">
+          <polygon
+            points="1.5,-8.5 -5.5,0.5 0,0.5 -1.5,8.5 5.5,-0.5 0,-0.5"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </g>
+      )
+    case 'library':
+      // Open book
+      return (
+        <g aria-hidden="true">
+          <path
+            d="M 0,-4.5 C -2.8,-6 -6.2,-6 -8,-5 L -8,5.5 C -6.2,4.5 -2.8,4.5 0,6 C 2.8,4.5 6.2,4.5 8,5.5 L 8,-5 C 6.2,-6 2.8,-6 0,-4.5 Z"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+          />
+          <line x1="0" y1="-4.5" x2="0" y2="6" stroke={color} strokeWidth="1.1" />
+        </g>
+      )
+    case 'discipline':
+    default:
+      // Shield with check
+      return (
+        <g aria-hidden="true">
+          <path
+            d="M 0,-8 L 7,-5 L 7,0.5 C 7,4.8 3.6,7.4 0,8.5 C -3.6,7.4 -7,4.8 -7,0.5 L -7,-5 Z"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points="-3,0.2 -0.8,2.4 3.4,-2"
+            fill="none"
+            stroke={color}
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      )
+  }
+}
+
+export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
+  axes,
+  onNavigate,
+  rank: rankProp,
+  index: indexProp,
+  locked = false,
+}) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const radarGradId = `hud-radar-grad-${uid}`
+
   const displayAxes = useMemo(() => axes.slice(0, 6), [axes])
   const [selectedKey, setSelectedKey] = useState<RadarAxisKey | null>(
     displayAxes[0]?.key ?? null,
   )
   const [hoveredKey, setHoveredKey] = useState<RadarAxisKey | null>(null)
+
+  const targetIndex = useMemo(() => {
+    if (typeof indexProp === 'number' && Number.isFinite(indexProp)) {
+      return Math.round(indexProp * 10) / 10
+    }
+    if (displayAxes.length === 0) return 0
+    const avg = displayAxes.reduce((sum, item) => sum + item.score, 0) / displayAxes.length
+    return Math.round(avg * 10) / 10
+  }, [displayAxes, indexProp])
+
+  const resolvedRank: PlayerRank = rankProp ?? deriveFallbackRank(targetIndex)
+
+  const [animatedIndex, setAnimatedIndex] = useState<number>(0)
+
+  useEffect(() => {
+    const durationMs = 350
+    const startVal = animatedIndex
+    const delta = targetIndex - startVal
+    if (Math.abs(delta) < 0.05) {
+      setAnimatedIndex(targetIndex)
+      return
+    }
+
+    let rafId = 0
+    const startTime = performance.now()
+
+    const tick = (now: number): void => {
+      const elapsed = now - startTime
+      const t = Math.min(1, elapsed / durationMs)
+      const eased = 1 - Math.pow(1 - t, 3)
+      setAnimatedIndex(startVal + delta * eased)
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick)
+      } else {
+        setAnimatedIndex(targetIndex)
+      }
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetIndex])
 
   const activeAxis = useMemo(() => {
     if (displayAxes.length === 0) return null
@@ -183,7 +418,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
     const axis = displayAxes[index]
     const pt = livePoints[index]
     if (!axis || !pt) return null
-    return { axis, pt }
+    return { axis, pt, index }
   }, [displayAxes, hoveredKey, livePoints])
 
   const handleAxisKeyDown = (
@@ -198,11 +433,11 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
     }
   }
 
-  const renderFloatingPopup = (): React.ReactNode => {
+  const renderFloatingTooltip = (): React.ReactNode => {
     if (!hoveredEntry) return null
     const { axis, pt } = hoveredEntry
-    const xPct = (pt.x / 380) * 100
-    const yPct = (pt.y / 320) * 100
+    const xPct = (pt.x / RADAR_VIEW_W) * 100
+    const yPct = (pt.y / RADAR_VIEW_H) * 100
     const displayLabel = RADAR_AXIS_DISPLAY_LABELS[axis.key] ?? axis.label
     const isVerticalAxis = Math.abs(pt.x - RADAR_CENTER_X) < 12
 
@@ -214,30 +449,30 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
         }
       : pt.x < RADAR_CENTER_X
         ? {
-            left: `calc(${xPct}% + 10px)`,
+            left: `calc(${xPct}% + 12px)`,
             top: `${yPct}%`,
             transform: 'translateY(-50%)',
           }
         : {
-            left: `calc(${xPct}% - 10px)`,
+            left: `calc(${xPct}% - 12px)`,
             top: `${yPct}%`,
             transform: 'translate(-100%, -50%)',
           }
 
     return (
       <div
-        className="hud-radar-popup"
+        role="tooltip"
         onMouseEnter={() => setHoveredKey(axis.key)}
         onClick={() => onNavigate(axis.targetTab)}
         style={{
           position: 'absolute',
-          zIndex: 12,
-          background: '#141022',
-          border: '1px solid #4c3680',
+          zIndex: 14,
+          background: '#0A0A0E',
+          border: '1px solid rgba(168, 85, 247, 0.55)',
           borderRadius: '2px',
-          padding: '6px 9px',
-          minWidth: '132px',
-          maxWidth: '188px',
+          padding: '7px 10px',
+          minWidth: '144px',
+          maxWidth: '204px',
           pointerEvents: 'auto',
           cursor: 'pointer',
           ...placementStyle,
@@ -253,7 +488,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
         >
           <span
             style={{
-              color: '#ecefed',
+              color: '#F4F4F6',
               fontSize: '11px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
@@ -263,13 +498,14 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
           </span>
           <span
             style={{
-              color: '#a78bfa',
+              color: '#C084FC',
               fontSize: '11px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {axis.score}%
+            {`${axis.score}/100`}
           </span>
         </div>
 
@@ -279,12 +515,12 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '8px',
-            marginTop: '3px',
+            marginTop: '4px',
           }}
         >
           <span
             style={{
-              color: '#7d8681',
+              color: '#9CA3AF',
               fontSize: '10px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -304,7 +540,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#a78bfa',
+              color: '#A855F7',
               fontFamily: HUD_MONO,
               fontSize: '10px',
               padding: 0,
@@ -321,16 +557,10 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        width: '100%',
-        fontFamily: HUD_MONO,
-      }}
-    >
+    <div className="hud-monolith-hero" style={{ fontFamily: HUD_MONO }}>
       <HudAnimationsStyle />
 
+      {/* Left (~62%): 6-Axis Hexagon Radar */}
       <div
         onMouseLeave={() => setHoveredKey(null)}
         onBlur={(e) => {
@@ -341,32 +571,32 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
         style={{
           position: 'relative',
           overflow: 'visible',
-          background: '#0d0c14',
-          border: '1px solid #252236',
-          borderRadius: '2px',
-          padding: '6px',
+          padding: '10px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
         <div
           aria-hidden="true"
           style={{
             position: 'absolute',
-            top: '8px',
-            right: '10px',
+            top: '10px',
+            right: '12px',
             pointerEvents: 'none',
             fontSize: '9px',
             fontFamily: HUD_MONO,
-            color: '#6e5a9e',
-            letterSpacing: '0.06em',
+            color: '#9CA3AF',
+            letterSpacing: '0.07em',
             lineHeight: 1,
           }}
         >
           ┄ 30D · ■ LIVE
         </div>
 
-        <div style={{ position: 'relative', overflow: 'visible' }}>
+        <div style={{ position: 'relative', width: '100%', overflow: 'visible' }}>
           <svg
-            viewBox="0 0 380 320"
+            viewBox={`0 0 ${RADAR_VIEW_W} ${RADAR_VIEW_H}`}
             role="img"
             aria-label="Six-axis player performance radar comparing live status against 30-day ghost baseline"
             style={{
@@ -377,9 +607,9 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
           >
             <title>Player 6-Axis Performance Radar</title>
             <defs>
-              <linearGradient id="hud-radar-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.3" />
-                <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.08" />
+              <linearGradient id={radarGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#A855F7" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#A855F7" stopOpacity="0.07" />
               </linearGradient>
             </defs>
 
@@ -394,7 +624,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
                   key={ringRatio}
                   points={ringPts}
                   fill="none"
-                  stroke="#221e33"
+                  stroke="rgba(255, 255, 255, 0.08)"
                   strokeWidth="1"
                 />
               )
@@ -410,7 +640,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
                   y1={RADAR_CENTER_Y}
                   x2={outer.x.toFixed(1)}
                   y2={outer.y.toFixed(1)}
-                  stroke="#221e33"
+                  stroke="rgba(255, 255, 255, 0.08)"
                   strokeWidth="1"
                 />
               )
@@ -420,42 +650,46 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
             {ghostPoints.length === 6 && (
               <polygon
                 points={ghostPolygonStr}
-                fill="rgba(139, 92, 246, 0.05)"
-                stroke="#6e5a9e"
-                strokeWidth="1.25"
+                fill="rgba(255, 255, 255, 0.03)"
+                stroke="#9CA3AF"
+                strokeOpacity="0.45"
+                strokeWidth="1.2"
                 strokeDasharray="4 4"
                 strokeLinejoin="round"
                 style={{ transition: 'all 260ms ease' }}
               />
             )}
 
-            {/* Live Polygon */}
+            {/* Live Polygon (animated entry outward from center) */}
             {livePoints.length === 6 && (
               <polygon
+                className="hud-radar-live-poly"
                 points={livePolygonStr}
-                fill="url(#hud-radar-grad)"
-                stroke="#a78bfa"
-                strokeWidth="2"
+                fill={`url(#${radarGradId})`}
+                stroke="#A855F7"
+                strokeWidth="1.75"
                 strokeLinejoin="round"
-                style={{ transition: 'all 260ms ease' }}
+                style={{ transition: 'points 260ms ease' }}
               />
             )}
 
-            {/* Interactive vertices & axis labels */}
+            {/* Interactive vertices + 6 outer icon-only triggers */}
             {displayAxes.map((axis, idx) => {
               const pt = livePoints[idx]
-              const anchor = RADAR_LABEL_ANCHORS[idx]
-              if (!pt || !anchor) return null
+              const iconAnchor = radarIconAnchorAt(idx)
+              if (!pt) return null
 
-              const isActive = activeAxis?.key === axis.key
+              const isHovered = hoveredKey === axis.key
+              const isActive = isHovered || activeAxis?.key === axis.key
               const displayLabel = RADAR_AXIS_DISPLAY_LABELS[axis.key] ?? axis.label
+              const iconColor = isHovered ? '#F4F4F6' : isActive ? '#C084FC' : '#9CA3AF'
 
               return (
                 <g
                   key={axis.key}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${displayLabel}: ${axis.score} percent (${axis.readout}). Open ${axis.shortLabel}`}
+                  aria-label={`${displayLabel}: ${axis.score} out of 100 (${axis.readout}). Open ${axis.shortLabel}`}
                   onMouseEnter={() => {
                     setHoveredKey(axis.key)
                     setSelectedKey(axis.key)
@@ -472,79 +706,400 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({ axes, on
                   onKeyDown={(e) => handleAxisKeyDown(e, axis)}
                   style={{ cursor: 'pointer', outline: 'none' }}
                 >
-                  {/* Animated outer pulse ring on active/selected axis */}
+                  {/* Subtly pulsing outer ring */}
                   {isActive && (
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r="9"
+                      r="8.5"
                       fill="none"
-                      stroke="#a78bfa"
+                      stroke="#A855F7"
                       className="hud-vertex-pulse"
                       style={{ transition: 'cx 260ms ease, cy 260ms ease' }}
                     />
                   )}
 
-                  {/* Subtle SVG halo + primary vertex dot */}
+                  {/* Vertex dot */}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isActive ? 6.5 : 5}
-                    fill="rgba(167, 139, 250, 0.22)"
-                    style={{ transition: 'all 260ms ease' }}
+                    r={isHovered ? 6 : 4.5}
+                    fill="rgba(168, 85, 247, 0.24)"
+                    style={{ transition: 'all 220ms ease' }}
                   />
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isActive ? 4 : 3}
-                    fill="#a78bfa"
-                    stroke="#0d0c14"
+                    r={isHovered ? 3.8 : 3}
+                    fill={isHovered ? '#C084FC' : '#A855F7'}
+                    stroke="#0A0A0E"
                     strokeWidth="1"
-                    style={{ transition: 'all 260ms ease' }}
+                    style={{ transition: 'all 220ms ease' }}
                   />
+                  <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
 
-                  {/* Invisible 16px hit target */}
-                  <circle cx={pt.x} cy={pt.y} r="16" fill="transparent" />
-
-                  {/* Axis title & percentage outside hex */}
-                  <text
-                    x={anchor.labelX}
-                    y={anchor.labelY}
-                    textAnchor={anchor.textAnchor}
-                    fill={isActive ? '#ecefed' : '#7d8681'}
-                    fontSize="10"
-                    fontWeight={isActive ? '600' : '500'}
-                    fontFamily={HUD_MONO}
-                    letterSpacing="0.04em"
-                  >
-                    {displayLabel}
-                  </text>
-                  <text
-                    x={anchor.labelX}
-                    y={anchor.scoreY}
-                    textAnchor={anchor.textAnchor}
-                    fill={isActive ? '#a78bfa' : '#6e5a9e'}
-                    fontSize="9.5"
-                    fontFamily={HUD_MONO}
-                  >
-                    {axis.score}%
-                  </text>
+                  {/* Outer minimalist SVG icon ONLY (zero resting text labels) */}
+                  <g transform={`translate(${iconAnchor.x.toFixed(1)}, ${iconAnchor.y.toFixed(1)})`}>
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="14"
+                      fill={isHovered ? 'rgba(168, 85, 247, 0.14)' : 'transparent'}
+                      stroke={isHovered ? 'rgba(192, 132, 252, 0.5)' : 'transparent'}
+                      strokeWidth="1"
+                    />
+                    <AxisVertexIcon axisKey={axis.key} color={iconColor} />
+                    <circle cx="0" cy="0" r="17" fill="transparent" />
+                  </g>
                 </g>
               )
             })}
           </svg>
 
-          {renderFloatingPopup()}
+          {renderFloatingTooltip()}
         </div>
+      </div>
+
+      {/* Right (~38%): A1 — MONOLITH Rank Block */}
+      <div className="hud-monolith-rank">
+        <div
+          style={{
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '108px',
+            height: '108px',
+          }}
+        >
+          {/* Thin #A855F7 violet corner brackets */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 108 108"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+            }}
+          >
+            <path
+              d="M 1 18 L 1 1 L 18 1 M 90 1 L 107 1 L 107 18 M 1 90 L 1 107 L 18 107 M 90 107 L 107 107 L 107 90"
+              fill="none"
+              stroke="#A855F7"
+              strokeWidth="1.35"
+            />
+          </svg>
+
+          <span
+            aria-label={`Player Rank ${resolvedRank}`}
+            style={{
+              fontFamily: HUD_SERIF,
+              fontSize: '86px',
+              lineHeight: 0.88,
+              color: '#F4F4F6',
+              fontWeight: 400,
+              userSelect: 'none',
+            }}
+          >
+            {resolvedRank}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '3px',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '24px',
+              fontWeight: 600,
+              lineHeight: 1.1,
+              letterSpacing: '-0.02em',
+              color: '#F4F4F6',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {animatedIndex.toFixed(1)}
+          </span>
+          <span
+            style={{
+              fontSize: '10px',
+              letterSpacing: '0.16em',
+              textTransform: 'uppercase',
+              color: '#9CA3AF',
+            }}
+          >
+            INDEX
+          </span>
+        </div>
+
+        {locked && (
+          <span
+            style={{
+              marginTop: '2px',
+              padding: '3px 9px',
+              background: 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid rgba(239, 68, 68, 0.45)',
+              borderRadius: '2px',
+              color: '#EF4444',
+              fontSize: '10px',
+              fontWeight: 600,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            LOCKED · MAX C
+          </span>
+        )}
       </div>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// 2. QuotaTerminalMonitor
+// 2. QuotaRingGauge
 // ---------------------------------------------------------------------------
 
+export interface QuotaRingGaugeProps {
+  creditsBalance: number
+  frozenCredits?: number
+  frozenCollateral?: number
+  weeklyQuota: number
+  rolloverCap: number
+  hoursToClose?: number
+  quotaStreak?: number
+  sundayCountdown?: string
+  isDebtor?: boolean
+  pulseKey?: number
+}
+
+const RING_RADIUS = 60
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
+
+export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
+  creditsBalance,
+  frozenCredits,
+  frozenCollateral,
+  weeklyQuota,
+  rolloverCap,
+  hoursToClose = 48,
+  isDebtor = false,
+}) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const ringGradId = `hud-quota-ring-grad-${uid}`
+  const [showRolloverInfo, setShowRolloverInfo] = useState(false)
+
+  const safeQuota = Math.max(1, weeklyQuota)
+  const liquidPositive = Math.max(0, creditsBalance)
+  const collateral = Math.max(0, frozenCredits ?? frozenCollateral ?? 0)
+  const totalSecured = liquidPositive + collateral
+
+  const liquidRatio = clampNumber(liquidPositive / safeQuota, 0, 1)
+  const shortfall = Math.max(0, safeQuota - liquidPositive)
+  const collateralApplied = shortfall > 0 ? Math.min(shortfall, collateral) : 0
+  const collateralRatio = clampNumber(collateralApplied / safeQuota, 0, 1 - liquidRatio)
+
+  const liquidArcLen = liquidRatio * RING_CIRCUMFERENCE
+  const collateralArcLen = collateralRatio * RING_CIRCUMFERENCE
+
+  const isDangerPulse =
+    Boolean(isDebtor) ||
+    creditsBalance < 0 ||
+    (hoursToClose < 24 && totalSecured < safeQuota)
+
+  const rolloverText = `Rollover Cap: ${rolloverCap} cr (15%)`
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '12px',
+        background: '#0A0A0E',
+        border: `1px solid ${isDangerPulse ? 'rgba(239, 68, 68, 0.45)' : 'rgba(255, 255, 255, 0.08)'}`,
+        borderRadius: '2px',
+        fontFamily: HUD_MONO,
+      }}
+    >
+      <HudAnimationsStyle />
+
+      {/* Top-right (i) Rollover Cap accessible tooltip */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '8px',
+          right: '8px',
+          zIndex: 8,
+        }}
+      >
+        <button
+          type="button"
+          className="hud-info-btn"
+          title={rolloverText}
+          aria-label={rolloverText}
+          aria-expanded={showRolloverInfo}
+          onClick={() => setShowRolloverInfo((prev) => !prev)}
+          onMouseEnter={() => setShowRolloverInfo(true)}
+          onMouseLeave={() => setShowRolloverInfo(false)}
+          onFocus={() => setShowRolloverInfo(true)}
+          onBlur={() => setShowRolloverInfo(false)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '22px',
+            height: '22px',
+            padding: 0,
+            background: '#000000',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '2px',
+            color: showRolloverInfo ? '#C084FC' : '#9CA3AF',
+            fontFamily: HUD_MONO,
+            fontSize: '11px',
+            cursor: 'pointer',
+          }}
+        >
+          i
+        </button>
+
+        {showRolloverInfo && (
+          <div
+            role="tooltip"
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: 'calc(100% + 4px)',
+              whiteSpace: 'nowrap',
+              padding: '5px 8px',
+              background: '#0A0A0E',
+              border: '1px solid rgba(168, 85, 247, 0.5)',
+              borderRadius: '2px',
+              color: '#F4F4F6',
+              fontSize: '10.5px',
+              letterSpacing: '0.04em',
+            }}
+          >
+            {rolloverText}
+          </div>
+        )}
+      </div>
+
+      {/* Circular SVG Ring */}
+      <svg
+        viewBox="0 0 160 160"
+        role="img"
+        aria-label={`Weekly quota ring: ${creditsBalance} liquid credits and ${collateral} frozen credits out of ${weeklyQuota} credits`}
+        style={{
+          display: 'block',
+          width: '154px',
+          height: '154px',
+        }}
+      >
+        <title>{`Quota: ${creditsBalance} / ${weeklyQuota} CR`}</title>
+        <defs>
+          <linearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#A855F7" />
+            <stop offset="100%" stopColor="#C084FC" />
+          </linearGradient>
+        </defs>
+
+        {/* Background Track */}
+        <circle
+          cx="80"
+          cy="80"
+          r={RING_RADIUS}
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.08)"
+          strokeWidth="10"
+        />
+
+        {/* Danger pulse ring when <24h & uncovered or debtor */}
+        {isDangerPulse && (
+          <circle
+            cx="80"
+            cy="80"
+            r={RING_RADIUS}
+            fill="none"
+            stroke="#EF4444"
+            strokeWidth="2"
+            className="hud-ring-danger-pulse"
+          />
+        )}
+
+        <g transform="rotate(-90 80 80)">
+          {/* Real Credits Arc */}
+          {liquidArcLen > 0 && (
+            <circle
+              cx="80"
+              cy="80"
+              r={RING_RADIUS}
+              fill="none"
+              stroke={`url(#${ringGradId})`}
+              strokeWidth="10"
+              strokeLinecap="butt"
+              strokeDasharray={`${liquidArcLen.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`}
+              strokeDashoffset="0"
+              style={{ transition: 'stroke-dasharray 300ms ease' }}
+            />
+          )}
+
+          {/* Stacked Frozen Collateral Arc (Amber #F59E0B) */}
+          {collateralArcLen > 0 && (
+            <circle
+              cx="80"
+              cy="80"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="#F59E0B"
+              strokeWidth="10"
+              strokeLinecap="butt"
+              strokeDasharray={`${collateralArcLen.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`}
+              strokeDashoffset={(-liquidArcLen).toFixed(2)}
+              style={{ transition: 'stroke-dasharray 300ms ease, stroke-dashoffset 300ms ease' }}
+            />
+          )}
+        </g>
+
+        {/* Center Readout */}
+        <text
+          x="80"
+          y="78"
+          textAnchor="middle"
+          fill={creditsBalance < 0 ? '#EF4444' : '#F4F4F6'}
+          fontSize="26"
+          fontWeight="600"
+          fontFamily={HUD_MONO}
+          style={{ fontVariantNumeric: 'tabular-nums' }}
+        >
+          {creditsBalance}
+        </text>
+        <text
+          x="80"
+          y="98"
+          textAnchor="middle"
+          fill="#9CA3AF"
+          fontSize="10.5"
+          fontFamily={HUD_MONO}
+          letterSpacing="0.08em"
+        >
+          {`/ ${weeklyQuota} CR`}
+        </text>
+      </svg>
+    </div>
+  )
+}
+
+/** @deprecated Use QuotaRingGauge instead. Retained temporarily for Phase B compatibility. */
 export interface QuotaTerminalMonitorProps {
   creditsBalance: number
   frozenCollateral: number
@@ -556,340 +1111,17 @@ export interface QuotaTerminalMonitorProps {
   pulseKey: number
 }
 
-const QUOTA_SEGMENTS = 20
-
-export const QuotaTerminalMonitor: React.FC<QuotaTerminalMonitorProps> = ({
-  creditsBalance,
-  frozenCollateral,
-  weeklyQuota,
-  quotaStreak,
-  sundayCountdown,
-  rolloverCap,
-  isDebtor,
-  pulseKey,
-}) => {
-  const [showRolloverInfo, setShowRolloverInfo] = useState(false)
-
-  const safeQuota = Math.max(1, weeklyQuota)
-  const liquidPositive = Math.max(0, creditsBalance)
-  const safeFrozen = Math.max(0, frozenCollateral)
-  const missingGap = Math.max(0, weeklyQuota - liquidPositive - safeFrozen)
-
-  const liquidSegs =
-    liquidPositive > 0
-      ? Math.min(QUOTA_SEGMENTS, Math.max(1, Math.round((liquidPositive / safeQuota) * QUOTA_SEGMENTS)))
-      : 0
-
-  const totalCoveredSegs =
-    liquidPositive + safeFrozen > 0
-      ? Math.min(
-          QUOTA_SEGMENTS,
-          Math.max(
-            liquidSegs,
-            Math.round(((liquidPositive + safeFrozen) / safeQuota) * QUOTA_SEGMENTS),
-          ),
-        )
-      : 0
-
-  const balanceIsNegative = creditsBalance < 0 || isDebtor
-
-  return (
-    <div
-      style={{
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-        padding: '12px',
-        background: '#0d0c14',
-        border: `1px solid ${balanceIsNegative ? '#6b2b2b' : '#4c3680'}`,
-        borderRadius: '2px',
-        fontFamily: HUD_MONO,
-      }}
-    >
-      <HudAnimationsStyle />
-
-      {/* Top terminal strip */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          flexWrap: 'wrap',
-          paddingBottom: '8px',
-          borderBottom: '1px solid #252236',
-        }}
-      >
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '11px',
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
-            color: '#a78bfa',
-          }}
-        >
-          <span
-            style={{
-              display: 'inline-block',
-              width: '6px',
-              height: '6px',
-              borderRadius: '1px',
-              background: balanceIsNegative ? '#cf6a6a' : '#8b5cf6',
-            }}
-          />
-          <span>{`Quota Streak · ${quotaStreak}w`}</span>
-        </div>
-
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '10px',
-            fontSize: '11px',
-            letterSpacing: '0.06em',
-            color: '#ecefed',
-          }}
-        >
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '2px 7px',
-              background: '#141022',
-              border: '1px solid #252236',
-              borderRadius: '2px',
-            }}
-          >
-            <span
-              className="hud-status-blink"
-              style={{
-                display: 'inline-block',
-                width: '6px',
-                height: '6px',
-                borderRadius: '1px',
-                background: balanceIsNegative ? '#cf6a6a' : '#cca45a',
-              }}
-            />
-            <span style={{ color: '#7d8681' }}>SUN 23:59</span>
-            <span style={{ color: '#ecefed', fontWeight: 600 }}>{sundayCountdown}</span>
-          </span>
-
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              className="hud-info-btn"
-              aria-label={`Rollover cap information: 15 percent (${rolloverCap} credits)`}
-              aria-expanded={showRolloverInfo}
-              onClick={() => setShowRolloverInfo((prev) => !prev)}
-              onMouseEnter={() => setShowRolloverInfo(true)}
-              onMouseLeave={() => setShowRolloverInfo(false)}
-              onFocus={() => setShowRolloverInfo(true)}
-              onBlur={() => setShowRolloverInfo(false)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 0,
-                background: showRolloverInfo ? 'rgba(139, 92, 246, 0.14)' : '#141022',
-                border: '1px solid #4c3680',
-                borderRadius: '2px',
-                color: '#a78bfa',
-                fontFamily: HUD_MONO,
-                fontSize: '12px',
-                cursor: 'pointer',
-              }}
-            >
-              ⓘ
-            </button>
-            {showRolloverInfo && (
-              <div
-                role="status"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 'calc(100% + 4px)',
-                  zIndex: 10,
-                  whiteSpace: 'nowrap',
-                  padding: '5px 8px',
-                  background: '#141022',
-                  border: '1px solid #4c3680',
-                  borderRadius: '2px',
-                  color: '#ecefed',
-                  fontSize: '11px',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                {`Rollover Cap: 15% (${rolloverCap} cr)`}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Big numeric terminal readout with pulse key */}
-      <div
-        key={pulseKey}
-        className={pulseKey > 0 ? 'hud-quota-pulse' : undefined}
-        style={{
-          display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          gap: '10px',
-          flexWrap: 'wrap',
-          padding: '6px 8px',
-          background: '#141022',
-          border: '1px solid #252236',
-          borderRadius: '2px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: '26px',
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-              color: creditsBalance < 0 ? '#cf6a6a' : '#a78bfa',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {`${creditsBalance} cr`}
-          </span>
-          <span style={{ fontSize: '13px', color: '#7d8681' }}>{`/ ${weeklyQuota} cr`}</span>
-        </div>
-
-        <span
-          style={{
-            fontSize: '10px',
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            padding: '2px 6px',
-            borderRadius: '2px',
-            border: `1px solid ${balanceIsNegative ? '#6b2b2b' : missingGap === 0 ? '#4c3680' : '#252236'}`,
-            background: balanceIsNegative
-              ? 'rgba(207, 106, 106, 0.12)'
-              : missingGap === 0
-                ? 'rgba(139, 92, 246, 0.14)'
-                : '#0d0c14',
-            color: balanceIsNegative ? '#cf6a6a' : missingGap === 0 ? '#a78bfa' : '#7d8681',
-          }}
-        >
-          {balanceIsNegative ? 'DEBTOR LOCK' : missingGap === 0 ? 'QUOTA COVERED' : 'IN PROGRESS'}
-        </span>
-      </div>
-
-      {/* 20-Segment Thick Visual Bar */}
-      <svg
-        viewBox="0 0 400 26"
-        role="img"
-        aria-label={`Weekly quota monitor: ${creditsBalance} liquid credits and ${frozenCollateral} frozen collateral out of ${weeklyQuota} credits`}
-        style={{ display: 'block', width: '100%', height: '24px' }}
-        preserveAspectRatio="none"
-      >
-        <title>Weekly Quota 20-Segment Bar</title>
-        <defs>
-          <pattern
-            id="hud-amber-hatch"
-            width="6"
-            height="6"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <rect width="6" height="6" fill="#211a10" />
-            <line x1="0" y1="0" x2="0" y2="6" stroke="#cca45a" strokeWidth="2.5" />
-          </pattern>
-        </defs>
-
-        {Array.from({ length: QUOTA_SEGMENTS }, (_, idx) => {
-          const x = idx * 20
-          const isLiquid = idx < liquidSegs
-          const isFrozen = !isLiquid && idx < totalCoveredSegs
-          const fill = isLiquid
-            ? '#8b5cf6'
-            : isFrozen
-              ? 'url(#hud-amber-hatch)'
-              : '#161420'
-          const stroke = isLiquid ? '#a78bfa' : isFrozen ? '#cca45a' : '#252236'
-
-          return (
-            <rect
-              key={idx}
-              x={x + 0.5}
-              y={1}
-              width={18}
-              height={24}
-              rx={1}
-              fill={fill}
-              stroke={stroke}
-              strokeWidth="1"
-              style={{ transition: 'fill 180ms ease, stroke 180ms ease' }}
-            />
-          )
-        })}
-      </svg>
-
-      {/* Numeric breakdown pills */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap',
-          fontSize: '11px',
-        }}
-      >
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '3px 8px',
-            background: 'rgba(139, 92, 246, 0.14)',
-            border: '1px solid #4c3680',
-            borderRadius: '2px',
-            color: creditsBalance < 0 ? '#cf6a6a' : '#a78bfa',
-          }}
-        >
-          <span>{`■ Liquid ${creditsBalance} cr`}</span>
-        </span>
-
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '3px 8px',
-            background: '#211a10',
-            border: '1px solid #5a4320',
-            borderRadius: '2px',
-            color: '#cca45a',
-          }}
-        >
-          <span>{`▨ Frozen Collateral ${frozenCollateral} cr`}</span>
-        </span>
-
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '3px 8px',
-            background: '#161420',
-            border: '1px solid #252236',
-            borderRadius: '2px',
-            color: missingGap > 0 ? '#ecefed' : '#7d8681',
-          }}
-        >
-          <span>{`Gap ${missingGap} cr`}</span>
-        </span>
-      </div>
-    </div>
-  )
-}
+/** @deprecated Use QuotaRingGauge instead. */
+export const QuotaTerminalMonitor: React.FC<QuotaTerminalMonitorProps> = (props) => (
+  <QuotaRingGauge
+    creditsBalance={props.creditsBalance}
+    frozenCredits={props.frozenCollateral}
+    weeklyQuota={props.weeklyQuota}
+    rolloverCap={props.rolloverCap}
+    isDebtor={props.isDebtor}
+    pulseKey={props.pulseKey}
+  />
+)
 
 // ---------------------------------------------------------------------------
 // 3. SegmentedBatteryBar
@@ -904,7 +1136,7 @@ export interface SegmentedBatteryBarProps {
 export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
   label,
   value,
-  segments = 16,
+  segments = 18,
 }) => {
   const totalSegments = Math.max(1, Math.round(segments))
   const clampedValue = Math.round(clampNumber(value, 0, 100))
@@ -914,11 +1146,11 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
       : Math.min(totalSegments, Math.max(1, Math.round((clampedValue / 100) * totalSegments)))
 
   const tone =
-    clampedValue >= 65
-      ? { fill: '#8b5cf6', stroke: '#a78bfa', text: '#a78bfa' }
-      : clampedValue >= 35
-        ? { fill: '#cca45a', stroke: '#cca45a', text: '#cca45a' }
-        : { fill: '#cf6a6a', stroke: '#cf6a6a', text: '#cf6a6a' }
+    clampedValue >= 70
+      ? { fill: '#A855F7', stroke: '#C084FC', text: '#C084FC' }
+      : clampedValue >= 40
+        ? { fill: '#F59E0B', stroke: '#F59E0B', text: '#F59E0B' }
+        : { fill: '#EF4444', stroke: '#EF4444', text: '#EF4444' }
 
   return (
     <div
@@ -944,12 +1176,12 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
           justifyContent: 'space-between',
           gap: '8px',
           fontSize: '11px',
-          letterSpacing: '0.06em',
+          letterSpacing: '0.07em',
           textTransform: 'uppercase',
         }}
       >
-        <span style={{ color: '#7d8681' }}>{label}</span>
-        <span style={{ color: tone.text, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ color: '#9CA3AF' }}>{label}</span>
+        <span style={{ color: tone.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
           {`${clampedValue}%`}
         </span>
       </div>
@@ -958,10 +1190,10 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: `repeat(${totalSegments}, minmax(0, 1fr))`,
-          gap: '1px',
-          padding: '2px',
-          background: '#0d0c14',
-          border: '1px solid #252236',
+          gap: '2px',
+          padding: '3px',
+          background: '#0A0A0E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '2px',
         }}
       >
@@ -972,12 +1204,15 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
           return (
             <div
               key={idx}
-              className={isLeading ? 'hud-seg-lead' : undefined}
+              className={
+                isLeading ? 'hud-seg-enter hud-seg-lead' : isLit ? 'hud-seg-enter' : undefined
+              }
               style={{
                 height: '12px',
-                borderRadius: '1px',
-                background: isLit ? tone.fill : '#161420',
-                border: `1px solid ${isLit ? tone.stroke : '#1c1c24'}`,
+                borderRadius: '2px',
+                background: isLit ? tone.fill : 'rgba(255, 255, 255, 0.04)',
+                border: `1px solid ${isLit ? tone.stroke : 'rgba(255, 255, 255, 0.05)'}`,
+                animationDelay: isLit ? `${idx * 18}ms` : undefined,
                 transition: 'background-color 180ms ease, border-color 180ms ease',
               }}
             />
@@ -996,18 +1231,42 @@ export interface Trend14dChartProps {
   days: TrendDayPoint[]
 }
 
+type TrendChartMode = 'discipline' | 'batteries'
+
 const TREND_VIEW_W = 560
-const TREND_VIEW_H = 175
+const TREND_VIEW_H = 178
 const TREND_PAD_L = 38
 const TREND_PAD_R = 14
-const TREND_PAD_T = 16
+const TREND_PAD_T = 18
 const TREND_PAD_B = 26
 const TREND_PLOT_W = TREND_VIEW_W - TREND_PAD_L - TREND_PAD_R
 const TREND_PLOT_H = TREND_VIEW_H - TREND_PAD_T - TREND_PAD_B
 
+function buildContiguousRuns(
+  points: ReadonlyArray<{ x: number; y: number | null }>,
+): Array<Array<{ x: number; y: number }>> {
+  const runs: Array<Array<{ x: number; y: number }>> = []
+  let current: Array<{ x: number; y: number }> = []
+  for (const pt of points) {
+    if (pt.y !== null) {
+      current.push({ x: pt.x, y: pt.y })
+    } else if (current.length > 0) {
+      runs.push(current)
+      current = []
+    }
+  }
+  if (current.length > 0) {
+    runs.push(current)
+  }
+  return runs
+}
+
 export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const areaGradId = `hud-trend-area-${uid}`
+  const lineGradId = `hud-trend-line-${uid}`
+
+  const [mode, setMode] = useState<TrendChartMode>('discipline')
 
   const defaultIndex = useMemo(() => {
     if (days.length === 0) return -1
@@ -1034,32 +1293,35 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
     () =>
       days.map((day, idx) => {
         const x = TREND_PAD_L + idx * colWidth + colWidth / 2
-        const y =
+        const yDisc =
           day.disciplinePct !== null
             ? TREND_PAD_T + (1 - clampNumber(day.disciplinePct, 0, 100) / 100) * TREND_PLOT_H
             : null
-        return { day, idx, x, y }
+        const yPhys =
+          day.physicalBattery !== null
+            ? TREND_PAD_T + (1 - clampNumber(day.physicalBattery, 0, 100) / 100) * TREND_PLOT_H
+            : null
+        const yMent =
+          day.mentalBattery !== null
+            ? TREND_PAD_T + (1 - clampNumber(day.mentalBattery, 0, 100) / 100) * TREND_PLOT_H
+            : null
+        return { day, idx, x, yDisc, yPhys, yMent }
       }),
     [colWidth, days],
   )
 
-  // Group contiguous non-null discipline points so missing days break cleanly.
-  const contiguousRuns = useMemo(() => {
-    const runs: Array<Array<{ x: number; y: number }>> = []
-    let current: Array<{ x: number; y: number }> = []
-    for (const pt of plottedPoints) {
-      if (pt.y !== null) {
-        current.push({ x: pt.x, y: pt.y })
-      } else if (current.length > 0) {
-        runs.push(current)
-        current = []
-      }
-    }
-    if (current.length > 0) {
-      runs.push(current)
-    }
-    return runs
-  }, [plottedPoints])
+  const discRuns = useMemo(
+    () => buildContiguousRuns(plottedPoints.map((p) => ({ x: p.x, y: p.yDisc }))),
+    [plottedPoints],
+  )
+  const physRuns = useMemo(
+    () => buildContiguousRuns(plottedPoints.map((p) => ({ x: p.x, y: p.yPhys }))),
+    [plottedPoints],
+  )
+  const mentRuns = useMemo(
+    () => buildContiguousRuns(plottedPoints.map((p) => ({ x: p.x, y: p.yMent }))),
+    [plottedPoints],
+  )
 
   const activePoint = activeIndex >= 0 ? plottedPoints[activeIndex] ?? null : null
 
@@ -1079,7 +1341,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
         fontFamily: HUD_MONO,
       }}
     >
-      {/* Compact header telemetry readout */}
+      {/* Top telemetry readout + compact mode toggle */}
       <div
         style={{
           display: 'flex',
@@ -1088,40 +1350,94 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
           gap: '8px',
           flexWrap: 'wrap',
           padding: '6px 10px',
-          background: '#141022',
-          border: '1px solid #4c3680',
+          background: '#0A0A0E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '2px',
-          fontSize: '11px',
+          fontSize: '10.5px',
         }}
       >
-        <span style={{ color: '#7d8681', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-          14d Discipline & Credits
-        </span>
-
         {activeDay ? (
-          <span style={{ color: '#ecefed', fontVariantNumeric: 'tabular-nums' }}>
-            <span style={{ color: '#a78bfa', fontWeight: 600 }}>{activeDay.label}</span>
+          <span style={{ color: '#F4F4F6', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ color: '#C084FC', fontWeight: 600 }}>{activeDay.label}</span>
             {' · '}
-            <span>
-              {activeDay.disciplinePct !== null ? `Disc ${activeDay.disciplinePct}%` : 'Empty'}
-            </span>
-            {' · '}
-            <span style={{ color: '#a78bfa' }}>{`+${activeDay.creditsEarned} cr`}</span>
-            {' / '}
-            <span style={{ color: activeDay.creditsSpent > 0 ? '#cf6a6a' : '#7d8681' }}>
-              {`-${activeDay.creditsSpent} cr`}
-            </span>
+            {mode === 'discipline' ? (
+              <>
+                <span style={{ color: '#9CA3AF' }}>
+                  {activeDay.disciplinePct !== null ? `Disc ${activeDay.disciplinePct}%` : 'Empty'}
+                </span>
+                {' · '}
+                <span style={{ color: '#A855F7' }}>{`+${activeDay.creditsEarned} cr`}</span>
+              </>
+            ) : (
+              <>
+                <span style={{ color: '#A855F7' }}>
+                  {activeDay.physicalBattery !== null ? `Phys ${activeDay.physicalBattery}%` : 'Phys —'}
+                </span>
+                {' · '}
+                <span style={{ color: '#F4F4F6' }}>
+                  {activeDay.mentalBattery !== null ? `Ment ${activeDay.mentalBattery}%` : 'Ment —'}
+                </span>
+              </>
+            )}
           </span>
         ) : (
-          <span style={{ color: '#7d8681' }}>No entries</span>
+          <span style={{ color: '#52525B' }}>No entries</span>
         )}
+
+        <div
+          role="tablist"
+          aria-label="14-day trend view mode"
+          style={{
+            display: 'inline-flex',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '2px',
+            background: '#000000',
+          }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'discipline'}
+            onClick={() => setMode('discipline')}
+            style={{
+              padding: '3px 8px',
+              background: mode === 'discipline' ? 'rgba(168, 85, 247, 0.16)' : 'transparent',
+              border: 'none',
+              borderRight: '1px solid rgba(255, 255, 255, 0.08)',
+              color: mode === 'discipline' ? '#F4F4F6' : '#9CA3AF',
+              fontFamily: HUD_MONO,
+              fontSize: '10px',
+              cursor: 'pointer',
+            }}
+          >
+            Discipline / Credits
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'batteries'}
+            onClick={() => setMode('batteries')}
+            style={{
+              padding: '3px 8px',
+              background: mode === 'batteries' ? 'rgba(168, 85, 247, 0.16)' : 'transparent',
+              border: 'none',
+              color: mode === 'batteries' ? '#F4F4F6' : '#9CA3AF',
+              fontFamily: HUD_MONO,
+              fontSize: '10px',
+              cursor: 'pointer',
+            }}
+          >
+            Batteries
+          </button>
+        </div>
       </div>
 
       {/* SVG 14-day chart */}
       <div
         style={{
-          background: '#0d0c14',
-          border: '1px solid #252236',
+          position: 'relative',
+          background: '#0A0A0E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '2px',
           padding: '4px',
         }}
@@ -1129,14 +1445,26 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
         <svg
           viewBox={`0 0 ${TREND_VIEW_W} ${TREND_VIEW_H}`}
           role="img"
-          aria-label="14-day discipline percentage line chart and daily earned credits bar overlay"
+          aria-label={
+            mode === 'discipline'
+              ? '14-day discipline percentage line chart and daily earned credits bar overlay'
+              : '14-day comparison of physical battery versus mental battery'
+          }
           style={{ display: 'block', width: '100%', height: 'auto' }}
         >
-          <title>14-Day Discipline and Credits Trend</title>
+          <title>
+            {mode === 'discipline'
+              ? '14-Day Discipline and Credits Trend'
+              : '14-Day Physical vs Mental Batteries'}
+          </title>
           <defs>
             <linearGradient id={areaGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#a78bfa" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#A855F7" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#A855F7" stopOpacity="0.01" />
+            </linearGradient>
+            <linearGradient id={lineGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#A855F7" />
+              <stop offset="100%" stopColor="#C084FC" />
             </linearGradient>
           </defs>
 
@@ -1154,7 +1482,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   y1={y}
                   x2={TREND_VIEW_W - TREND_PAD_R}
                   y2={y}
-                  stroke={grid.pct === 0 ? '#252236' : '#1c1c24'}
+                  stroke="rgba(255, 255, 255, 0.08)"
                   strokeDasharray={grid.pct === 0 ? undefined : '3 3'}
                   strokeWidth="1"
                 />
@@ -1162,7 +1490,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   x={TREND_PAD_L - 6}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#7d8681"
+                  fill="#52525B"
                   fontSize="9"
                   fontFamily={HUD_MONO}
                 >
@@ -1172,79 +1500,135 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
             )
           })}
 
-          {/* Daily creditsEarned vertical bars */}
-          {plottedPoints.map(({ day, idx, x }) => {
-            if (day.creditsEarned <= 0) return null
-            const rawHeight = (day.creditsEarned / maxCredits) * (TREND_PLOT_H * 0.72)
-            const barH = Math.max(4, rawHeight)
-            const barW = Math.min(12, Math.max(5, colWidth * 0.34))
-            const isActive = idx === activeIndex
-            return (
-              <rect
-                key={`bar-${day.date}`}
-                x={x - barW / 2}
-                y={baseY - barH}
-                width={barW}
-                height={barH}
-                rx={1}
-                fill="#8b5cf6"
-                fillOpacity={isActive ? 0.55 : 0.28}
-              />
-            )
-          })}
+          {mode === 'discipline' ? (
+            <>
+              {/* Daily creditsEarned background bars */}
+              {plottedPoints.map(({ day, idx, x }) => {
+                if (day.creditsEarned <= 0) return null
+                const rawHeight = (day.creditsEarned / maxCredits) * (TREND_PLOT_H * 0.72)
+                const barH = Math.max(4, rawHeight)
+                const barW = Math.min(12, Math.max(5, colWidth * 0.34))
+                const isActive = idx === activeIndex
+                return (
+                  <rect
+                    key={`bar-${day.date}`}
+                    x={x - barW / 2}
+                    y={baseY - barH}
+                    width={barW}
+                    height={barH}
+                    rx={1}
+                    fill={isActive ? '#C084FC' : 'rgba(244, 244, 246, 0.16)'}
+                    fillOpacity={isActive ? 0.38 : 1}
+                  />
+                )
+              })}
 
-          {/* Unlogged day subtle baseline markers */}
-          {plottedPoints.map(({ day, idx, x }) => {
-            if (day.disciplinePct !== null) return null
-            return (
-              <rect
-                key={`empty-${day.date}`}
-                x={x - 2}
-                y={baseY - 2}
-                width={4}
-                height={4}
-                fill={idx === activeIndex ? '#6e5a9e' : '#252236'}
-              />
-            )
-          })}
+              {/* Unlogged baseline markers */}
+              {plottedPoints.map(({ day, idx, x }) => {
+                if (day.disciplinePct !== null) return null
+                return (
+                  <rect
+                    key={`empty-${day.date}`}
+                    x={x - 2}
+                    y={baseY - 2}
+                    width={4}
+                    height={4}
+                    fill={idx === activeIndex ? '#9CA3AF' : 'rgba(255, 255, 255, 0.12)'}
+                  />
+                )
+              })}
 
-          {/* Area fills + discipline polyline segments */}
-          {contiguousRuns.map((run, runIdx) => {
-            if (run.length < 2) {
-              const solo = run[0]
-              if (!solo) return null
-              return (
-                <circle
-                  key={`solo-${runIdx}`}
-                  cx={solo.x}
-                  cy={solo.y}
-                  r="3"
-                  fill="#a78bfa"
-                />
-              )
-            }
+              {/* Discipline area & line */}
+              {discRuns.map((run, runIdx) => {
+                if (run.length < 2) {
+                  const solo = run[0]
+                  if (!solo) return null
+                  return <circle key={`solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="#C084FC" />
+                }
 
-            const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
-            const first = run[0]!
-            const last = run[run.length - 1]!
-            const areaPoints = `${first.x.toFixed(1)},${baseY.toFixed(1)} ${linePoints} ${last.x.toFixed(1)},${baseY.toFixed(1)}`
+                const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+                const first = run[0]!
+                const last = run[run.length - 1]!
+                const areaPoints = `${first.x.toFixed(1)},${baseY.toFixed(1)} ${linePoints} ${last.x.toFixed(1)},${baseY.toFixed(1)}`
 
-            return (
-              <g key={`run-${runIdx}`}>
-                <polygon points={areaPoints} fill={`url(#${areaGradId})`} />
-                <polyline
-                  points={linePoints}
-                  fill="none"
-                  stroke="#a78bfa"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-              </g>
-            )
-          })}
+                return (
+                  <g key={`disc-run-${runIdx}`}>
+                    <polygon points={areaPoints} fill={`url(#${areaGradId})`} />
+                    <polyline
+                      points={linePoints}
+                      fill="none"
+                      stroke={`url(#${lineGradId})`}
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )
+              })}
+            </>
+          ) : (
+            <>
+              {/* Batteries Mode Legend */}
+              <text
+                x={TREND_VIEW_W - TREND_PAD_R}
+                y={TREND_PAD_T - 4}
+                textAnchor="end"
+                fontSize="8.5"
+                fontFamily={HUD_MONO}
+                fill="#9CA3AF"
+              >
+                <tspan fill="#A855F7">■ PHYS</tspan>
+                <tspan fill="#52525B">{' · '}</tspan>
+                <tspan fill="#F4F4F6">┄ MENT</tspan>
+              </text>
 
-          {/* Active crosshair & vertex dot */}
+              {/* Physical Battery Line (#A855F7) */}
+              {physRuns.map((run, runIdx) => {
+                if (run.length < 2) {
+                  const solo = run[0]
+                  if (!solo) return null
+                  return <circle key={`p-solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="#A855F7" />
+                }
+                const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+                return (
+                  <polyline
+                    key={`p-run-${runIdx}`}
+                    points={linePoints}
+                    fill="none"
+                    stroke="#A855F7"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                )
+              })}
+
+              {/* Mental Battery Line (#F4F4F6 dashed) */}
+              {mentRuns.map((run, runIdx) => {
+                if (run.length < 2) {
+                  const solo = run[0]
+                  if (!solo) return null
+                  return <circle key={`m-solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="#F4F4F6" />
+                }
+                const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+                return (
+                  <polyline
+                    key={`m-run-${runIdx}`}
+                    points={linePoints}
+                    fill="none"
+                    stroke="#F4F4F6"
+                    strokeOpacity="0.88"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 3"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                )
+              })}
+            </>
+          )}
+
+          {/* Active crosshair & dot */}
           {activePoint && (
             <g>
               <line
@@ -1252,27 +1636,39 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 y1={TREND_PAD_T}
                 x2={activePoint.x}
                 y2={baseY}
-                stroke="#6e5a9e"
+                stroke="rgba(255, 255, 255, 0.2)"
                 strokeWidth="1"
                 strokeDasharray="2 2"
               />
-              {activePoint.y !== null && (
-                <>
-                  <circle
-                    cx={activePoint.x}
-                    cy={activePoint.y}
-                    r="6"
-                    fill="rgba(167, 139, 250, 0.24)"
-                  />
-                  <circle
-                    cx={activePoint.x}
-                    cy={activePoint.y}
-                    r="3.5"
-                    fill="#a78bfa"
-                    stroke="#0d0c14"
-                    strokeWidth="1"
-                  />
-                </>
+              {mode === 'discipline' && activePoint.yDisc !== null && (
+                <circle
+                  cx={activePoint.x}
+                  cy={activePoint.yDisc}
+                  r="3.5"
+                  fill="#C084FC"
+                  stroke="#0A0A0E"
+                  strokeWidth="1"
+                />
+              )}
+              {mode === 'batteries' && activePoint.yPhys !== null && (
+                <circle
+                  cx={activePoint.x}
+                  cy={activePoint.yPhys}
+                  r="3.5"
+                  fill="#A855F7"
+                  stroke="#0A0A0E"
+                  strokeWidth="1"
+                />
+              )}
+              {mode === 'batteries' && activePoint.yMent !== null && (
+                <circle
+                  cx={activePoint.x}
+                  cy={activePoint.yMent}
+                  r="3"
+                  fill="#F4F4F6"
+                  stroke="#0A0A0E"
+                  strokeWidth="1"
+                />
               )}
             </g>
           )}
@@ -1281,15 +1677,14 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
           {xLabelIndices.map((idx) => {
             const pt = plottedPoints[idx]
             if (!pt) return null
-            const anchor =
-              idx === 0 ? 'start' : idx === days.length - 1 ? 'end' : 'middle'
+            const anchor = idx === 0 ? 'start' : idx === days.length - 1 ? 'end' : 'middle'
             return (
               <text
                 key={`xlab-${pt.day.date}`}
                 x={pt.x}
                 y={TREND_VIEW_H - 7}
                 textAnchor={anchor}
-                fill="#7d8681"
+                fill="#52525B"
                 fontSize="9"
                 fontFamily={HUD_MONO}
               >
@@ -1313,7 +1708,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 role="button"
                 aria-label={`${day.label}: ${
                   day.disciplinePct !== null ? `Discipline ${day.disciplinePct}%` : 'Empty'
-                }, earned ${day.creditsEarned} credits, spent ${day.creditsSpent} credits`}
+                }, earned ${day.creditsEarned} credits`}
                 onMouseEnter={() => setHoveredIndex(idx)}
                 onFocus={() => setHoveredIndex(idx)}
                 onClick={() => setHoveredIndex(idx)}
@@ -1328,7 +1723,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
 }
 
 // ---------------------------------------------------------------------------
-// 5. ConsistencyHeatmap84d
+// 5. ConsistencyHeatmap84d (@deprecated compatibility alias)
 // ---------------------------------------------------------------------------
 
 export interface ConsistencyHeatmap84dProps {
@@ -1336,11 +1731,11 @@ export interface ConsistencyHeatmap84dProps {
 }
 
 const HEATMAP_STYLES: Record<HeatmapStatus, { bg: string; border: string; label: string }> = {
-  empty: { bg: '#15131e', border: '#221e33', label: 'Empty' },
-  rest: { bg: '#2d2847', border: '#3e3861', label: 'Rest' },
-  partial: { bg: '#5b3fa8', border: '#6e5a9e', label: 'Partial' },
-  clean: { bg: '#a78bfa', border: '#a78bfa', label: 'Clean' },
-  fail: { bg: '#cf6a6a', border: '#cf6a6a', label: 'Fail' },
+  empty: { bg: '#0A0A0E', border: 'rgba(255, 255, 255, 0.08)', label: 'Empty' },
+  rest: { bg: '#1D1829', border: 'rgba(168, 85, 247, 0.25)', label: 'Rest' },
+  partial: { bg: '#5B21B6', border: '#A855F7', label: 'Partial' },
+  clean: { bg: '#A855F7', border: '#C084FC', label: 'Clean' },
+  fail: { bg: '#EF4444', border: '#EF4444', label: 'Fail' },
 }
 
 const HEATMAP_LEGEND_ORDER: readonly HeatmapStatus[] = [
@@ -1351,6 +1746,7 @@ const HEATMAP_LEGEND_ORDER: readonly HeatmapStatus[] = [
   'fail',
 ]
 
+/** @deprecated Legacy 84d matrix kept temporarily for Phase B compatibility. */
 export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ cells }) => {
   const [selectedDate, setSelectedDate] = useState<string | null>(
     cells.length > 0 ? cells[cells.length - 1]?.date ?? null : null,
@@ -1373,7 +1769,6 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
         fontFamily: HUD_MONO,
       }}
     >
-      {/* Header telemetry chip */}
       <div
         style={{
           display: 'flex',
@@ -1382,13 +1777,13 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
           gap: '8px',
           flexWrap: 'wrap',
           padding: '6px 10px',
-          background: '#141022',
-          border: '1px solid #4c3680',
+          background: '#0A0A0E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '2px',
           fontSize: '11px',
         }}
       >
-        <span style={{ color: '#7d8681', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
+        <span style={{ color: '#9CA3AF', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
           84d Consistency Matrix
         </span>
 
@@ -1398,7 +1793,7 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              color: '#ecefed',
+              color: '#F4F4F6',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -1417,16 +1812,15 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
             </span>
           </span>
         ) : (
-          <span style={{ color: '#7d8681' }}>No log</span>
+          <span style={{ color: '#52525B' }}>No log</span>
         )}
       </div>
 
-      {/* 12-week x 7-day grid */}
       <div
         style={{
           padding: '10px',
-          background: '#0d0c14',
-          border: '1px solid #252236',
+          background: '#0A0A0E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '2px',
           overflowX: 'auto',
         }}
@@ -1461,7 +1855,7 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
                   minHeight: '10px',
                   padding: 0,
                   background: palette.bg,
-                  border: isSelected ? '1px solid #ecefed' : `1px solid ${palette.border}`,
+                  border: isSelected ? '1px solid #F4F4F6' : `1px solid ${palette.border}`,
                   borderRadius: '2px',
                   cursor: 'pointer',
                   outline: 'none',
@@ -1472,7 +1866,6 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
         </div>
       </div>
 
-      {/* Compact 5-swatch legend */}
       <div
         style={{
           display: 'flex',
@@ -1481,7 +1874,7 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
           gap: '10px',
           flexWrap: 'wrap',
           fontSize: '10px',
-          color: '#7d8681',
+          color: '#9CA3AF',
           letterSpacing: '0.05em',
         }}
       >
@@ -1521,71 +1914,28 @@ export interface InterrailCampaignTrackProps {
 }
 
 interface CampaignCheckpoint {
-  id: 'transport' | 'accommodation' | 'food_reservations'
+  id: 'transport' | 'accommodation' | 'food_booking'
   label: string
   thresholdEur: number
 }
 
 const CAMPAIGN_CHECKPOINTS: readonly CampaignCheckpoint[] = [
-  { id: 'transport', label: 'Transport', thresholdEur: 300 },
+  { id: 'transport', label: 'Transportation', thresholdEur: 300 },
   { id: 'accommodation', label: 'Accommodation', thresholdEur: 620 },
-  { id: 'food_reservations', label: 'Food & Reservations', thresholdEur: 850 },
+  { id: 'food_booking', label: 'Food & Booking', thresholdEur: 850 },
 ]
-
-const CheckpointIcon: React.FC<{
-  id: CampaignCheckpoint['id']
-  color: string
-}> = ({ id, color }) => {
-  if (id === 'transport') {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect x="3" y="2.5" width="10" height="9" rx="1" stroke={color} strokeWidth="1.25" />
-        <line x1="3" y1="7" x2="13" y2="7" stroke={color} strokeWidth="1.1" />
-        <circle cx="5.5" cy="9.5" r="0.8" fill={color} />
-        <circle cx="10.5" cy="9.5" r="0.8" fill={color} />
-        <line x1="5" y1="11.5" x2="3.5" y2="14" stroke={color} strokeWidth="1.2" />
-        <line x1="11" y1="11.5" x2="12.5" y2="14" stroke={color} strokeWidth="1.2" />
-      </svg>
-    )
-  }
-
-  if (id === 'accommodation') {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M2 7.5L8 3L14 7.5" stroke={color} strokeWidth="1.25" strokeLinejoin="round" />
-        <path d="M3.5 7V13H12.5V7" stroke={color} strokeWidth="1.25" strokeLinejoin="round" />
-        <rect x="6.5" y="9" width="3" height="4" stroke={color} strokeWidth="1.1" />
-      </svg>
-    )
-  }
-
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2" y="4" width="12" height="8" rx="1" stroke={color} strokeWidth="1.25" />
-      <line x1="6.5" y1="4" x2="6.5" y2="12" stroke={color} strokeWidth="1.1" strokeDasharray="1.5 1.5" />
-      <line x1="9" y1="6.5" x2="12" y2="6.5" stroke={color} strokeWidth="1.1" />
-      <line x1="9" y1="9.5" x2="11.5" y2="9.5" stroke={color} strokeWidth="1.1" />
-    </svg>
-  )
-}
 
 export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
   vaultEur,
   goalEur,
 }) => {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const trackGradId = `hud-interrail-grad-${uid}`
-
   const safeGoal = Math.max(1, goalEur)
   const clampedVault = Math.max(0, vaultEur)
   const progressPct = clampNumber((clampedVault / safeGoal) * 100, 0, 100)
 
-  const [selectedCheckpointId, setSelectedCheckpointId] =
-    useState<CampaignCheckpoint['id']>('transport')
-
+  const [selectedId, setSelectedId] = useState<CampaignCheckpoint['id']>('transport')
   const activeCheckpoint =
-    CAMPAIGN_CHECKPOINTS.find((cp) => cp.id === selectedCheckpointId) ?? CAMPAIGN_CHECKPOINTS[0]!
-
+    CAMPAIGN_CHECKPOINTS.find((cp) => cp.id === selectedId) ?? CAMPAIGN_CHECKPOINTS[0]!
   const activeReached = clampedVault >= activeCheckpoint.thresholdEur
 
   return (
@@ -1593,15 +1943,16 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
-        padding: '12px',
-        background: '#0d0c14',
-        border: '1px solid #252236',
+        gap: '12px',
+        padding: '12px 14px',
+        background: '#0A0A0E',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
         borderRadius: '2px',
         fontFamily: HUD_MONO,
       }}
     >
-      {/* Top vault & active checkpoint readout */}
+      <HudAnimationsStyle />
+      {/* Top Vault Readout */}
       <div
         style={{
           display: 'flex',
@@ -1612,17 +1963,24 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-          <span style={{ fontSize: '18px', fontWeight: 700, color: '#a78bfa' }}>
-            {`${Math.round(clampedVault)} €`}
-          </span>
-          <span style={{ fontSize: '12px', color: '#7d8681' }}>{`/ ${goalEur} €`}</span>
           <span
             style={{
-              fontSize: '11px',
-              color: '#ecefed',
+              fontSize: '18px',
+              fontWeight: 600,
+              color: '#F4F4F6',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {`${Math.round(clampedVault)} €`}
+          </span>
+          <span style={{ fontSize: '11px', color: '#9CA3AF' }}>{`/ ${goalEur} €`}</span>
+          <span
+            style={{
+              fontSize: '10px',
+              color: '#C084FC',
               padding: '2px 6px',
-              background: '#141022',
-              border: '1px solid #4c3680',
+              background: 'rgba(168, 85, 247, 0.12)',
+              border: '1px solid rgba(168, 85, 247, 0.4)',
               borderRadius: '2px',
             }}
           >
@@ -1632,145 +1990,116 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
 
         <span
           style={{
-            fontSize: '11px',
-            color: activeReached ? '#a78bfa' : '#ecefed',
-            padding: '3px 8px',
-            background: '#141022',
-            border: `1px solid ${activeReached ? '#4c3680' : '#252236'}`,
-            borderRadius: '2px',
+            fontSize: '10.5px',
+            color: activeReached ? '#C084FC' : '#9CA3AF',
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
-          {`${activeCheckpoint.label} · ${activeCheckpoint.thresholdEur} € · ${
-            activeReached ? 'UNLOCKED' : `${Math.max(0, Math.round(activeCheckpoint.thresholdEur - clampedVault))} € LEFT`
+          {`${activeCheckpoint.thresholdEur} € ${activeCheckpoint.label} · ${
+            activeReached
+              ? 'UNLOCKED'
+              : `${Math.max(0, Math.round(activeCheckpoint.thresholdEur - clampedVault))} € LEFT`
           }`}
         </span>
       </div>
 
-      {/* Campaign Track Bar + 3 Interactive Checkpoints */}
-      <div style={{ position: 'relative', paddingTop: '8px', paddingBottom: '8px' }}>
-        <svg
-          viewBox="0 0 400 10"
-          role="img"
-          aria-label={`Interrail vault progress: ${Math.round(clampedVault)} euros out of ${goalEur} euros`}
-          style={{ display: 'block', width: '100%', height: '10px' }}
-          preserveAspectRatio="none"
+      {/* Single Full-Width Horizontal Campaign Line (0 € -> 850 €) */}
+      <div className="hud-interrail-track-wrap">
+        {/* Base line */}
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '4px',
+            background: 'rgba(255, 255, 255, 0.08)',
+            borderRadius: '2px',
+          }}
         >
-          <title>Interrail Campaign Track Progress</title>
-          <defs>
-            <linearGradient id={trackGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#8b5cf6" />
-              <stop offset="100%" stopColor="#a78bfa" />
-            </linearGradient>
-          </defs>
-          <rect
-            x="0.5"
-            y="0.5"
-            width="399"
-            height="9"
-            rx="1"
-            fill="#161420"
-            stroke="#252236"
-            strokeWidth="1"
+          <div
+            style={{
+              width: `${progressPct}%`,
+              height: '100%',
+              background: '#A855F7',
+              borderRadius: '2px',
+              transition: 'width 260ms ease',
+            }}
           />
-          {progressPct > 0 && (
-            <rect
-              x="1"
-              y="1"
-              width={Math.max(2, (progressPct / 100) * 398)}
-              height="8"
-              rx="1"
-              fill={`url(#${trackGradId})`}
-              style={{ transition: 'width 260ms ease' }}
-            />
-          )}
-        </svg>
+        </div>
 
-        {/* Checkpoint square markers positioned directly along the track */}
+        {/* 0 € start anchor */}
+        <span
+          style={{
+            position: 'absolute',
+            left: '0px',
+            top: '20px',
+            fontSize: '9.5px',
+            color: '#52525B',
+          }}
+        >
+          0 €
+        </span>
+
+        {/* Inline Checkpoint Markers */}
         {CAMPAIGN_CHECKPOINTS.map((cp) => {
           const pct = clampNumber((cp.thresholdEur / safeGoal) * 100, 0, 100)
           const reached = clampedVault >= cp.thresholdEur
-          const isSelected = selectedCheckpointId === cp.id
           const isEnd = pct >= 99
 
           return (
             <button
               key={cp.id}
               type="button"
-              aria-label={`${cp.label} milestone at ${cp.thresholdEur} euros (${reached ? 'unlocked' : 'locked'})`}
-              onMouseEnter={() => setSelectedCheckpointId(cp.id)}
-              onFocus={() => setSelectedCheckpointId(cp.id)}
-              onClick={() => setSelectedCheckpointId(cp.id)}
+              onClick={() => setSelectedId(cp.id)}
+              onMouseEnter={() => setSelectedId(cp.id)}
+              onFocus={() => setSelectedId(cp.id)}
+              aria-label={`${cp.thresholdEur} euros ${cp.label} (${reached ? 'unlocked' : 'locked'})`}
               style={{
                 position: 'absolute',
-                top: '0px',
+                top: '3px',
                 left: isEnd ? undefined : `${pct}%`,
                 right: isEnd ? '0px' : undefined,
                 transform: isEnd ? 'none' : 'translateX(-50%)',
-                width: '26px',
-                height: '26px',
                 padding: 0,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: reached ? '#141022' : '#0d0c14',
-                border: `1px solid ${reached ? '#a78bfa' : isSelected ? '#6e5a9e' : '#252236'}`,
-                borderRadius: '2px',
+                background: 'transparent',
+                border: 'none',
                 cursor: 'pointer',
-              }}
-            >
-              <CheckpointIcon id={cp.id} color={reached ? '#a78bfa' : '#7d8681'} />
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Non-overlapping checkpoint threshold labels */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          gap: '6px',
-        }}
-      >
-        {CAMPAIGN_CHECKPOINTS.map((cp) => {
-          const reached = clampedVault >= cp.thresholdEur
-          const isSelected = selectedCheckpointId === cp.id
-          return (
-            <button
-              key={cp.id}
-              type="button"
-              onClick={() => setSelectedCheckpointId(cp.id)}
-              style={{
                 display: 'flex',
                 flexDirection: 'column',
-                alignItems: 'flex-start',
-                gap: '2px',
-                padding: '6px 8px',
-                background: isSelected ? '#141022' : '#12111a',
-                border: `1px solid ${reached ? '#4c3680' : isSelected ? '#6e5a9e' : '#1c1c24'}`,
-                borderRadius: '2px',
-                textAlign: 'left',
-                fontFamily: HUD_MONO,
-                cursor: 'pointer',
+                alignItems: isEnd ? 'flex-end' : 'center',
+                gap: '4px',
               }}
             >
               <span
                 style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: reached ? '#a78bfa' : '#ecefed',
+                  display: 'block',
+                  width: '12px',
+                  height: '12px',
+                  borderRadius: '2px',
+                  background: reached ? '#A855F7' : '#0A0A0E',
+                  border: `1.5px solid ${reached ? '#C084FC' : 'rgba(255, 255, 255, 0.25)'}`,
+                }}
+              />
+              <span
+                style={{
+                  whiteSpace: 'nowrap',
+                  fontSize: '9.5px',
+                  fontWeight: 600,
+                  fontFamily: HUD_MONO,
+                  color: reached ? '#C084FC' : '#F4F4F6',
+                  lineHeight: 1.1,
                 }}
               >
                 {`${cp.thresholdEur} €`}
               </span>
               <span
+                className="hud-interrail-cp-sub"
                 style={{
-                  fontSize: '10px',
-                  color: reached ? '#ecefed' : '#7d8681',
                   whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '100%',
+                  fontSize: '8.5px',
+                  fontFamily: HUD_MONO,
+                  color: reached ? '#C084FC' : '#9CA3AF',
+                  lineHeight: 1.1,
+                  letterSpacing: '0.02em',
                 }}
               >
                 {cp.label}
@@ -1803,12 +2132,7 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
   const scaleMax = Math.max(40, safeMinutes)
 
   const thresholdPct = clampNumber((safeLimit / scaleMax) * 100, 0, 100)
-  const safeMinutesFill = Math.min(safeMinutes, safeLimit)
-  const overMinutesFill = Math.max(0, safeMinutes - safeLimit)
-
-  const safeFillPct = clampNumber((safeMinutesFill / scaleMax) * 100, 0, 100)
-  const overFillPct = clampNumber((overMinutesFill / scaleMax) * 100, 0, 100 - safeFillPct)
-
+  const totalFillPct = clampNumber((safeMinutes / scaleMax) * 100, 0, 100)
   const isOverLimit = safeMinutes > safeLimit
 
   return (
@@ -1818,8 +2142,8 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
         flexDirection: 'column',
         gap: '8px',
         padding: '10px 12px',
-        background: '#0d0c14',
-        border: `1px solid ${isOverLimit ? '#6b2b2b' : '#252236'}`,
+        background: '#0A0A0E',
+        border: `1px solid ${isOverLimit ? 'rgba(239, 68, 68, 0.45)' : 'rgba(255, 255, 255, 0.08)'}`,
         borderRadius: '2px',
         fontFamily: HUD_MONO,
       }}
@@ -1836,8 +2160,8 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
       >
         <span
           style={{
-            color: isOverLimit ? '#cf6a6a' : '#a78bfa',
-            fontWeight: 700,
+            color: isOverLimit ? '#EF4444' : '#F4F4F6',
+            fontWeight: 600,
             fontVariantNumeric: 'tabular-nums',
           }}
         >
@@ -1848,9 +2172,9 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
           style={{
             padding: '2px 7px',
             borderRadius: '2px',
-            border: `1px solid ${burnedCredits > 0 ? '#6b2b2b' : '#252236'}`,
-            background: burnedCredits > 0 ? 'rgba(207, 106, 106, 0.12)' : '#141022',
-            color: burnedCredits > 0 ? '#cf6a6a' : '#7d8681',
+            border: `1px solid ${burnedCredits > 0 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(255, 255, 255, 0.08)'}`,
+            background: burnedCredits > 0 ? 'rgba(239, 68, 68, 0.12)' : '#000000',
+            color: burnedCredits > 0 ? '#EF4444' : '#9CA3AF',
             fontVariantNumeric: 'tabular-nums',
           }}
         >
@@ -1859,92 +2183,82 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
       </div>
 
       <svg
-        viewBox="0 0 360 30"
+        viewBox="0 0 360 28"
         role="img"
         aria-label={`Social media leak gauge: ${safeMinutes} minutes used, ${safeLimit} minutes free limit, ${burnedCredits} credits burned`}
-        style={{ display: 'block', width: '100%', height: '30px' }}
+        style={{ display: 'block', width: '100%', height: '28px' }}
       >
         <title>Social Leak Threshold Gauge</title>
 
-        {/* Safe zone background */}
+        {/* Base track */}
         <rect
           x="1"
-          y="2"
-          width={(thresholdPct / 100) * 358}
-          height="12"
-          fill="#161420"
+          y="3"
+          width="358"
+          height="10"
+          rx="1"
+          fill="rgba(255, 255, 255, 0.04)"
         />
 
-        {/* Danger zone background */}
+        {/* Danger zone subtle tint past 20m */}
         <rect
           x={1 + (thresholdPct / 100) * 358}
-          y="2"
+          y="3"
           width={Math.max(0, 358 - (thresholdPct / 100) * 358)}
-          height="12"
-          fill="rgba(207, 106, 106, 0.08)"
+          height="10"
+          fill="rgba(239, 68, 68, 0.07)"
         />
 
-        {/* Safe violet fill 0..freeLimit */}
-        {safeFillPct > 0 && (
+        {/* Active bar: #A855F7 up to 20m, turning #EF4444 past 20m */}
+        {totalFillPct > 0 && (
           <rect
             x="1"
-            y="2"
-            width={(safeFillPct / 100) * 358}
-            height="12"
-            fill="#8b5cf6"
-            style={{ transition: 'width 200ms ease' }}
+            y="3"
+            width={(totalFillPct / 100) * 358}
+            height="10"
+            rx="1"
+            fill={isOverLimit ? '#EF4444' : '#A855F7'}
+            style={{ transition: 'width 200ms ease, fill 200ms ease' }}
           />
         )}
 
-        {/* Crimson overflow fill past freeLimit */}
-        {overFillPct > 0 && (
-          <rect
-            x={1 + (safeFillPct / 100) * 358}
-            y="2"
-            width={(overFillPct / 100) * 358}
-            height="12"
-            fill="#cf6a6a"
-            style={{ transition: 'width 200ms ease' }}
-          />
-        )}
-
-        {/* Outer gauge frame */}
+        {/* Hairline border */}
         <rect
           x="0.5"
-          y="1.5"
+          y="2.5"
           width="359"
-          height="13"
+          height="11"
           rx="1"
           fill="none"
-          stroke="#252236"
+          stroke="rgba(255, 255, 255, 0.08)"
           strokeWidth="1"
         />
 
-        {/* Threshold marker line */}
+        {/* Vertical #EF4444 danger threshold line at 20m */}
         <line
           x1={1 + (thresholdPct / 100) * 358}
           y1="0"
           x2={1 + (thresholdPct / 100) * 358}
-          y2="17"
-          stroke="#cca45a"
+          y2="16"
+          stroke="#EF4444"
           strokeWidth="1.5"
         />
 
         {/* Scale labels */}
-        <text x="1" y="27" textAnchor="start" fill="#7d8681" fontSize="9" fontFamily={HUD_MONO}>
+        <text x="1" y="25" textAnchor="start" fill="#52525B" fontSize="9" fontFamily={HUD_MONO}>
           0m
         </text>
         <text
           x={1 + (thresholdPct / 100) * 358}
-          y="27"
+          y="25"
           textAnchor="middle"
-          fill="#cca45a"
+          fill="#EF4444"
           fontSize="9"
           fontFamily={HUD_MONO}
         >
           {`${safeLimit}m`}
         </text>
-        <text x="359" y="27" textAnchor="end" fill="#7d8681" fontSize="9" fontFamily={HUD_MONO}>
+        <text x="359" y="25" textAnchor="end" fill="#52525B" fontSize="9" fontFamily={HUD_MONO}>
           {`${Math.round(scaleMax)}m`}
         </text>
       </svg>

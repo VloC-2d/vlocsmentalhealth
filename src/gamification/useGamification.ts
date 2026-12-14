@@ -67,10 +67,13 @@ import {
   ledgerToRow,
   mentalMathFromRow,
   mentalMathToRow,
+  parsePlayerRank,
   profileFromRow,
   profileToRow,
   readingNoteFromRow,
   readingNoteToRow,
+  shopRewardFromRow,
+  shopRewardToRow,
   skillNodeFromRow,
   skillNodeToRow,
   subjectFromRow,
@@ -92,6 +95,7 @@ import {
   type RpgMentalMathSessionRow,
   type RpgProfileRow,
   type RpgReadingNoteRow,
+  type RpgShopRewardRow,
   type RpgSkillNodeRow,
   type RpgWeeklyCycleRow,
 } from './supabaseMapper'
@@ -122,8 +126,10 @@ import type {
   IoaiDeliverable,
   IoaiDifficulty,
   MentalMathSession,
+  PlayerRank,
   ReadingNoteBlock,
   RpgProfile,
+  ShopReward,
   SkillNode,
 } from './types'
 import type { ZetamacConfig } from './zetamacEngine'
@@ -203,6 +209,7 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
     readingNotesRes,
     mentalMathSessionsRes,
     chessSessionsRes,
+    shopRewardsRes,
     docRes,
   ] = await Promise.all([
     supabase
@@ -311,6 +318,12 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       .limit(200)
       .returns<RpgChessSessionRow[]>(),
     supabase
+      .from('rpg_shop_rewards')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .returns<RpgShopRewardRow[]>(),
+    supabase
       .from('user_documents')
       .select('content')
       .eq('user_id', userId)
@@ -335,6 +348,7 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
     readingNotesRes,
     mentalMathSessionsRes,
     chessSessionsRes,
+    shopRewardsRes,
   ]) {
     if (res.error) throw new Error(res.error.message)
   }
@@ -401,6 +415,7 @@ async function loadCloudGamificationState(): Promise<{ state: GamificationState;
       readingNotes: (readingNotesRes.data ?? []).map(readingNoteFromRow),
       mentalMathSessions: (mentalMathSessionsRes.data ?? []).map(mentalMathFromRow),
       chessSessions: (chessSessionsRes.data ?? []).map(chessSessionFromRow),
+      shopRewards: (shopRewardsRes.data ?? []).map(shopRewardFromRow),
     },
   }
 }
@@ -426,6 +441,8 @@ interface CloudDelta {
   newReadingNote?: ReadingNoteBlock
   newMentalMathSession?: MentalMathSession
   newChessSession?: ChessTrainingSession
+  shopRewards?: ShopReward[]
+  deleteShopRewardId?: string
 }
 
 async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<void> {
@@ -577,6 +594,24 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
       .insert(chessSessionToRow(userId, delta.newChessSession))
     if (error) throw new Error(error.message)
   }
+
+  if (delta.shopRewards && delta.shopRewards.length > 0) {
+    const { error } = await supabase
+      .from('rpg_shop_rewards')
+      .upsert(delta.shopRewards.map((reward) => shopRewardToRow(userId, reward)), {
+        onConflict: 'id',
+      })
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.deleteShopRewardId) {
+    const { error } = await supabase
+      .from('rpg_shop_rewards')
+      .delete()
+      .eq('user_id', userId)
+      .eq('id', delta.deleteShopRewardId)
+    if (error) throw new Error(error.message)
+  }
 }
 
 function normalizeLocalState(raw: Partial<GamificationState> | null | undefined): GamificationState {
@@ -592,6 +627,7 @@ function normalizeLocalState(raw: Partial<GamificationState> | null | undefined)
       ? {
           ...seed.profile,
           ...raw.profile,
+          lastSeenRank: parsePlayerRank(raw.profile.lastSeenRank),
           chessComUsername: raw.profile.chessComUsername ?? '',
           lichessUsername: raw.profile.lichessUsername ?? '',
           chessSnapshot: raw.profile.chessSnapshot ?? null,
@@ -620,6 +656,7 @@ function normalizeLocalState(raw: Partial<GamificationState> | null | undefined)
     readingNotes: Array.isArray(raw.readingNotes) ? raw.readingNotes : [],
     mentalMathSessions: Array.isArray(raw.mentalMathSessions) ? raw.mentalMathSessions : [],
     chessSessions: Array.isArray(raw.chessSessions) ? raw.chessSessions : [],
+    shopRewards: Array.isArray(raw.shopRewards) ? raw.shopRewards : [],
   }
 }
 
@@ -2598,6 +2635,134 @@ export function useGamification() {
     [commitState],
   )
 
+  const createShopReward = useCallback(
+    async (input: { title: string; costCredits: number }) => {
+      const current = stateRef.current
+      const cleanTitle = input.title.trim()
+      if (!cleanTitle) throw new Error('Reward title is required')
+
+      const cleanCost = Math.round(input.costCredits)
+      if (!Number.isFinite(input.costCredits) || cleanCost <= 0) {
+        throw new Error('Reward cost must be a positive integer')
+      }
+
+      const nowIso = new Date().toISOString()
+      const reward: ShopReward = {
+        id: makeClientId('shop'),
+        title: cleanTitle,
+        costCredits: cleanCost,
+        createdAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        shopRewards: [reward, ...current.shopRewards],
+      }
+
+      await commitState(nextState, { shopRewards: [reward] })
+      return reward
+    },
+    [commitState],
+  )
+
+  const deleteShopReward = useCallback(
+    async (id: string) => {
+      const current = stateRef.current
+      const exists = current.shopRewards.some((r) => r.id === id)
+      if (!exists) return false
+
+      const nextState: GamificationState = {
+        ...current,
+        shopRewards: current.shopRewards.filter((r) => r.id !== id),
+      }
+
+      await commitState(nextState, { deleteShopRewardId: id })
+      return true
+    },
+    [commitState],
+  )
+
+  const purchaseShopReward = useCallback(
+    async (id: string) => {
+      const current = stateRef.current
+      const reward = current.shopRewards.find((r) => r.id === id)
+      if (!reward) throw new Error('Shop reward not found')
+
+      if (current.profile.creditsBalance < reward.costCredits) {
+        throw new Error(
+          `Insufficient credits: need ${reward.costCredits} cr, have ${current.profile.creditsBalance} cr`,
+        )
+      }
+
+      const nowIso = new Date().toISOString()
+      const date = toLocalIsoDate()
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance - reward.costCredits,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: -reward.costCredits,
+        kind: 'spend',
+        label: `Shop reward: ${reward.title}`,
+        meta: {
+          source: 'shop',
+          rewardId: reward.id,
+          description: reward.title,
+          costCredits: reward.costCredits,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        newLedger: [ledgerEntry],
+      })
+
+      return {
+        reward,
+        ledgerEntry,
+        creditsBalance: nextProfile.creditsBalance,
+      }
+    },
+    [commitState],
+  )
+
+  const acknowledgeRank = useCallback(
+    async (rank: PlayerRank) => {
+      const current = stateRef.current
+      if (current.profile.lastSeenRank === rank) {
+        return current.profile
+      }
+
+      const nowIso = new Date().toISOString()
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        lastSeenRank: rank,
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+      }
+
+      await commitState(nextState, { profile: nextProfile })
+      return nextProfile
+    },
+    [commitState],
+  )
+
   const derived = useMemo(() => {
     const now = new Date()
     const discipline14d = calculateDiscipline14d(state.checkins, state.ledger, now)
@@ -2669,6 +2834,10 @@ export function useGamification() {
     updateChessUsernames,
     syncChessAccounts,
     logChessTrainingSession,
+    createShopReward,
+    deleteShopReward,
+    purchaseShopReward,
+    acknowledgeRank,
     refresh: load,
   }
 }

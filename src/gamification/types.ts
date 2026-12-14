@@ -18,6 +18,15 @@ export type DayActivityType = 'gym' | 'club' | 'rest' | 'mobility' | 'mixed'
 
 export type BatteryTone = 'green' | 'yellow' | 'red'
 
+export type PlayerRank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S'
+
+export interface ShopReward {
+  id: string
+  title: string
+  costCredits: number
+  createdAt: string
+}
+
 export interface BatteryStatus {
   physical: number
   mental: number
@@ -86,6 +95,7 @@ export interface RpgProfile {
   physicalBattery: number
   mentalBattery: number
   lastClosedWeekKey: string | null
+  lastSeenRank?: PlayerRank | null
   chessComUsername?: string
   lichessUsername?: string
   chessSnapshot?: ChessSyncSnapshot | null
@@ -442,4 +452,5 @@ export interface GamificationState {
   readingNotes: ReadingNoteBlock[]
   mentalMathSessions: MentalMathSession[]
   chessSessions: ChessTrainingSession[]
+  shopRewards: ShopReward[]
 }

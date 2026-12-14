@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { AnatomicalScannerSvg } from './AnatomicalScannerSvg'
 import { calculateSocialLeakBurn } from './engine'
 import type { BodyState, BodyZone, DailyCheckin, DayActivityType } from './types'
 
@@ -13,9 +14,11 @@ export const BODY_ZONE_OPTIONS: ReadonlyArray<{ id: BodyZone; label: string }> =
   { id: 'hamstrings', label: 'Hamstrings' },
 ]
 
+const ZONE_LABEL_MAP = new Map(BODY_ZONE_OPTIONS.map((z) => [z.id, z.label]))
+
 const SLEEP_PRESETS: ReadonlyArray<{ label: string; hours: number }> = [
-  { label: '< 6h', hours: 5.5 },
-  { label: '6.5h', hours: 6.5 },
+  { label: '<5h', hours: 4.5 },
+  { label: '6h', hours: 6.0 },
   { label: '7h', hours: 7.0 },
   { label: '7.5h', hours: 7.5 },
   { label: '8h+', hours: 8.0 },
@@ -46,6 +49,7 @@ export interface NightSavePayload {
 export interface QuickCheckinModalProps {
   open: boolean
   mode: 'checkin' | 'night'
+  blocking?: boolean
   todayCheckin: DailyCheckin
   sleepStreakDays: number
   hasEarnedDayActivityToday: boolean
@@ -63,6 +67,7 @@ export interface QuickCheckinModalProps {
 export function QuickCheckinModal({
   open,
   mode,
+  blocking = false,
   todayCheckin,
   sleepStreakDays,
   hasEarnedDayActivityToday,
@@ -81,9 +86,15 @@ export function QuickCheckinModal({
   const [notes, setNotes] = useState<string>('')
   const [saving, setSaving] = useState<boolean>(false)
   const [formError, setFormError] = useState<string>('')
+  const morningSavingRef = useRef<boolean>(false)
+  const nightSavingRef = useRef<boolean>(false)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      morningSavingRef.current = false
+      nightSavingRef.current = false
+      return
+    }
     setSleepHoursStr(
       todayCheckin.sleepHours !== null ? String(todayCheckin.sleepHours) : '7.5',
     )
@@ -96,7 +107,9 @@ export function QuickCheckinModal({
     setNotes(todayCheckin.notes ?? '')
     setFormError('')
     setSaving(false)
-  }, [open, todayCheckin])
+    morningSavingRef.current = false
+    nightSavingRef.current = false
+  }, [open, todayCheckin.date, todayCheckin.updatedAt])
 
   useEffect(() => {
     if (!open) return
@@ -105,14 +118,19 @@ export function QuickCheckinModal({
         e.preventDefault()
         e.stopPropagation()
         e.stopImmediatePropagation()
-        onClose()
+        if (!blocking) {
+          onClose()
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [open, onClose])
+  }, [open, blocking, onClose])
 
   if (!open) return null
+
+  const effectiveMode: 'checkin' | 'night' = blocking ? 'checkin' : mode
+  const isInjuredCheckin = effectiveMode === 'checkin' && bodyState === 'injured'
 
   const parsedSleep = Number.parseFloat(sleepHoursStr)
   const validSleep = Number.isFinite(parsedSleep) && parsedSleep >= 0 && parsedSleep <= 24
@@ -132,16 +150,17 @@ export function QuickCheckinModal({
     if (formError) setFormError('')
   }
 
-  const handleMorningSubmit = async (e: React.FormEvent): Promise<void> => {
-    e.preventDefault()
+  const submitMorning = async (): Promise<void> => {
+    if (morningSavingRef.current) return
     if (!validSleep) {
       setFormError('Enter sleep hours between 0 and 24.')
       return
     }
     if (needsInjuryZone) {
-      setFormError('Select at least one injured body zone.')
+      setFormError('Select at least one injured body zone on the scanner.')
       return
     }
+    morningSavingRef.current = true
     setSaving(true)
     setFormError('')
     try {
@@ -153,12 +172,15 @@ export function QuickCheckinModal({
       onClose()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to save check-in.')
+    } finally {
+      morningSavingRef.current = false
       setSaving(false)
     }
   }
 
-  const handleNightSubmit = async (e: React.FormEvent): Promise<void> => {
-    e.preventDefault()
+  const submitNight = async (): Promise<void> => {
+    if (nightSavingRef.current) return
+    nightSavingRef.current = true
     setSaving(true)
     setFormError('')
     try {
@@ -179,6 +201,8 @@ export function QuickCheckinModal({
       onClose()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to close day.')
+    } finally {
+      nightSavingRef.current = false
       setSaving(false)
     }
   }
@@ -190,14 +214,14 @@ export function QuickCheckinModal({
     if (sleepHoursNum < 6) {
       return {
         tone: 'neg',
-        text: '< 6h · -15 Phys / -18 Ment · Injury Risk Alert',
+        text: '<6h · -15 Phys / -18 Ment · Injury Risk Alert',
       }
     }
     if (sleepHoursNum >= 7.5) {
       const streakNote = sleepStreakDays >= 2 ? ' · Streak Buff (+5/+5)' : ''
       return {
         tone: 'pos',
-        text: `>= 7.5h · +12 Phys / +15 Ment recovery${streakNote}`,
+        text: `>=7.5h · +12 Phys / +15 Ment recovery${streakNote}`,
       }
     }
     if (sleepHoursNum < 6.5) {
@@ -208,169 +232,228 @@ export function QuickCheckinModal({
 
   const preview = sleepPreview()
 
+  const modalSizeClass =
+    effectiveMode === 'night'
+      ? 'stats-modal--night'
+      : isInjuredCheckin
+        ? 'is-wide'
+        : 'is-compact'
+
   return (
     <div
       className="stats-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'checkin' ? '5s Morning Check-in' : 'Nightly Close'}
+      aria-label={effectiveMode === 'checkin' ? '5s Morning Check-in' : 'Nightly Close'}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (!blocking && e.target === e.currentTarget) {
+          onClose()
+        }
       }}
     >
-      <div className="stats-modal">
+      <div className={`stats-modal stats-checkin-modal ${modalSizeClass}`}>
         <div className="stats-modal__head">
-          <div className="stats-modal__tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'checkin'}
-              className={`stats-modal__tab${mode === 'checkin' ? ' is-active' : ''}`}
-              onClick={() => onSwitchMode('checkin')}
-            >
-              5s Check-in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'night'}
-              className={`stats-modal__tab${mode === 'night' ? ' is-active' : ''}`}
-              onClick={() => onSwitchMode('night')}
-            >
-              Night Close
-            </button>
+          <div className="stats-checkin-head-left">
+            {blocking ? (
+              <div className="stats-panel__title-wrap">
+                <span className="stats-panel__glyph" aria-hidden="true" />
+                <h2 className="stats-panel__title">5S CHECK-IN</h2>
+              </div>
+            ) : (
+              <div className="stats-modal__tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveMode === 'checkin'}
+                  className={`stats-modal__tab${effectiveMode === 'checkin' ? ' is-active' : ''}`}
+                  onClick={() => onSwitchMode('checkin')}
+                >
+                  5S CHECK-IN
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveMode === 'night'}
+                  className={`stats-modal__tab${effectiveMode === 'night' ? ' is-active' : ''}`}
+                  onClick={() => onSwitchMode('night')}
+                >
+                  NIGHT CLOSE
+                </button>
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            className="stats-btn stats-btn--ghost"
-            onClick={onClose}
-            aria-label="Close modal"
-          >
-            [ × ]
-          </button>
+
+          <div className="stats-checkin-head-right">
+            <span className={`stats-mono stats-checkin-tag${blocking ? ' is-required' : ''}`}>
+              {blocking ? 'REQUIRED DAILY CALIBRATION' : 'ESC TO CLOSE'}
+            </span>
+            {!blocking && (
+              <button
+                type="button"
+                className="stats-btn stats-btn--ghost stats-modal__close-btn"
+                onClick={onClose}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
 
-        {mode === 'checkin' ? (
-          <form className="stats-modal__body" onSubmit={handleMorningSubmit}>
-            <div className="stats-field">
-              <span className="stats-label">Sleep Hours</span>
-              <div className="stats-chip-row">
-                {SLEEP_PRESETS.map((preset) => {
-                  const active = validSleep && Math.abs(sleepHoursNum - preset.hours) < 0.01
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      className={`stats-chip${active ? ' is-active' : ''}`}
-                      onClick={() => {
-                        setSleepHoursStr(String(preset.hours))
-                        if (formError) setFormError('')
-                      }}
-                    >
-                      {preset.label}
-                    </button>
-                  )
-                })}
-                <input
-                  type="number"
-                  step="0.25"
-                  min="0"
-                  max="24"
-                  aria-label="Exact sleep hours"
-                  className="stats-input stats-input--compact"
-                  value={sleepHoursStr}
-                  onChange={(e) => {
-                    setSleepHoursStr(e.target.value)
-                    if (formError) setFormError('')
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="stats-field">
-              <span className="stats-label">Body State</span>
-              <div className="stats-chip-row">
-                {(['fresh', 'loaded', 'injured'] as const).map((st) => {
-                  const active = bodyState === st
-                  const extraCls =
-                    active && st === 'injured'
-                      ? ' is-danger'
-                      : active && st === 'loaded'
-                        ? ' is-warn'
-                        : active
-                          ? ' is-active'
-                          : ''
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      className={`stats-chip${extraCls}`}
-                      onClick={() => {
-                        setBodyState(st)
-                        if (formError) setFormError('')
-                      }}
-                    >
-                      {st === 'fresh' ? 'Fresh' : st === 'loaded' ? 'Loaded' : 'Injured'}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {bodyState === 'injured' && (
+        {effectiveMode === 'checkin' ? (
+          <form
+            noValidate
+            className={`stats-modal__body stats-checkin-layout${isInjuredCheckin ? ' is-wide' : ''}`}
+            onSubmit={(e) => {
+              e.preventDefault()
+              void submitMorning()
+            }}
+          >
+            <div className="stats-checkin-col-left">
               <div className="stats-field">
-                <span className="stats-label">Injured Body Zones (Required)</span>
+                <span className="stats-label">SLEEP HOURS</span>
                 <div className="stats-chip-row">
-                  {BODY_ZONE_OPTIONS.map((zone) => {
-                    const selected = injuredZones.includes(zone.id)
+                  {SLEEP_PRESETS.map((preset) => {
+                    const active = validSleep && Math.abs(sleepHoursNum - preset.hours) < 0.01
                     return (
                       <button
-                        key={zone.id}
+                        key={preset.label}
                         type="button"
-                        className={`stats-chip${selected ? ' is-danger' : ''}`}
-                        onClick={() => toggleZone(zone.id)}
+                        className={`stats-chip${active ? ' is-active' : ''}`}
+                        onClick={() => {
+                          setSleepHoursStr(String(preset.hours))
+                          if (formError) setFormError('')
+                        }}
                       >
-                        {zone.label}
+                        {preset.label}
+                      </button>
+                    )
+                  })}
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    max="24"
+                    aria-label="Exact sleep hours"
+                    className="stats-input stats-input--compact"
+                    value={sleepHoursStr}
+                    onChange={(e) => {
+                      setSleepHoursStr(e.target.value)
+                      if (formError) setFormError('')
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="stats-field">
+                <span className="stats-label">BODY STATUS</span>
+                <div className="stats-chip-row stats-body-status-row">
+                  {(['fresh', 'loaded', 'injured'] as const).map((st) => {
+                    const active = bodyState === st
+                    const extraCls =
+                      active && st === 'injured'
+                        ? ' is-danger'
+                        : active && st === 'loaded'
+                          ? ' is-warn'
+                          : active
+                            ? ' is-active'
+                            : ''
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        className={`stats-chip${extraCls}`}
+                        onClick={() => {
+                          setBodyState(st)
+                          if (formError) setFormError('')
+                        }}
+                      >
+                        {st === 'fresh' ? 'FRESH' : st === 'loaded' ? 'LOADED' : 'INJURED'}
                       </button>
                     )
                   })}
                 </div>
               </div>
+
+              {bodyState === 'injured' && (
+                <div className="stats-field">
+                  <span className="stats-label">AFFECTED ZONES</span>
+                  {injuredZones.length > 0 ? (
+                    <div className="stats-chip-row">
+                      {injuredZones.map((zone) => (
+                        <button
+                          key={zone}
+                          type="button"
+                          className="stats-chip is-danger stats-zone-removable"
+                          onClick={() => toggleZone(zone)}
+                          aria-label={`Remove ${ZONE_LABEL_MAP.get(zone) ?? zone}`}
+                        >
+                          <span>{ZONE_LABEL_MAP.get(zone) ?? zone}</span>
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="stats-preview-bar is-neg">
+                      Select affected joints on the Anatomical Scanner.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div
+                className={`stats-preview-bar${
+                  preview.tone === 'neg'
+                    ? ' is-neg'
+                    : preview.tone === 'warn'
+                      ? ' is-warn'
+                      : ''
+                }`}
+              >
+                {preview.text}
+              </div>
+
+              {formError && <div className="stats-preview-bar is-neg">{formError}</div>}
+
+              <div className="stats-checkin-submit-wrap">
+                <button
+                  type="button"
+                  className="stats-btn stats-btn--primary-violet stats-btn--full"
+                  disabled={saving || needsInjuryZone || !validSleep}
+                  onClick={() => void submitMorning()}
+                >
+                  {saving ? 'SAVING…' : '✓ SAVE CHECK-IN'}
+                </button>
+              </div>
+            </div>
+
+            {isInjuredCheckin && (
+              <div className="stats-checkin-col-right">
+                <div className="stats-scanner-box">
+                  <div className="stats-scanner-box__head">
+                    <span className="stats-label">ANATOMICAL SCANNER</span>
+                    <span className="stats-mono stats-scanner-count">
+                      {injuredZones.length > 0 ? `${injuredZones.length} FLAGGED` : 'TAP JOINTS'}
+                    </span>
+                  </div>
+                  <AnatomicalScannerSvg
+                    selectedZones={injuredZones}
+                    onToggleZone={toggleZone}
+                    compact
+                  />
+                </div>
+              </div>
             )}
-
-            <div
-              className={`stats-preview-bar${
-                preview.tone === 'neg'
-                  ? ' is-neg'
-                  : preview.tone === 'warn'
-                    ? ' is-warn'
-                    : ''
-              }`}
-            >
-              {preview.text}
-            </div>
-
-            {formError && <div className="stats-preview-bar is-neg">{formError}</div>}
-
-            <div className="stats-modal__footer">
-              <button
-                type="button"
-                className="stats-btn stats-btn--ghost"
-                onClick={onClose}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="stats-btn stats-btn--accent"
-                disabled={saving || needsInjuryZone || !validSleep}
-              >
-                {saving ? 'Saving…' : 'Save Check-in'}
-              </button>
-            </div>
           </form>
         ) : (
-          <form className="stats-modal__body" onSubmit={handleNightSubmit}>
+          <form
+            noValidate
+            className="stats-modal__body"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void submitNight()
+            }}
+          >
             <div className="stats-field">
               <span className="stats-label">Social Media Minutes (20 min free)</span>
               <div className="stats-inline-form">
@@ -475,9 +558,10 @@ export function QuickCheckinModal({
                 Cancel
               </button>
               <button
-                type="submit"
-                className="stats-btn stats-btn--accent"
+                type="button"
+                className="stats-btn stats-btn--primary-violet"
                 disabled={saving}
+                onClick={() => void submitNight()}
               >
                 {saving ? 'Closing…' : 'Close Day'}
               </button>

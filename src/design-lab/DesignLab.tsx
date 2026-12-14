@@ -1851,6 +1851,7 @@ export function DesignLab({
             setPracticeTab(tab)
             openSection('practice')
           }}
+          onOpenPlanning={() => openSection('planning')}
           calendarEvents={calendarFile.data.events}
           learningProgress={learningProgress.data}
           totalCurriculumLessons={curriculum?.totalLessons ?? 0}

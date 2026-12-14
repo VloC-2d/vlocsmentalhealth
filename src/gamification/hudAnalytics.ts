@@ -1,25 +1,34 @@
 // Pure deterministic analytics helpers for the Stats Tactical HUD (radar, 14d trend, 84d heatmap).
 
 import type { StatsSubView } from '../routes'
-import type { LearningProgressFile, TypingProgressFile } from '../types'
+import type {
+  CalendarEvent,
+  LearningProgressFile,
+  Task,
+  TypingProgressFile,
+} from '../types'
 import {
   addLocalDays,
   calculateDiscipline14d,
   computeAcademicSummary,
+  parseLocalIsoDate,
   toLocalIsoDate,
 } from './engine'
-import { countGymSessionsThisIsoWeek } from './physicalEngine'
+import { isEligibleTypingReward } from './mentalAgilityEngine'
 import type {
   AcademicSubject,
   ChessSyncSnapshot,
   ChessTrainingSession,
+  ClubSessionRecord,
   CreditLedgerEntry,
   DailyCheckin,
   EbookRecord,
+  ExamRecord,
   GymExercise,
   GymSessionRecord,
   IoaiDeliverable,
   MentalMathSession,
+  PlayerRank,
   ReadingNoteBlock,
   SkillNode,
   WeeklyCycleRecord,
@@ -44,6 +53,7 @@ export interface ComputeRadarAxesParams {
   skillNodes: SkillNode[]
   gymExercises: GymExercise[]
   gymSessions: GymSessionRecord[]
+  clubSessions?: ClubSessionRecord[]
   checkins: Record<string, DailyCheckin>
   ledger: CreditLedgerEntry[]
   ioaiDeliverables: IoaiDeliverable[]
@@ -65,7 +75,56 @@ export interface TrendDayPoint {
   disciplinePct: number | null
   creditsEarned: number
   creditsSpent: number
+  physicalBattery: number | null
+  mentalBattery: number | null
   hasData: boolean
+}
+
+export interface LiveRankSummary {
+  index: number
+  rank: PlayerRank
+  baseRank: PlayerRank
+  locked: boolean
+  lockReason: string | null
+}
+
+export interface ComputeDailyStreakParams {
+  checkins: Record<string, DailyCheckin>
+  ledger: CreditLedgerEntry[]
+  gymSessions: GymSessionRecord[]
+  chessSessions?: ChessTrainingSession[]
+  mentalMathSessions?: MentalMathSession[]
+  readingNotes?: ReadingNoteBlock[]
+  isDebtor: boolean
+  today?: string
+}
+
+export interface DailyStreakSummary {
+  days: number
+  completedToday: boolean
+  intensity: 'dim' | 'lit' | 'blazing'
+}
+
+export interface BuildNextQuestsParams {
+  calendarEvents?: CalendarEvent[]
+  planningTasks?: Task[]
+  exams: ExamRecord[]
+  today?: string
+}
+
+export interface NextQuestItem {
+  id: string
+  kind: 'exam' | 'task'
+  title: string
+  date: string | null
+  time?: string
+  daysLeft: number | null
+  badgeLabel: string
+  frozenCredits?: number
+  priority: 'high' | 'mid' | 'low'
+  target: 'academic' | 'planning'
+  subjectSlug?: string
+  examId?: string
 }
 
 export type HeatmapStatus = 'fail' | 'rest' | 'clean' | 'partial' | 'empty'
@@ -95,12 +154,78 @@ const MONTH_SHORT = [
   'Dec',
 ] as const
 
-const DAY_0_GAM_PR_BASELINE = 11
 const DAY_0_DISCIPLINE_BASELINE = 80
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const WORKOUT_DAY_TYPES = new Set(['gym', 'club', 'mobility', 'mixed'])
 
 function clampInt(value: number, min = 0, max = 100): number {
   if (!Number.isFinite(value)) return min
   return Math.max(min, Math.min(max, Math.round(value)))
+}
+
+function skillNodeProgressFraction(level: number): number {
+  if (level >= 3) return 1
+  if (level === 2) return 0.6
+  if (level === 1) return 0.25
+  return 0
+}
+
+function computePiecewiseAcademicScore(avg: number): number {
+  if (!Number.isFinite(avg) || avg <= 5) return 0
+  if (avg <= 9) return ((avg - 5) / 4) * 90
+  return 90 + (avg - 9) * 10
+}
+
+function countWorkoutDaysInWindow(params: {
+  startIso: string
+  endIso: string
+  gymSessions: GymSessionRecord[]
+  clubSessions: ClubSessionRecord[]
+  checkins: Record<string, DailyCheckin>
+  ledger: CreditLedgerEntry[]
+}): number {
+  const days = new Set<string>()
+  const inWindow = (dateIso: string): boolean =>
+    Boolean(dateIso && dateIso >= params.startIso && dateIso <= params.endIso)
+
+  for (const session of params.gymSessions) {
+    if (inWindow(session.date)) days.add(session.date)
+  }
+  for (const club of params.clubSessions) {
+    if (inWindow(club.date)) days.add(club.date)
+  }
+  for (const [dateIso, entry] of Object.entries(params.checkins)) {
+    if (!inWindow(dateIso)) continue
+    if ((entry.dayType && WORKOUT_DAY_TYPES.has(entry.dayType)) || entry.microMissionDone) {
+      days.add(dateIso)
+    }
+  }
+  for (const item of params.ledger) {
+    if (!inWindow(item.date)) continue
+    if (
+      item.kind === 'gym_session' ||
+      item.kind === 'club_gam' ||
+      item.kind === 'micro_mission'
+    ) {
+      days.add(item.date)
+    }
+  }
+
+  return days.size
+}
+
+function countReadingDaysInWindow(
+  checkins: Record<string, DailyCheckin>,
+  startIso: string,
+  endIso: string,
+): number {
+  let count = 0
+  for (const [dateIso, entry] of Object.entries(checkins)) {
+    if (dateIso >= startIso && dateIso <= endIso && entry.readingDone) {
+      count += 1
+    }
+  }
+  return count
 }
 
 function round2(value: number): number {
@@ -188,69 +313,81 @@ function filterCheckinsUpTo(
 export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint[] {
   const now = params.now ?? new Date()
   const todayIso = toLocalIsoDate(now)
+  const window14StartIso = toLocalIsoDate(addLocalDays(now, -13))
   const cutoffDate = addLocalDays(now, -30)
   const cutoffIso = toLocalIsoDate(cutoffDate)
+  const ghostWindow14StartIso = toLocalIsoDate(addLocalDays(cutoffDate, -13))
 
-  // 1. Academic
+  // 1. Academic (piecewise linear: 5.0->0, 9.0->90, 10.0->100)
   const academicAvg =
     params.subjects.length > 0 ? computeAcademicSummary(params.subjects).average : 0
-  const academicScore = clampInt((academicAvg / 9.0) * 100)
+  const academicScore =
+    params.subjects.length > 0 ? clampInt(computePiecewiseAcademicScore(academicAvg)) : 0
   const eval1Avg =
     params.subjects.length > 0
       ? params.subjects.reduce((sum, s) => sum + s.eval1Grade, 0) / params.subjects.length
       : 0
-  const academicGhost = params.subjects.length > 0 ? clampInt((eval1Avg / 9.0) * 100) : 0
+  const academicGhost =
+    params.subjects.length > 0 ? clampInt(computePiecewiseAcademicScore(eval1Avg)) : 0
 
-  // 2. GAM Physical
+  // 2. GAM Physical (70% weighted skill tree + 30% 14-day workout consistency vs 12/14d)
   const gamNodes = params.skillNodes.filter((n) => n.tree === 'gam')
-  const gamSkillPts =
+  const gamTreeNorm =
     gamNodes.length > 0
-      ? (gamNodes.reduce((sum, n) => sum + n.level, 0) / (gamNodes.length * 3)) * 50
+      ? gamNodes.reduce((sum, n) => sum + skillNodeProgressFraction(n.level), 0) / gamNodes.length
       : 0
-  const gymSessionsThisWeek = countGymSessionsThisIsoWeek(
-    params.gymSessions,
-    params.checkins,
-    now,
-  )
-  const gamAdherencePts = Math.min(1, gymSessionsThisWeek / 3) * 35
+  const clubSessions = params.clubSessions ?? []
+  const workoutDays14d = countWorkoutDaysInWindow({
+    startIso: window14StartIso,
+    endIso: todayIso,
+    gymSessions: params.gymSessions,
+    clubSessions,
+    checkins: params.checkins,
+    ledger: params.ledger,
+  })
+  const gamConsistencyNorm = Math.min(1, workoutDays14d / 12)
+  const gamScore = clampInt((gamTreeNorm * 0.7 + gamConsistencyNorm * 0.3) * 100)
   const prCount = params.gymExercises.filter(hasTrackedPr).length
-  const gamPrPts = Math.min(1, prCount / 15) * 15
-  const gamScore = clampInt(gamSkillPts + gamAdherencePts + gamPrPts)
 
   const historicalCheckins = filterCheckinsUpTo(params.checkins, cutoffIso)
   const historicalGymSessions = params.gymSessions.filter((s) => s.date <= cutoffIso)
-  const ghostGymSessions = countGymSessionsThisIsoWeek(
-    historicalGymSessions,
-    historicalCheckins,
-    cutoffDate,
-  )
-  const ghostAdherencePts = Math.min(1, ghostGymSessions / 3) * 35
-  const historicalPrCount = params.gymExercises.filter(
-    (ex) => hasTrackedPr(ex) && ex.updatedAt.slice(0, 10) <= cutoffIso,
-  ).length
-  const ghostPrCount =
-    historicalPrCount > 0
-      ? historicalPrCount
-      : params.gymExercises.length > 0
-        ? DAY_0_GAM_PR_BASELINE
-        : 0
-  const ghostPrPts = Math.min(1, ghostPrCount / 15) * 15
-  const gamGhost = clampInt(ghostAdherencePts + ghostPrPts)
+  const historicalClubSessions = clubSessions.filter((c) => c.date <= cutoffIso)
+  const historicalLedger = params.ledger.filter((entry) => entry.date <= cutoffIso)
+  const ghostWorkoutDays = countWorkoutDaysInWindow({
+    startIso: ghostWindow14StartIso,
+    endIso: cutoffIso,
+    gymSessions: historicalGymSessions,
+    clubSessions: historicalClubSessions,
+    checkins: historicalCheckins,
+    ledger: historicalLedger,
+  })
+  const gamGhost = clampInt(Math.min(1, ghostWorkoutDays / 12) * 30)
 
-  // 3. IOAI & ML
+  // 3. IOAI & ML (weighted skill tree progress blended with completed lessons & deliverables)
   const curriculumTotal =
     params.totalCurriculumLessons && params.totalCurriculumLessons > 0
       ? params.totalCurriculumLessons
       : 0
   const completedLessons = params.learningProgress?.completedLessons?.length ?? 0
-  const lessonRatio = curriculumTotal > 0 ? Math.min(1, completedLessons / curriculumTotal) : 0
+  const lessonRatio = curriculumTotal > 0 ? Math.min(1, completedLessons / curriculumTotal) : null
   const ioaiNodes = params.skillNodes.filter((n) => n.tree === 'ioai')
-  const ioaiSkillPts =
+  const ioaiTreeNorm =
     ioaiNodes.length > 0
-      ? (ioaiNodes.reduce((sum, n) => sum + n.level, 0) / (ioaiNodes.length * 3)) * 40
-      : 0
-  const deliverablesPts = Math.min(1, params.ioaiDeliverables.length / 5) * 20
-  const ioaiScore = clampInt(lessonRatio * 40 + ioaiSkillPts + deliverablesPts)
+      ? ioaiNodes.reduce((sum, n) => sum + skillNodeProgressFraction(n.level), 0) /
+        ioaiNodes.length
+      : null
+  const deliverablesNorm = Math.min(1, params.ioaiDeliverables.length / 5)
+
+  let ioaiScore = 0
+  if (ioaiTreeNorm !== null && lessonRatio !== null) {
+    ioaiScore = clampInt((ioaiTreeNorm * 0.4 + lessonRatio * 0.4 + deliverablesNorm * 0.2) * 100)
+  } else if (ioaiTreeNorm !== null) {
+    ioaiScore = clampInt((ioaiTreeNorm * 0.8 + deliverablesNorm * 0.2) * 100)
+  } else if (lessonRatio !== null) {
+    ioaiScore = clampInt((lessonRatio * 0.8 + deliverablesNorm * 0.2) * 100)
+  } else {
+    ioaiScore = clampInt(deliverablesNorm * 100)
+  }
 
   const historicalLessonsCompleted = Object.values(params.learningProgress?.lessons ?? {}).filter(
     (entry) =>
@@ -264,16 +401,34 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     (d) => (d.date || d.createdAt.slice(0, 10)) <= cutoffIso,
   ).length
   const ioaiGhost = clampInt(
-    ghostLessonRatio * 40 + Math.min(1, historicalDeliverables / 5) * 20,
+    (ghostLessonRatio * 0.4 + Math.min(1, historicalDeliverables / 5) * 0.2) * 100,
   )
 
-  // 4. Mental Agility (Typing + Zetamac + Chess)
-  const bestWpm = params.typingProgress?.bestWpm ?? 0
+  // 4. Mental Agility (average ONLY across active disciplines with recorded data)
+  const typingSessions = params.typingProgress?.sessions ?? []
+  const validTypingSessions = typingSessions.filter((s) => isEligibleTypingReward(s.accuracy))
+  const bestStoredWpm = params.typingProgress?.bestWpm ?? 0
+  const typingActive = typingSessions.length > 0 || bestStoredWpm > 0
+  const effectiveWpm =
+    validTypingSessions.length > 0
+      ? validTypingSessions.reduce((max, s) => Math.max(max, s.wpm), 0)
+      : Math.max(
+          bestStoredWpm,
+          typingSessions.reduce((max, s) => Math.max(max, s.wpm), 0),
+        )
+  const typingScore = Math.min(100, Math.max(0, (effectiveWpm / 100) * 100))
+
   const mentalSessions = params.mentalMathSessions ?? []
   const hasMentalMath = mentalSessions.length > 0
   const mathPr = hasMentalMath
     ? mentalSessions.reduce((max, s) => Math.max(max, s.score), 0)
     : 0
+  const mathAvg = hasMentalMath
+    ? mentalSessions.reduce((sum, s) => sum + s.score, 0) / mentalSessions.length
+    : 0
+  const mathBlended = mathPr * 0.6 + mathAvg * 0.4
+  const mathScore = Math.min(100, Math.max(0, (mathBlended / 55) * 100))
+
   const chessSessions = params.chessSessions ?? []
   const bestRapid = Math.max(
     params.chessSnapshot?.chessCom?.rapid ?? 0,
@@ -283,67 +438,82 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     params.chessSnapshot?.chessCom?.puzzles ?? 0,
     params.chessSnapshot?.lichess?.puzzles ?? 0,
   )
-  const hasChess = bestRapid > 0 || bestPuzzleRating > 0 || chessSessions.length > 0
-
-  const wpmNorm = Math.min(1, bestWpm / 80)
-  const mathNorm = Math.min(1, mathPr / 60)
-  const chessRatingNorm =
-    bestRapid > 0
-      ? Math.min(1, bestRapid / 1600)
-      : bestPuzzleRating > 0
-        ? Math.min(1, bestPuzzleRating / 1800)
-        : 0
-  const chessSessionNorm = Math.min(1, chessSessions.length / 5)
-  const chessNorm =
-    chessRatingNorm > 0
-      ? Math.min(1, chessRatingNorm * 0.75 + chessSessionNorm * 0.25)
-      : chessSessionNorm
-
-  const mentalScore = clampInt(
-    (hasMentalMath && hasChess
-      ? wpmNorm * 0.35 + mathNorm * 0.35 + chessNorm * 0.3
-      : hasMentalMath
-        ? wpmNorm * 0.5 + mathNorm * 0.5
-        : hasChess
-          ? wpmNorm * 0.5 + chessNorm * 0.5
-          : wpmNorm) * 100,
+  const bestBlitz = Math.max(
+    params.chessSnapshot?.chessCom?.blitz ?? 0,
+    params.chessSnapshot?.lichess?.blitz ?? 0,
   )
+  const bestChessElo =
+    bestRapid > 0 ? bestRapid : bestPuzzleRating > 0 ? bestPuzzleRating : bestBlitz > 0 ? bestBlitz : 0
+  const hasChess = bestChessElo > 0 || chessSessions.length > 0
+  const chessScore =
+    bestChessElo > 0
+      ? Math.max(0, Math.min(100, 20 + ((bestChessElo - 800) / 1000) * 80))
+      : Math.min(100, (chessSessions.length / 10) * 100)
 
-  const mentalParts = [`${Math.round(bestWpm)} WPM`]
-  if (hasMentalMath) mentalParts.push(`${mathPr} ZM`)
-  if (bestRapid > 0) {
-    mentalParts.push(`${bestRapid} Rapid`)
-  } else if (bestPuzzleRating > 0) {
-    mentalParts.push(`${bestPuzzleRating} Puz`)
-  } else if (chessSessions.length > 0) {
-    mentalParts.push(`${chessSessions.length} Chess`)
+  const activeMentalScores: number[] = []
+  const mentalParts: string[] = []
+  if (typingActive) {
+    activeMentalScores.push(typingScore)
+    mentalParts.push(`${Math.round(effectiveWpm)} WPM`)
   }
-  const mentalReadout = mentalParts.join(' · ')
+  if (hasMentalMath) {
+    activeMentalScores.push(mathScore)
+    mentalParts.push(`${mathPr} ZM`)
+  }
+  if (hasChess) {
+    activeMentalScores.push(chessScore)
+    if (bestRapid > 0) {
+      mentalParts.push(`${bestRapid} Rapid`)
+    } else if (bestPuzzleRating > 0) {
+      mentalParts.push(`${bestPuzzleRating} Puz`)
+    } else if (bestBlitz > 0) {
+      mentalParts.push(`${bestBlitz} Blitz`)
+    } else {
+      mentalParts.push(`${chessSessions.length} Chess`)
+    }
+  }
 
-  const ghostBestWpm = (params.typingProgress?.sessions ?? [])
-    .filter((s) => s.at.slice(0, 10) <= cutoffIso)
-    .reduce((max, s) => Math.max(max, s.wpm), 0)
-  const ghostMathPr = mentalSessions
-    .filter((s) => s.date <= cutoffIso)
-    .reduce((max, s) => Math.max(max, s.score), 0)
+  const mentalScore =
+    activeMentalScores.length > 0
+      ? clampInt(
+          activeMentalScores.reduce((sum, score) => sum + score, 0) / activeMentalScores.length,
+        )
+      : 0
+  const mentalReadout = mentalParts.length > 0 ? mentalParts.join(' · ') : 'No sessions yet'
+
+  const ghostTypingSessions = typingSessions.filter((s) => s.at.slice(0, 10) <= cutoffIso)
+  const ghostValidTyping = ghostTypingSessions.filter((s) => isEligibleTypingReward(s.accuracy))
+  const ghostBestWpm =
+    ghostValidTyping.length > 0
+      ? ghostValidTyping.reduce((max, s) => Math.max(max, s.wpm), 0)
+      : ghostTypingSessions.reduce((max, s) => Math.max(max, s.wpm), 0)
+  const ghostMathSessions = mentalSessions.filter((s) => s.date <= cutoffIso)
+  const ghostMathPr = ghostMathSessions.reduce((max, s) => Math.max(max, s.score), 0)
+  const ghostMathAvg =
+    ghostMathSessions.length > 0
+      ? ghostMathSessions.reduce((sum, s) => sum + s.score, 0) / ghostMathSessions.length
+      : 0
   const ghostChessCount = chessSessions.filter((s) => s.date <= cutoffIso).length
-  const ghostWpmNorm = Math.min(1, ghostBestWpm / 80)
-  const ghostMathNorm = Math.min(1, ghostMathPr / 60)
-  const ghostChessNorm = Math.min(1, ghostChessCount / 5)
-  const hasGhostMath = ghostMathPr > 0
-  const hasGhostChess = ghostChessCount > 0
-  const mentalGhost = clampInt(
-    (hasGhostMath && hasGhostChess
-      ? ghostWpmNorm * 0.35 + ghostMathNorm * 0.35 + ghostChessNorm * 0.3
-      : hasGhostMath
-        ? ghostWpmNorm * 0.5 + ghostMathNorm * 0.5
-        : hasGhostChess
-          ? ghostWpmNorm * 0.5 + ghostChessNorm * 0.5
-          : ghostWpmNorm) * 100,
-  )
+  const ghostMentalScores: number[] = []
+  if (ghostTypingSessions.length > 0) {
+    ghostMentalScores.push(Math.min(100, (ghostBestWpm / 100) * 100))
+  }
+  if (ghostMathSessions.length > 0) {
+    ghostMentalScores.push(Math.min(100, ((ghostMathPr * 0.6 + ghostMathAvg * 0.4) / 55) * 100))
+  }
+  if (ghostChessCount > 0) {
+    ghostMentalScores.push(Math.min(100, (ghostChessCount / 10) * 100))
+  }
+  const mentalGhost =
+    ghostMentalScores.length > 0
+      ? clampInt(
+          ghostMentalScores.reduce((sum, score) => sum + score, 0) / ghostMentalScores.length,
+        )
+      : 0
 
-  // 5. Library
-  const todayReadingPts = params.checkins[todayIso]?.readingDone ? 30 : 0
+  // 5. Library (50% 14-day reading consistency + 50% cumulative ebook progress & 3-block notes)
+  const readingDays14d = countReadingDaysInWindow(params.checkins, window14StartIso, todayIso)
+  const readingConsistencyNorm = Math.min(1, readingDays14d / 14)
   const avgEbookPct =
     params.ebooks.length > 0
       ? params.ebooks.reduce(
@@ -351,11 +521,18 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
           0,
         ) / params.ebooks.length
       : 0
+  const notesNorm = Math.min(1, params.readingNotes.length / 5)
+  const knowledgeDepthNorm = (avgEbookPct / 100) * 0.5 + notesNorm * 0.5
   const libraryScore = clampInt(
-    todayReadingPts + avgEbookPct * 0.4 + Math.min(1, params.readingNotes.length / 5) * 30,
+    (readingConsistencyNorm * 0.5 + knowledgeDepthNorm * 0.5) * 100,
   )
 
-  const ghostReadingPts = historicalCheckins[cutoffIso]?.readingDone ? 30 : 0
+  const ghostReadingDays = countReadingDaysInWindow(
+    historicalCheckins,
+    ghostWindow14StartIso,
+    cutoffIso,
+  )
+  const ghostReadingConsistencyNorm = Math.min(1, ghostReadingDays / 14)
   const historicalEbooks = params.ebooks.filter(
     (b) => b.updatedAt.slice(0, 10) <= cutoffIso,
   )
@@ -369,8 +546,10 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
   const historicalNotesCount = params.readingNotes.filter(
     (n) => (n.date || n.createdAt.slice(0, 10)) <= cutoffIso,
   ).length
+  const ghostNotesNorm = Math.min(1, historicalNotesCount / 5)
+  const ghostKnowledgeDepthNorm = (ghostAvgEbookPct / 100) * 0.5 + ghostNotesNorm * 0.5
   const libraryGhost = clampInt(
-    ghostReadingPts + ghostAvgEbookPct * 0.4 + Math.min(1, historicalNotesCount / 5) * 30,
+    (ghostReadingConsistencyNorm * 0.5 + ghostKnowledgeDepthNorm * 0.5) * 100,
   )
 
   // 6. Discipline
@@ -380,7 +559,7 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     ? clampInt(
         calculateDiscipline14d(
           historicalCheckins,
-          params.ledger.filter((entry) => entry.date <= cutoffIso),
+          historicalLedger,
           cutoffDate,
         ),
       )
@@ -390,7 +569,7 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     {
       key: 'academic',
       label: 'Academic',
-      shortLabel: 'ACAD',
+      shortLabel: 'Academic',
       score: academicScore,
       ghostScore: academicGhost,
       readout: `${academicAvg.toFixed(2)} / 9.0`,
@@ -399,10 +578,10 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     {
       key: 'gam',
       label: 'GAM Physical',
-      shortLabel: 'GAM',
+      shortLabel: 'GAM & Str',
       score: gamScore,
       ghostScore: gamGhost,
-      readout: `${prCount} PRs · ${gymSessionsThisWeek}/3 gym`,
+      readout: `${prCount} PRs · ${workoutDays14d}/14d`,
       targetTab: 'gam-tree',
     },
     {
@@ -417,7 +596,7 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     {
       key: 'mental',
       label: 'Mental Agility',
-      shortLabel: 'MENTAL',
+      shortLabel: 'Agility',
       score: mentalScore,
       ghostScore: mentalGhost,
       readout: mentalReadout,
@@ -426,16 +605,16 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     {
       key: 'library',
       label: 'Library',
-      shortLabel: 'LIB',
+      shortLabel: 'Library',
       score: libraryScore,
       ghostScore: libraryGhost,
-      readout: `${params.ebooks.length} books · ${params.readingNotes.length} notes`,
+      readout: `${readingDays14d}/14d · ${params.ebooks.length} books · ${params.readingNotes.length} notes`,
       targetTab: 'library',
     },
     {
       key: 'discipline',
       label: 'Discipline',
-      shortLabel: 'DISC',
+      shortLabel: 'Discipline',
       score: clampedDiscipline,
       ghostScore: disciplineGhost,
       readout: `${clampedDiscipline}%`,
@@ -478,6 +657,14 @@ export function computeTrend14d(
       disciplinePct: hasData && entry ? computeSingleDayDisciplineScore(entry) : null,
       creditsEarned: ledgerTotals?.earned ?? 0,
       creditsSpent: ledgerTotals?.spent ?? 0,
+      physicalBattery:
+        hasData && entry && Number.isFinite(entry.physicalBattery)
+          ? clampInt(entry.physicalBattery, 0, 100)
+          : null,
+      mentalBattery:
+        hasData && entry && Number.isFinite(entry.mentalBattery)
+          ? clampInt(entry.mentalBattery, 0, 100)
+          : null,
       hasData,
     })
   }
@@ -584,4 +771,305 @@ export function computeConsistencyHeatmap(
   }
 
   return cells
+}
+
+const RANK_TIERS: readonly PlayerRank[] = ['E', 'D', 'C', 'B', 'A', 'S']
+
+function rankToTierIndex(rank: PlayerRank): number {
+  const idx = RANK_TIERS.indexOf(rank)
+  return idx >= 0 ? idx : 0
+}
+
+/**
+ * Computes the live Player Rank (E..S) from the 6 radar axis scores with anti-cheese demotion/cap.
+ */
+export function computeLiveRank(params: {
+  axes: RadarAxisPoint[]
+  isDebtor: boolean
+  discipline14d: number
+}): LiveRankSummary {
+  const avg =
+    params.axes.length > 0
+      ? params.axes.reduce((sum, axis) => sum + axis.score, 0) / params.axes.length
+      : 0
+  const index = Math.round(avg * 10) / 10
+
+  let baseRank: PlayerRank = 'E'
+  if (index >= 88) baseRank = 'S'
+  else if (index >= 75) baseRank = 'A'
+  else if (index >= 60) baseRank = 'B'
+  else if (index >= 45) baseRank = 'C'
+  else if (index >= 30) baseRank = 'D'
+
+  const lowDiscipline = params.discipline14d < 50
+  const locked = Boolean(params.isDebtor || lowDiscipline)
+
+  let lockReason: string | null = null
+  if (params.isDebtor && lowDiscipline) {
+    lockReason = 'Debtor status & 14d discipline < 50%'
+  } else if (params.isDebtor) {
+    lockReason = 'Active quota debt (Debtor status)'
+  } else if (lowDiscipline) {
+    lockReason = '14d discipline below 50%'
+  }
+
+  let rank: PlayerRank = baseRank
+  if (locked) {
+    const demotedIndex = Math.max(0, rankToTierIndex(baseRank) - 1)
+    const cappedIndex = Math.min(demotedIndex, rankToTierIndex('C'))
+    rank = RANK_TIERS[cappedIndex] ?? 'E'
+  }
+
+  return {
+    index,
+    rank,
+    baseRank,
+    locked,
+    lockReason,
+  }
+}
+
+/**
+ * Chess.com-style daily streak: requires morning check-in (sleep + bodyState) plus >=1 verified action.
+ * If today is not yet completed, preserves the streak ending yesterday at 'dim' intensity until midnight.
+ */
+export function computeDailyStreak(params: ComputeDailyStreakParams): DailyStreakSummary {
+  if (params.isDebtor) {
+    return { days: 0, completedToday: false, intensity: 'dim' }
+  }
+
+  const todayIso = params.today ?? toLocalIsoDate()
+  const actionDates = new Set<string>()
+
+  for (const entry of params.ledger) {
+    if (!entry.date) continue
+    const kindStr = entry.kind as string
+    const frozenDelta =
+      typeof entry.meta?.frozenDelta === 'number' ? entry.meta.frozenDelta : 0
+    if (
+      entry.amount > 0 ||
+      entry.kind === 'earn' ||
+      kindStr === 'exam_frozen' ||
+      (entry.kind === 'collateral' && frozenDelta > 0) ||
+      entry.kind === 'mental_math' ||
+      entry.kind === 'typing' ||
+      entry.kind === 'chess_training'
+    ) {
+      actionDates.add(entry.date)
+    }
+  }
+
+  for (const [dateIso, checkin] of Object.entries(params.checkins)) {
+    if (
+      checkin.readingDone ||
+      (checkin.dayType && WORKOUT_DAY_TYPES.has(checkin.dayType))
+    ) {
+      actionDates.add(dateIso)
+    }
+  }
+
+  for (const session of params.gymSessions) {
+    if (session.date) actionDates.add(session.date)
+  }
+  for (const session of params.chessSessions ?? []) {
+    const d = session.date || session.createdAt.slice(0, 10)
+    if (d) actionDates.add(d)
+  }
+  for (const session of params.mentalMathSessions ?? []) {
+    const d = session.date || session.createdAt.slice(0, 10)
+    if (d) actionDates.add(d)
+  }
+  for (const note of params.readingNotes ?? []) {
+    const d = note.date || note.createdAt.slice(0, 10)
+    if (d) actionDates.add(d)
+  }
+
+  const qualifiesDay = (dateIso: string): boolean => {
+    const chk = params.checkins[dateIso]
+    if (!chk || chk.sleepHours === null || chk.bodyState === null) {
+      return false
+    }
+    return actionDates.has(dateIso)
+  }
+
+  const completedToday = qualifiesDay(todayIso)
+  let cursor = completedToday
+    ? parseLocalIsoDate(todayIso)
+    : addLocalDays(parseLocalIsoDate(todayIso), -1)
+
+  let days = 0
+  for (let i = 0; i < 3650; i += 1) {
+    const iso = toLocalIsoDate(cursor)
+    if (!qualifiesDay(iso)) break
+    days += 1
+    cursor = addLocalDays(cursor, -1)
+  }
+
+  const intensity: DailyStreakSummary['intensity'] = completedToday
+    ? days >= 7
+      ? 'blazing'
+      : 'lit'
+    : 'dim'
+
+  return { days, completedToday, intensity }
+}
+
+function diffLocalDays(targetIso: string, todayIso: string): number {
+  const targetMs = parseLocalIsoDate(targetIso).getTime()
+  const todayMs = parseLocalIsoDate(todayIso).getTime()
+  return Math.round((targetMs - todayMs) / 86_400_000)
+}
+
+const PRIORITY_WEIGHT: Record<'high' | 'mid' | 'low', number> = {
+  high: 0,
+  mid: 1,
+  low: 2,
+}
+
+function compareQuests(a: NextQuestItem, b: NextQuestItem): number {
+  const aDays = a.daysLeft ?? 9999
+  const bDays = b.daysLeft ?? 9999
+  if (aDays !== bDays) return aDays - bDays
+
+  if (a.kind !== b.kind) return a.kind === 'exam' ? -1 : 1
+
+  const pDiff = PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority]
+  if (pDiff !== 0) return pDiff
+
+  return a.title.localeCompare(b.title)
+}
+
+/**
+ * Builds the top-4 prioritized Next Quests combining pending exams (deduplicated against
+ * calendarEvents via `linkedExamId`) and incomplete planning tasks.
+ * Reserves up to 2 slots for upcoming exams within 14 days so same-day tasks never crowd them out.
+ */
+export function buildNextQuests(params: BuildNextQuestsParams): NextQuestItem[] {
+  const todayIso = params.today ?? toLocalIsoDate()
+  const calendarEvents = params.calendarEvents ?? []
+  const planningTasks = params.planningTasks ?? []
+
+  const examItems: NextQuestItem[] = []
+  const taskItems: NextQuestItem[] = []
+  const matchedEventIds = new Set<string>()
+  const settledOrPastExamIds = new Set<string>()
+
+  for (const exam of params.exams) {
+    if (exam.grade !== null || exam.settledAt !== null) {
+      settledOrPastExamIds.add(exam.id)
+    }
+  }
+
+  for (const exam of params.exams) {
+    if (exam.grade !== null || exam.settledAt !== null) continue
+    if (!ISO_DATE_RE.test(exam.examDate) || exam.examDate < todayIso) continue
+
+    const linkedEvent =
+      calendarEvents.find((ev) => ev.linkedExamId === exam.id) ??
+      calendarEvents.find(
+        (ev) =>
+          ev.kind === 'exam' &&
+          !matchedEventIds.has(ev.id) &&
+          ev.date === exam.examDate &&
+          ev.title.trim().toLowerCase() === exam.title.trim().toLowerCase(),
+      )
+
+    if (linkedEvent) {
+      matchedEventIds.add(linkedEvent.id)
+    }
+
+    const daysLeft = diffLocalDays(exam.examDate, todayIso)
+    const badgeLabel = daysLeft === 0 ? 'EXAM · TODAY' : `EXAM · ${daysLeft}D`
+    const priority: NextQuestItem['priority'] =
+      daysLeft <= 3 ? 'high' : daysLeft <= 7 ? 'mid' : 'low'
+
+    examItems.push({
+      id: `quest-exam-${exam.id}`,
+      kind: 'exam',
+      title: linkedEvent?.title?.trim() || exam.title,
+      date: exam.examDate,
+      time: linkedEvent?.time,
+      daysLeft,
+      badgeLabel,
+      frozenCredits: exam.frozenCredits,
+      priority,
+      target: 'academic',
+      subjectSlug: exam.subjectSlug,
+      examId: exam.id,
+    })
+  }
+
+  for (const ev of calendarEvents) {
+    if (ev.kind !== 'exam') continue
+    if (matchedEventIds.has(ev.id)) continue
+    if (ev.linkedExamId && settledOrPastExamIds.has(ev.linkedExamId)) continue
+    if (!ISO_DATE_RE.test(ev.date) || ev.date < todayIso) continue
+
+    const daysLeft = diffLocalDays(ev.date, todayIso)
+    const badgeLabel = daysLeft === 0 ? 'EXAM · TODAY' : `EXAM · ${daysLeft}D`
+    const priority: NextQuestItem['priority'] =
+      daysLeft <= 3 ? 'high' : daysLeft <= 7 ? 'mid' : 'low'
+
+    examItems.push({
+      id: `quest-cal-${ev.id}`,
+      kind: 'exam',
+      title: ev.title,
+      date: ev.date,
+      time: ev.time,
+      daysLeft,
+      badgeLabel,
+      priority,
+      target: 'academic',
+      subjectSlug: ev.subjectSlug,
+      examId: ev.linkedExamId,
+    })
+  }
+
+  for (const task of planningTasks) {
+    if (task.done) continue
+
+    const rawDate = ISO_DATE_RE.test(task.date)
+      ? task.date
+      : task.deadline && ISO_DATE_RE.test(task.deadline)
+        ? task.deadline
+        : null
+    const daysLeft = rawDate ? diffLocalDays(rawDate, todayIso) : null
+
+    let badgeLabel = 'TASK'
+    if (daysLeft !== null) {
+      if (daysLeft < 0) badgeLabel = 'OVERDUE'
+      else if (daysLeft === 0) badgeLabel = 'TODAY'
+      else badgeLabel = `IN ${daysLeft}D`
+    }
+
+    taskItems.push({
+      id: `quest-task-${task.id}`,
+      kind: 'task',
+      title: task.title,
+      date: rawDate,
+      time: task.time,
+      daysLeft,
+      badgeLabel,
+      priority: task.priority ?? 'mid',
+      target: 'planning',
+    })
+  }
+
+  examItems.sort(compareQuests)
+  taskItems.sort(compareQuests)
+
+  const reservedExams = examItems
+    .filter((item) => item.daysLeft !== null && item.daysLeft <= 14)
+    .slice(0, 2)
+  const reservedExamIds = new Set(reservedExams.map((item) => item.id))
+  const chosenTasks = taskItems.slice(0, 4 - reservedExams.length)
+  const leftoverSlots = 4 - reservedExams.length - chosenTasks.length
+  const extraExams =
+    leftoverSlots > 0
+      ? examItems.filter((item) => !reservedExamIds.has(item.id)).slice(0, leftoverSlots)
+      : []
+
+  return [...reservedExams, ...chosenTasks, ...extraExams]
+    .sort(compareQuests)
+    .slice(0, 4)
 }

@@ -28,8 +28,10 @@ import type {
   IoaiDeliverable,
   IoaiDifficulty,
   MentalMathSession,
+  PlayerRank,
   ReadingNoteBlock,
   RpgProfile,
+  ShopReward,
   SkillNode,
   WeeklyCycleRecord,
 } from './types'
@@ -49,6 +51,7 @@ export interface RpgProfileRow {
   physical_battery: number
   mental_battery: number
   last_closed_week_key: string | null
+  last_seen_rank?: string | null
   chess_com_username?: string | null
   lichess_username?: string | null
   chess_snapshot?: ChessSyncSnapshot | Record<string, unknown> | null
@@ -281,10 +284,24 @@ export interface RpgChessSessionRow {
   credits_awarded: number
 }
 
+export interface RpgShopRewardRow {
+  id: string
+  user_id: string
+  title: string
+  cost_credits: number
+  created_at: string
+}
+
 const num = (v: number | string | null | undefined, fallback = 0): number => {
   if (v === null || v === undefined) return fallback
   const n = typeof v === 'number' ? v : Number(v)
   return Number.isFinite(n) ? n : fallback
+}
+
+const VALID_PLAYER_RANKS: ReadonlySet<string> = new Set<PlayerRank>(['E', 'D', 'C', 'B', 'A', 'S'])
+
+export function parsePlayerRank(raw: unknown): PlayerRank | null {
+  return typeof raw === 'string' && VALID_PLAYER_RANKS.has(raw) ? (raw as PlayerRank) : null
 }
 
 function parseChessSnapshot(raw: unknown): ChessSyncSnapshot | null {
@@ -317,6 +334,7 @@ export function profileFromRow(row: RpgProfileRow): RpgProfile {
     physicalBattery: row.physical_battery,
     mentalBattery: row.mental_battery,
     lastClosedWeekKey: row.last_closed_week_key,
+    lastSeenRank: parsePlayerRank(row.last_seen_rank),
     chessComUsername: row.chess_com_username ?? '',
     lichessUsername: row.lichess_username ?? '',
     chessSnapshot: parseChessSnapshot(row.chess_snapshot),
@@ -340,6 +358,7 @@ export function profileToRow(userId: string, p: RpgProfile): RpgProfileRow {
     physical_battery: p.physicalBattery,
     mental_battery: p.mentalBattery,
     last_closed_week_key: p.lastClosedWeekKey,
+    last_seen_rank: p.lastSeenRank ?? null,
     chess_com_username: p.chessComUsername?.trim() || null,
     lichess_username: p.lichessUsername?.trim() || null,
     chess_snapshot: p.chessSnapshot ?? {},
@@ -868,5 +887,24 @@ export function chessSessionToRow(userId: string, s: ChessTrainingSession): RpgC
     puzzles_solved: s.puzzlesSolved,
     notes: s.notes,
     credits_awarded: s.creditsAwarded,
+  }
+}
+
+export function shopRewardFromRow(row: RpgShopRewardRow): ShopReward {
+  return {
+    id: row.id,
+    title: row.title,
+    costCredits: Math.max(1, Math.round(num(row.cost_credits, 1))),
+    createdAt: row.created_at,
+  }
+}
+
+export function shopRewardToRow(userId: string, reward: ShopReward): RpgShopRewardRow {
+  return {
+    id: reward.id,
+    user_id: userId,
+    title: reward.title,
+    cost_credits: Math.max(1, Math.round(reward.costCredits)),
+    created_at: reward.createdAt,
   }
 }

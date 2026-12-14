@@ -26,6 +26,7 @@ create table if not exists public.rpg_profiles (
   physical_battery integer not null default 85,
   mental_battery integer not null default 85,
   last_closed_week_key text null,
+  last_seen_rank text null,
   chess_com_username text null,
   lichess_username text null,
   chess_snapshot jsonb not null default '{}'::jsonb,
@@ -33,6 +34,8 @@ create table if not exists public.rpg_profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.rpg_profiles
+  add column if not exists last_seen_rank text;
 alter table public.rpg_profiles
   add column if not exists chess_com_username text;
 alter table public.rpg_profiles
@@ -577,6 +580,28 @@ create policy "Users can manage their own rpg_chess_sessions"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- 18. Custom Shop Rewards
+create table if not exists public.rpg_shop_rewards (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  cost_credits integer not null check (cost_credits > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_rpg_shop_rewards_user_created
+  on public.rpg_shop_rewards (user_id, created_at desc);
+
+alter table public.rpg_shop_rewards enable row level security;
+
+drop policy if exists "Users can manage their own rpg_shop_rewards" on public.rpg_shop_rewards;
+create policy "Users can manage their own rpg_shop_rewards"
+  on public.rpg_shop_rewards
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
 -- Grants
 grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_profiles to authenticated, service_role;
@@ -596,5 +621,6 @@ grant select, insert, update, delete on table public.rpg_ebooks to authenticated
 grant select, insert, update, delete on table public.rpg_reading_notes to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_mental_math_sessions to authenticated, service_role;
 grant select, insert, update, delete on table public.rpg_chess_sessions to authenticated, service_role;
+grant select, insert, update, delete on table public.rpg_shop_rewards to authenticated, service_role;
 
 notify pgrst, 'reload schema';
