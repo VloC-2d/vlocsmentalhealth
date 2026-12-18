@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { formatTimerClock, useGlobalTimer } from '../lib/GlobalTimerContext'
 import { parseLocalIsoDate, toLocalIsoDate } from './engine'
 import {
   calculateGymSessionCredits,
@@ -57,13 +58,6 @@ interface DraftExerciseBlock {
   sets: DraftSetRow[]
 }
 
-interface RestTimerState {
-  exerciseName: string
-  remainingSec: number
-  totalSec: number
-  running: boolean
-}
-
 type TierFilter = 'ALL' | GymTier
 
 const ZONE_LABEL_MAP = new Map(BODY_ZONE_OPTIONS.map((z) => [z.id, z.label]))
@@ -77,13 +71,6 @@ const METRIC_TAG_MAP: Record<GymMetricType, string> = {
 
 function makeDraftUid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-}
-
-function formatDurationMmSs(totalSec: number): string {
-  const safe = Math.max(0, Math.floor(totalSec))
-  const mins = Math.floor(safe / 60)
-  const secs = safe % 60
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
 function parseSetRowToLog(
@@ -146,35 +133,6 @@ function createEmptySetRow(): DraftSetRow {
   }
 }
 
-function playRestCompleteBeep(): void {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!AudioCtx) return
-    const ctx = new AudioCtx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(880, ctx.currentTime)
-    gain.gain.setValueAtTime(0.05, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18)
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.18)
-    window.setTimeout(() => {
-      try {
-        void ctx.close()
-      } catch {
-        // Ignore AudioContext close error
-      }
-    }, 300)
-  } catch {
-    // Ignore Web Audio API errors in restricted environments
-  }
-}
-
 export function LiveGymLogger({
   gymExercises,
   gymSessions,
@@ -195,8 +153,9 @@ export function LiveGymLogger({
   const [savedBanner, setSavedBanner] = useState<string>('')
   const [sessionError, setSessionError] = useState<string>('')
 
-  // Rest timer state
-  const [restTimer, setRestTimer] = useState<RestTimerState | null>(null)
+  // Global wall-clock rest timer (persists across module/tab switches)
+  const { gymRestTimer } = useGlobalTimer()
+  const restTimer = gymRestTimer.active
   const customDetailsRef = useRef<HTMLDetailsElement | null>(null)
 
   // Exercise picker state
@@ -226,43 +185,9 @@ export function LiveGymLogger({
     return () => window.clearInterval(id)
   }, [draftBlocks.length])
 
-  // Rest timer countdown
-  useEffect(() => {
-    if (!restTimer || !restTimer.running || restTimer.remainingSec <= 0) return
-    const id = window.setInterval(() => {
-      setRestTimer((prev) => {
-        if (!prev || !prev.running) return prev
-        if (prev.remainingSec <= 1) {
-          playRestCompleteBeep()
-          return null
-        }
-        return { ...prev, remainingSec: prev.remainingSec - 1 }
-      })
-    }, 1000)
-    return () => window.clearInterval(id)
-  }, [restTimer?.running, restTimer !== null])
-
   const startRestTimer = (exercise: GymExercise): void => {
     const sec = Math.max(15, Math.round(exercise.defaultRestSec || 90))
-    setRestTimer({
-      exerciseName: exercise.name,
-      remainingSec: sec,
-      totalSec: sec,
-      running: true,
-    })
-  }
-
-  const adjustRestTimer = (deltaSec: number): void => {
-    setRestTimer((prev) => {
-      if (!prev) return null
-      const nextRemaining = Math.max(0, prev.remainingSec + deltaSec)
-      if (nextRemaining <= 0) return null
-      return {
-        ...prev,
-        remainingSec: nextRemaining,
-        totalSec: Math.max(prev.totalSec, nextRemaining),
-      }
-    })
+    gymRestTimer.startRest(exercise.name, sec)
   }
 
   const gymSessionsThisWeekBefore = useMemo(() => {
@@ -456,7 +381,7 @@ export function LiveGymLogger({
     setSessionNote('')
     setElapsedSec(0)
     setStartedAt(new Date().toISOString())
-    setRestTimer(null)
+    gymRestTimer.clearRest()
     setSessionError('')
     setSavedBanner('')
   }
@@ -492,7 +417,7 @@ export function LiveGymLogger({
       setSessionNote('')
       setElapsedSec(0)
       setStartedAt(new Date().toISOString())
-      setRestTimer(null)
+      gymRestTimer.clearRest()
     } catch (err) {
       setSessionError(err instanceof Error ? err.message : 'Failed to save gym session.')
     } finally {
@@ -543,7 +468,7 @@ export function LiveGymLogger({
           <div className="stats-rest-bar__left">
             <span className="stats-pill stats-pill--healthy">REST</span>
             <span className="stats-rest-bar__time">
-              {formatDurationMmSs(restTimer.remainingSec)}
+              {formatTimerClock(restTimer.remainingSec)}
             </span>
             <span className="stats-rest-bar__ex">{restTimer.exerciseName}</span>
           </div>
@@ -551,32 +476,28 @@ export function LiveGymLogger({
             <button
               type="button"
               className="stats-btn stats-btn--ghost"
-              onClick={() =>
-                setRestTimer((prev) =>
-                  prev ? { ...prev, running: !prev.running } : null,
-                )
-              }
+              onClick={gymRestTimer.toggleRest}
             >
               {restTimer.running ? 'Pause' : 'Resume'}
             </button>
             <button
               type="button"
               className="stats-btn"
-              onClick={() => adjustRestTimer(-15)}
+              onClick={() => gymRestTimer.adjustRest(-15)}
             >
               -15s
             </button>
             <button
               type="button"
               className="stats-btn"
-              onClick={() => adjustRestTimer(15)}
+              onClick={() => gymRestTimer.adjustRest(15)}
             >
               +15s
             </button>
             <button
               type="button"
               className="stats-btn stats-btn--warn"
-              onClick={() => setRestTimer(null)}
+              onClick={gymRestTimer.clearRest}
             >
               Skip
             </button>
@@ -593,7 +514,7 @@ export function LiveGymLogger({
           </div>
           <div className="stats-panel__head-right">
             <span className="stats-pill">
-              Time · {formatDurationMmSs(elapsedSec)}
+              Time · {formatTimerClock(elapsedSec)}
             </span>
             <button
               type="button"

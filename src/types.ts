@@ -438,7 +438,17 @@ export interface ProjectsFile {
   projects: ProjectItem[]
 }
 
-export type OlympiadDrillArea = 'math' | 'ioai' | 'physics' | 'algorithms'
+export type OlympiadDrillArea =
+  | 'ioai'
+  | 'algorithms'
+  | 'math'
+  | 'physics'
+  | 'drawing'
+  | 'philosophy'
+  | 'history'
+  | 'spanish'
+  | 'english'
+  | 'cs'
 export type OlympiadDrillStatus = 'planned' | 'practicing' | 'solved'
 
 export interface OlympiadDrillItem {
@@ -450,11 +460,43 @@ export interface OlympiadDrillItem {
   difficulty: 'easy' | 'medium' | 'hard'
   notes: string
   date: string
+  examId?: string | null
+  examTitle?: string | null
 }
 
 /** Olympiad practice drills log stored in `practice/olympiad-drills.json`. */
 export interface OlympiadDrillsFile {
   drills: OlympiadDrillItem[]
+}
+
+export interface ChessDojoCoordsRecord {
+  id: string
+  date: string
+  createdAt: string
+  durationSec: 30 | 60
+  score: number
+  mistakes: number
+  accuracy: number
+  creditsAwarded: number
+}
+
+export interface ChessDojoMistakeItem {
+  puzzleId: string
+  failedAt: string
+  attempts: number
+}
+
+/** Chess Dojo tactical & endgame persistence stored in `practice/chess-dojo.json`. */
+export interface ChessDojoFile {
+  solvedPuzzleIds: string[]
+  dailyPuzzleSolvedDate: string | null
+  mistakeQueue: ChessDojoMistakeItem[]
+  coordsBest30: number
+  coordsBest60: number
+  coordsHistory: ChessDojoCoordsRecord[]
+  endgamesWon: Record<string, number>
+  totalPuzzlesSolved: number
+  totalPuzzlesAttempted: number
 }
 
 export type WhiteboardTool = 'pen' | 'line' | 'vector' | 'circle' | 'rect' | 'eraser'
@@ -484,3 +526,53 @@ export interface WhiteboardFile {
   activeBoardId: string
   boards: WhiteboardBoard[]
 }
+
+export type PauSubjectKey =
+  | 'physics'
+  | 'drawing'
+  | 'math'
+  | 'philosophy'
+  | 'history'
+  | 'spanish'
+  | 'english'
+  | 'cs'
+
+export type PauExerciseStatus = 'pending' | 'clean' | 'doubts' | 'failed'
+
+export interface PauExercisePart {
+  label: string
+  points: number
+  textLatex: string
+}
+
+export interface PauLabPreset {
+  module: string
+  params: Record<string, number | string | boolean>
+}
+
+export interface PauExercise {
+  id: string
+  subject: PauSubjectKey
+  block: string
+  year?: string
+  linkedExamId?: string | null
+  statementLatex: string
+  parts: PauExercisePart[]
+  solutionLatex: string
+  rubricNotes?: string
+  labPreset?: PauLabPreset | null
+  status: PauExerciseStatus
+  mistakeNote?: string
+  elapsedSeconds?: number
+  completedAt?: string | null
+  creditedExamId?: string | null
+  creditedMinutes?: number
+  createdAt: string
+}
+
+/** PAU exercises bank stored in `study/pau-exercises.json`. */
+export interface PauExercisesFile {
+  exercises: PauExercise[]
+}
+
+export type { DihedralScene, DihedralScenesFile } from './design-lab/dihedral/types'

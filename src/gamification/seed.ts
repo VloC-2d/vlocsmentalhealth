@@ -1,3 +1,4 @@
+import { createEmptyEvalWeights } from './academicEngine'
 import type {
   AcademicSubject,
   GamPrRecord,
@@ -39,6 +40,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 10,
       currentGrade: 10,
       isBoss: false,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-tech-drawing',
@@ -47,6 +49,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 10,
       currentGrade: 10,
       isBoss: false,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-spanish-ii',
@@ -55,6 +58,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 9,
       currentGrade: 9,
       isBoss: false,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-english-ii',
@@ -63,6 +67,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 8,
       currentGrade: 8,
       isBoss: false,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-history-spain',
@@ -71,6 +76,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 8,
       currentGrade: 8,
       isBoss: false,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-physics',
@@ -79,6 +85,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 8,
       currentGrade: 8,
       isBoss: false,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-math-ii',
@@ -87,6 +94,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 7,
       currentGrade: 7,
       isBoss: true,
+      evalWeights: createEmptyEvalWeights(),
     },
     {
       id: 'subj-philosophy',
@@ -95,6 +103,7 @@ export function createSeedAcademicSubjects(): AcademicSubject[] {
       eval1Grade: 6,
       currentGrade: 6,
       isBoss: true,
+      evalWeights: createEmptyEvalWeights(),
     },
   ]
 }

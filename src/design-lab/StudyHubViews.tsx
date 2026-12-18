@@ -3,6 +3,7 @@ import { fetchLessonDetail } from '../lib/api'
 import { todayISO, uid } from '../lib/dates'
 import { useDiskFile } from '../lib/useDiskFile'
 import { MathText } from '../learning/renderers/MathText'
+import type { UseGamificationReturn } from '../gamification/useGamification'
 import type {
   CalendarEvent,
   CurriculumLessonRow,
@@ -11,12 +12,19 @@ import type {
   LearningErrorEntry,
   LearningProgressFile,
   LessonDetailResponse,
+  PauExercisesFile,
   ScheduleFile,
   SubjectNotesFile,
   Task,
   TrackId,
 } from '../types'
 import { LessonReaderView } from './LessonReaderView'
+import { PauExercisesPanel } from './pau/PauExercisesPanel'
+import { hasLabTab, pauSubjectToAcademicSlug, resolvePauSubjectKey } from './pau/pauHelpers'
+import { DihedralLabView } from './dihedral/DihedralLabView'
+import { PhysicsLabView } from './physics-lab/PhysicsLabView'
+
+const EMPTY_PAU_EXERCISES: PauExercisesFile = { exercises: [] }
 
 export type StudyView = 'root' | 'ioai' | 'class' | 'independent'
 type IoaiViewMode = 'order' | 'track' | 'reviews' | 'errors'
@@ -43,6 +51,9 @@ interface StudyHubViewsProps {
   onLessonChange?: (id: string | null) => void
   onStudyDepthChange?: (inSubview: boolean) => void
   tasks?: Task[]
+  gamification?: UseGamificationReturn
+  onStatsRouted?: (msg: string, targetTab: 'academic') => void
+  onOpenWhiteboard?: () => void
 }
 
 interface IoaiPhaseDef {
@@ -388,13 +399,47 @@ function ClassSubjectDetail({
   calendarEvents,
   subjectNotes,
   onUpdateSubjectNotes,
+  pauFile,
+  gamification,
+  onStatsRouted,
+  onOpenWhiteboard,
 }: {
   subject: ClassSubjectInfo
   scheduleTitle: string
   calendarEvents: CalendarEvent[]
   subjectNotes: SubjectNotesFile
   onUpdateSubjectNotes: (updater: (prev: SubjectNotesFile) => SubjectNotesFile) => void
+  pauFile: ReturnType<typeof useDiskFile<PauExercisesFile>>
+  gamification?: UseGamificationReturn
+  onStatsRouted?: (msg: string, targetTab: 'academic') => void
+  onOpenWhiteboard?: () => void
 }) {
+  const subjectKey = resolvePauSubjectKey(subject.name)
+  const academicSlug = subjectKey ? pauSubjectToAcademicSlug(subjectKey) : ''
+  const showLabTab = Boolean(subjectKey && hasLabTab(subjectKey))
+
+  const [subTab, setSubTab] = useState<'lab' | 'pau' | 'notes'>('pau')
+  const [labPresetRequest, setLabPresetRequest] = useState<{
+    module: string
+    params: Record<string, number | string | boolean>
+    nonce: number
+    sourceTitle?: string
+  } | null>(null)
+  const presetNonceRef = useRef(0)
+
+  useEffect(() => {
+    setSubTab('pau')
+    setLabPresetRequest(null)
+  }, [subject.name])
+
+  const upcomingExams = useMemo(() => {
+    const allExams = gamification?.state.exams ?? []
+    if (!academicSlug) return []
+    return allExams
+      .filter((e) => !e.settledAt && e.subjectSlug === academicSlug)
+      .sort((a, b) => a.examDate.localeCompare(b.examDate))
+  }, [gamification?.state.exams, academicSlug])
+
   const matchingExams = useMemo(
     () => matchingExamsForSubject(subject.name, calendarEvents),
     [subject.name, calendarEvents],
@@ -414,69 +459,159 @@ function ClassSubjectDetail({
     })
   }
 
+  const handleOpenInLab = (preset: {
+    module: string
+    params: Record<string, number | string | boolean>
+    sourceTitle?: string
+  }): void => {
+    presetNonceRef.current += 1
+    setLabPresetRequest({
+      module: preset.module,
+      params: preset.params,
+      nonce: presetNonceRef.current,
+      sourceTitle: preset.sourceTitle,
+    })
+    setSubTab('lab')
+  }
+
   return (
-    <div className="dlab-class-drill-grid">
-      <article className="dlab-surface-card">
-        <div className="dlab-surface-card__head">
-          <h2 className="dlab-surface-card__title">Weekly Schedule</h2>
-          <span className="dlab-mono-label">{subject.weeklySlots} slots / wk</span>
-        </div>
-        <p className="dlab-muted-line" style={{ marginBottom: 12 }}>
-          Synced from {scheduleTitle}
-        </p>
-        {subject.occurrences.length === 0 ? (
-          <p className="dlab-muted-line">No weekly slots assigned in schedule.json.</p>
-        ) : (
-          <div className="dlab-slot-list">
-            {subject.occurrences.map((occ, idx) => (
-              <div key={`${occ.day}-${occ.start}-${idx}`} className="dlab-slot-row">
-                <span className="dlab-slot-row__time">
-                  {occ.start}–{occ.end}
-                </span>
-                <span className="dlab-slot-row__name">{occ.day}</span>
-              </div>
-            ))}
-          </div>
+    <div className="dlab-class-workspace">
+      <div className="dlab-class-subtabs" role="tablist" aria-label={`${subject.name} workspace tabs`}>
+        {showLabTab && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'lab'}
+            className={`dlab-class-subtab${subTab === 'lab' ? ' is-active' : ''}`}
+            onClick={() => setSubTab('lab')}
+          >
+            Lab
+          </button>
         )}
-      </article>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'pau'}
+          className={`dlab-class-subtab${subTab === 'pau' ? ' is-active' : ''}`}
+          onClick={() => setSubTab('pau')}
+        >
+          PAU Exercises
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'notes'}
+          className={`dlab-class-subtab${subTab === 'notes' ? ' is-active' : ''}`}
+          onClick={() => setSubTab('notes')}
+        >
+          Notes &amp; Schedule
+        </button>
+      </div>
 
-      <article className="dlab-surface-card">
-        <div className="dlab-surface-card__head">
-          <h2 className="dlab-surface-card__title">Subject Notes</h2>
-          <span className="dlab-mono-label">
-            {notesText.trim() ? `${notesText.length} chars · saved` : 'Synced notes'}
-          </span>
-        </div>
-        <textarea
-          className="dlab-notes-area dlab-notes-area--subject"
-          placeholder={`Write notes for ${subject.name} — syllabus outlines, key formulas, class notes…`}
-          value={notesText}
-          onChange={(e) => handleNotesChange(e.target.value)}
+      {subTab === 'lab' && showLabTab && subjectKey === 'physics' && (
+        <PhysicsLabView
+          presetRequest={labPresetRequest}
+          onClearPresetBanner={() => setLabPresetRequest(null)}
         />
-      </article>
+      )}
 
-      <article className="dlab-surface-card dlab-slot-placeholder">
-        <div className="dlab-surface-card__head">
-          <h2 className="dlab-surface-card__title">Exams &amp; Milestones</h2>
-          <span className="dlab-mono-label">
-            {matchingExams.length > 0 ? `${matchingExams.length} logged` : 'CALENDAR SYNC'}
-          </span>
-        </div>
-        {matchingExams.length === 0 ? (
-          <p className="dlab-muted-line">
-            No exams logged for {subject.name}. Add exam dates in Planning → Calendar.
-          </p>
-        ) : (
-          <div className="dlab-slot-list">
-            {matchingExams.map((ev) => (
-              <div key={ev.id} className="dlab-slot-row">
-                <span className="dlab-slot-row__time">{ev.date}</span>
-                <span className="dlab-slot-row__name">{ev.title}</span>
-              </div>
-            ))}
+      {subTab === 'lab' && showLabTab && subjectKey === 'drawing' && (
+        <DihedralLabView
+          presetRequest={labPresetRequest}
+          onClearPresetBanner={() => setLabPresetRequest(null)}
+          onOpenWhiteboard={onOpenWhiteboard}
+        />
+      )}
+
+      {subTab === 'pau' &&
+        (subjectKey && gamification ? (
+          <PauExercisesPanel
+            subjectKey={subjectKey}
+            subjectDisplayName={subject.name}
+            pauFile={pauFile}
+            upcomingExams={upcomingExams}
+            gamification={gamification}
+            onOpenInLab={showLabTab ? handleOpenInLab : undefined}
+            onStatsRouted={onStatsRouted}
+          />
+        ) : subjectKey ? (
+          <div className="pau-empty-card">
+            <p className="pau-empty-card__title">Loading academic exam data…</p>
           </div>
-        )}
-      </article>
+        ) : (
+          <div className="pau-empty-card">
+            <p className="pau-empty-card__title">No PAU bank mapped for {subject.name}</p>
+            <p className="pau-empty-card__sub">
+              Switch to Notes &amp; Schedule to view weekly timetable slots and subject notes.
+            </p>
+          </div>
+        ))}
+
+      {subTab === 'notes' && (
+        <div className="dlab-class-drill-grid">
+          <article className="dlab-surface-card">
+            <div className="dlab-surface-card__head">
+              <h2 className="dlab-surface-card__title">Weekly Schedule</h2>
+              <span className="dlab-mono-label">{subject.weeklySlots} slots / wk</span>
+            </div>
+            <p className="dlab-muted-line" style={{ marginBottom: 12 }}>
+              Synced from {scheduleTitle}
+            </p>
+            {subject.occurrences.length === 0 ? (
+              <p className="dlab-muted-line">No weekly slots assigned in schedule.json.</p>
+            ) : (
+              <div className="dlab-slot-list">
+                {subject.occurrences.map((occ, idx) => (
+                  <div key={`${occ.day}-${occ.start}-${idx}`} className="dlab-slot-row">
+                    <span className="dlab-slot-row__time">
+                      {occ.start}–{occ.end}
+                    </span>
+                    <span className="dlab-slot-row__name">{occ.day}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+
+          <article className="dlab-surface-card">
+            <div className="dlab-surface-card__head">
+              <h2 className="dlab-surface-card__title">Subject Notes</h2>
+              <span className="dlab-mono-label">
+                {notesText.trim() ? `${notesText.length} chars · saved` : 'Synced notes'}
+              </span>
+            </div>
+            <textarea
+              className="dlab-notes-area dlab-notes-area--subject"
+              placeholder={`Write notes for ${subject.name} — syllabus outlines, key formulas, class notes…`}
+              value={notesText}
+              onChange={(e) => handleNotesChange(e.target.value)}
+            />
+          </article>
+
+          <article className="dlab-surface-card dlab-slot-placeholder">
+            <div className="dlab-surface-card__head">
+              <h2 className="dlab-surface-card__title">Exams &amp; Milestones</h2>
+              <span className="dlab-mono-label">
+                {matchingExams.length > 0 ? `${matchingExams.length} logged` : 'CALENDAR SYNC'}
+              </span>
+            </div>
+            {matchingExams.length === 0 ? (
+              <p className="dlab-muted-line">
+                No exams logged for {subject.name}. Add exam dates in Planning → Calendar.
+              </p>
+            ) : (
+              <div className="dlab-slot-list">
+                {matchingExams.map((ev) => (
+                  <div key={ev.id} className="dlab-slot-row">
+                    <span className="dlab-slot-row__time">{ev.date}</span>
+                    <span className="dlab-slot-row__name">{ev.title}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+        </div>
+      )}
     </div>
   )
 }
@@ -518,6 +653,9 @@ export function StudyHubViews({
   onLessonChange,
   onStudyDepthChange,
   tasks = [],
+  gamification,
+  onStatsRouted,
+  onOpenWhiteboard,
 }: StudyHubViewsProps) {
   const [view, setView] = useState<StudyView>(() => (initialLessonId ? 'ioai' : initialView))
   const [openLessonId, setOpenLessonId] = useState<string | null>(initialLessonId)
@@ -528,6 +666,8 @@ export function StudyHubViews({
 
   // Per-subject notes (dual local file / cloud document).
   const subjectNotesFile = useDiskFile<SubjectNotesFile>('subject-notes', 'json', { notes: {} })
+  // PAU Canarias exercises bank stored in study/pau-exercises.json.
+  const pauFile = useDiskFile<PauExercisesFile>('pau-exercises', 'json', EMPTY_PAU_EXERCISES)
 
   // Review Queue lazy cache + reveal toggles
   const [reviewCache, setReviewCache] = useState<Record<string, LessonDetailResponse>>({})
@@ -1323,6 +1463,10 @@ export function StudyHubViews({
               calendarEvents={calendarEvents}
               subjectNotes={subjectNotesFile.data}
               onUpdateSubjectNotes={subjectNotesFile.update}
+              pauFile={pauFile}
+              gamification={gamification}
+              onStatsRouted={onStatsRouted}
+              onOpenWhiteboard={onOpenWhiteboard}
             />
           </div>
         </section>

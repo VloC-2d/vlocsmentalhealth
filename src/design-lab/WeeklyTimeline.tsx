@@ -1,5 +1,12 @@
 import { useRef, useState } from 'react'
+import {
+  GRADE_TRAFFIC_HEX,
+  getGradeTrafficTone,
+  getSubjectAccentColor,
+} from '../gamification/academicEngine'
+import { hexToRgba } from '../gamification/GradeExamModal'
 import type { StatsDayBadge } from '../gamification/planningBridge'
+import type { AcademicSubject, ExamRecord } from '../gamification/types'
 import { addDays, fromISODate, minutesOf, startOfWeek, toISODate } from '../lib/dates'
 import type { CalendarEvent, Task, TaskDraft, TaskType } from '../types'
 import { TaskComposer } from './BentoWidgets'
@@ -55,6 +62,11 @@ export function WeeklyTimeline({
   today,
   subjects,
   statsBadgesByDay,
+  examsById,
+  subjectsBySlug,
+  selectedDay,
+  onSelectDay,
+  onGradeExam,
   onAddTask,
   onUpdateTask,
 }: {
@@ -63,6 +75,11 @@ export function WeeklyTimeline({
   today: string
   subjects: string[]
   statsBadgesByDay?: Map<string, StatsDayBadge[]>
+  examsById?: Map<string, ExamRecord>
+  subjectsBySlug?: Map<string, AcademicSubject>
+  selectedDay?: string
+  onSelectDay?: (iso: string) => void
+  onGradeExam?: (ev: CalendarEvent) => void
   onAddTask: (draft: TaskDraft) => void
   onUpdateTask: (id: string, patch: Partial<Omit<Task, 'id'>>) => void
 }) {
@@ -246,8 +263,16 @@ export function WeeklyTimeline({
           const iso = toISODate(d)
           const count = (tasksByDay.get(iso) ?? []).filter((t) => !t.done).length
           const dayStats = statsBadgesByDay?.get(iso) ?? []
+          const isSelected = selectedDay === iso
           return (
-            <div key={iso} className={`dlab-week__daycell${iso === today ? ' is-today' : ''}`}>
+            <button
+              key={iso}
+              type="button"
+              onClick={() => onSelectDay?.(iso)}
+              className={`dlab-week__daycell${iso === today ? ' is-today' : ''}${
+                isSelected ? ' is-selected' : ''
+              }`}
+            >
               <span className="dlab-week__dayname">{WEEKDAY_FMT.format(d).toUpperCase()}</span>
               <span className="dlab-week__daynum">{d.getDate()}</span>
               {count > 0 && <span className="dlab-week__daycount">{count}</span>}
@@ -266,7 +291,7 @@ export function WeeklyTimeline({
                   )}
                 </div>
               )}
-            </div>
+            </button>
           )
         })}
       </div>
@@ -279,19 +304,73 @@ export function WeeklyTimeline({
               className="dlab-week__span-grid"
               style={{ gridTemplateRows: `repeat(${eventBars.length}, auto)` }}
             >
-              {eventBars.map((bar, idx) => (
-                <div
-                  key={bar.event.id}
-                  className={`dlab-week__span${bar.event.kind === 'exam' ? ' is-exam' : ''}`}
-                  style={{
-                    gridColumn: `${bar.startCol + 2} / ${bar.endCol + 3}`,
-                    gridRow: idx + 1,
-                  }}
-                  title={`${bar.event.title} (${bar.event.date}${bar.event.endDate ? ` – ${bar.event.endDate}` : ''})`}
-                >
-                  <span className="dlab-week__span-label">{bar.event.title}</span>
-                </div>
-              ))}
+              {eventBars.map((bar, idx) => {
+                const isExam = bar.event.kind === 'exam'
+                const linkedExam =
+                  isExam && bar.event.linkedExamId
+                    ? examsById?.get(bar.event.linkedExamId)
+                    : undefined
+                const subjSlug = linkedExam?.subjectSlug ?? bar.event.subjectSlug ?? ''
+                const accent = subjSlug ? getSubjectAccentColor(subjSlug) : undefined
+                const isSettled = Boolean(
+                  linkedExam?.settledAt &&
+                    linkedExam.grade !== null &&
+                    linkedExam.grade !== undefined,
+                )
+                const subjIsBoss = subjSlug
+                  ? (subjectsBySlug?.get(subjSlug)?.isBoss ?? false)
+                  : false
+                const toneHex =
+                  isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
+                    ? GRADE_TRAFFIC_HEX[getGradeTrafficTone(linkedExam.grade, subjIsBoss)]
+                    : undefined
+
+                return (
+                  <div
+                    key={bar.event.id}
+                    className={`dlab-week__span${isExam ? ' is-exam' : ''}`}
+                    style={{
+                      gridColumn: `${bar.startCol + 2} / ${bar.endCol + 3}`,
+                      gridRow: idx + 1,
+                      ...(isExam && accent
+                        ? { borderLeftColor: accent, borderLeftWidth: '2px' }
+                        : {}),
+                    }}
+                    title={`${bar.event.title} (${bar.event.date}${bar.event.endDate ? ` – ${bar.event.endDate}` : ''})`}
+                  >
+                    <span className="dlab-week__span-label">{bar.event.title}</span>
+                    {isExam && onGradeExam && (
+                      <button
+                        type="button"
+                        className={`dlab-week__exam-grade-btn${isSettled ? ' is-graded' : ''}`}
+                        style={
+                          isSettled && toneHex
+                            ? {
+                                borderColor: hexToRgba(toneHex, 0.55),
+                                backgroundColor: hexToRgba(toneHex, 0.16),
+                                color: toneHex,
+                              }
+                            : undefined
+                        }
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onGradeExam(bar.event)
+                        }}
+                        title={
+                          isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
+                            ? `Edit grade (${linkedExam.grade})`
+                            : 'Grade exam'
+                        }
+                      >
+                        {isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
+                          ? linkedExam.grade.toFixed(1)
+                          : 'Grade'}
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
 
@@ -398,16 +477,74 @@ export function WeeklyTimeline({
                 const top = Math.max(0, ((startMin - HOUR_START * 60) / 60) * ROW_H)
                 const height = Math.max(22, (duration / 60) * ROW_H)
                 const timeRange = `${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}`
+                const linkedExam = ev.linkedExamId ? examsById?.get(ev.linkedExamId) : undefined
+                const subjSlug = linkedExam?.subjectSlug ?? ev.subjectSlug ?? ''
+                const accent = subjSlug ? getSubjectAccentColor(subjSlug) : undefined
+                const isSettled = Boolean(
+                  linkedExam?.settledAt &&
+                    linkedExam.grade !== null &&
+                    linkedExam.grade !== undefined,
+                )
+                const subjIsBoss = subjSlug
+                  ? (subjectsBySlug?.get(subjSlug)?.isBoss ?? false)
+                  : false
+                const toneHex =
+                  isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
+                    ? GRADE_TRAFFIC_HEX[getGradeTrafficTone(linkedExam.grade, subjIsBoss)]
+                    : undefined
+
                 return (
                   <div
                     key={ev.id}
                     className="dlab-week__exam-block"
-                    style={{ top, height }}
+                    style={{
+                      top,
+                      height,
+                      ...(accent ? { borderLeftColor: accent } : {}),
+                    }}
                     title={`EXAM · ${ev.title} (${timeRange})`}
                   >
                     <div className="dlab-week__exam-head">
-                      <span className="dlab-week__exam-badge">EXAM</span>
+                      <span
+                        className="dlab-week__exam-badge"
+                        style={accent ? { color: accent } : undefined}
+                      >
+                        EXAM
+                      </span>
                       <span className="dlab-week__exam-time">{timeRange}</span>
+                      {onGradeExam && (
+                        <button
+                          type="button"
+                          className={`dlab-week__exam-grade-btn${isSettled ? ' is-graded' : ''}`}
+                          style={
+                            isSettled && toneHex
+                              ? {
+                                  borderColor: hexToRgba(toneHex, 0.55),
+                                  backgroundColor: hexToRgba(toneHex, 0.16),
+                                  color: toneHex,
+                                }
+                              : undefined
+                          }
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onGradeExam(ev)
+                          }}
+                          title={
+                            isSettled &&
+                            linkedExam?.grade !== null &&
+                            linkedExam?.grade !== undefined
+                              ? `Edit grade (${linkedExam.grade})`
+                              : 'Grade exam'
+                          }
+                        >
+                          {isSettled &&
+                          linkedExam?.grade !== null &&
+                          linkedExam?.grade !== undefined
+                            ? linkedExam.grade.toFixed(1)
+                            : 'Grade'}
+                        </button>
+                      )}
                     </div>
                     <span className="dlab-week__exam-title">{ev.title}</span>
                   </div>

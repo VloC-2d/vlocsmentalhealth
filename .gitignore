@@ -5,3 +5,8 @@ dist
 .env
 .env.*
 !.env.example
+
+# Local AI visual references (never track)
+Gemini_Generated_Image_*.jpeg
+Gemini_Generated_Image_*.jpg
+Gemini_Generated_Image_*.png

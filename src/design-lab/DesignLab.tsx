@@ -15,10 +15,13 @@ import {
   weekdayIndex,
 } from '../lib/dates'
 import { getSupabaseClient, isCloudMode } from '../lib/supabase'
+import { getInitialDocument } from '../lib/defaultSeed'
+import { GlobalTimerProvider } from '../lib/GlobalTimerContext'
 import { useDiskFile } from '../lib/useDiskFile'
 import type {
   CalendarEvent,
   CalendarFile,
+  ChessDojoFile,
   CurriculumLessonRow,
   CurriculumResponse,
   EventKind,
@@ -52,6 +55,12 @@ import {
   normalizeHabitDays,
 } from './BentoWidgets'
 import {
+  GRADE_TRAFFIC_HEX,
+  getGradeTrafficTone,
+  getSubjectAccentColor,
+} from '../gamification/academicEngine'
+import { GradeExamModal, hexToRgba } from '../gamification/GradeExamModal'
+import {
   buildStatsCalendarBadges,
   computeTaskDurationMinutes,
   findScheduleSlotForExam,
@@ -65,8 +74,10 @@ import type { StatsSubView } from '../routes'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
 import { TypingPractice } from './typing/TypingPractice'
 import { ZetamacPractice } from './ZetamacPractice'
-import { OlympiadDrillsView } from './OlympiadDrillsView'
+import { ChessDojoView } from './chess/ChessDojoView'
+import { TimedPracticeView } from './TimedPracticeView'
 import { ProjectsBentoView } from './ProjectsBentoView'
+import { TopbarTimerWidget } from './TopbarTimerWidget'
 import { WhiteboardLab } from './WhiteboardLab'
 import { WeeklyTimeline } from './WeeklyTimeline'
 import heroHandsUrl from './assets/hero-hands.jpg'
@@ -85,6 +96,7 @@ const EMPTY_FINANCES: FinancesFile = { currency: 'EUR', transactions: [] }
 const EMPTY_WISHLIST: WishlistFile = { items: [] }
 const EMPTY_WORKOUTS: WorkoutsFile = { splits: [], sessions: [] }
 const EMPTY_PROJECTS: ProjectsFile = { projects: [] }
+const EMPTY_CHESS_DOJO: ChessDojoFile = getInitialDocument<ChessDojoFile>('chess-dojo')
 const EMPTY_TYPING: TypingProgressFile = {
   keyStats: {},
   sessions: [],
@@ -579,21 +591,31 @@ function QuietWishlistAdder({
 
 /* ── Main DesignLab Component (Refined V1) ──────────────────────────────────────────────── */
 
-export function DesignLab({
-  initialSection = 'home',
-  initialLessonId = null,
-  initialStudyView = 'root',
-  initialStatsView = 'hub',
-}: {
+export interface DesignLabProps {
   initialSection?: SectionId
   initialLessonId?: string | null
   initialStudyView?: StudyView
   initialStatsView?: StatsSubView
-}) {
+}
+
+export function DesignLab(props: DesignLabProps) {
+  return (
+    <GlobalTimerProvider>
+      <DesignLabInner {...props} />
+    </GlobalTimerProvider>
+  )
+}
+
+function DesignLabInner({
+  initialSection = 'home',
+  initialLessonId = null,
+  initialStudyView = 'root',
+  initialStatsView = 'hub',
+}: DesignLabProps) {
   const cloudMode = isCloudMode()
   const [section, setSection] = useState<SectionId>(initialSection)
   const [practiceTab, setPracticeTab] = useState<
-    'typing' | 'zetamac' | 'olympiad' | 'whiteboard'
+    'typing' | 'zetamac' | 'chess' | 'timed' | 'whiteboard'
   >('typing')
   const [personalView, setPersonalView] = useState<PersonalView>('root')
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
@@ -643,6 +665,7 @@ export function DesignLab({
   const financesFile = useDiskFile<FinancesFile>('finances', 'json', EMPTY_FINANCES)
   const workoutsFile = useDiskFile<WorkoutsFile>('workouts', 'json', EMPTY_WORKOUTS)
   const projectsFile = useDiskFile<ProjectsFile>('projects', 'json', EMPTY_PROJECTS)
+  const chessDojoFile = useDiskFile<ChessDojoFile>('chess-dojo', 'json', EMPTY_CHESS_DOJO)
   const typingFile = useDiskFile<TypingProgressFile>('typing', 'json', EMPTY_TYPING)
   const [sessionTypingUpdates, setSessionTypingUpdates] = useState<TypingSessionRecord[]>([])
   const liveTypingProgress = useMemo<TypingProgressFile>(() => {
@@ -675,6 +698,11 @@ export function DesignLab({
   } | null>(null)
   const syncToastTimerRef = useRef<number | null>(null)
   const reconciledRef = useRef(false)
+  const [planningGradeTarget, setPlanningGradeTarget] = useState<{
+    exam: ExamRecord
+    mode: 'grade' | 'edit'
+  } | null>(null)
+  const openingGradeEventRef = useRef<string | null>(null)
 
   const showSyncToast = useCallback(
     (message: string, actionLabel?: string, onAction?: () => void): void => {
@@ -1163,6 +1191,14 @@ export function DesignLab({
     () => statsBadgesByDay.get(selectedDay) ?? [],
     [statsBadgesByDay, selectedDay],
   )
+  const examsById = useMemo(
+    () => new Map(gamification.state.exams.map((ex) => [ex.id, ex])),
+    [gamification.state.exams],
+  )
+  const subjectsBySlug = useMemo(
+    () => new Map(gamification.state.subjects.map((sub) => [sub.slug, sub])),
+    [gamification.state.subjects],
+  )
 
   // Mutations backed by useDiskFile
   const handleAddTask = (draft: TaskDraft): void => {
@@ -1597,6 +1633,70 @@ export function DesignLab({
     [calendarFile.update, scheduleFile.data, gamification.state.subjects],
   )
 
+  const handleExamUpdatedFromStats = useCallback(
+    (updatedExam: ExamRecord): void => {
+      const slot = findScheduleSlotForExam(
+        updatedExam.examDate,
+        updatedExam.subjectSlug,
+        scheduleFile.data,
+        gamification.state.subjects,
+      )
+      calendarFile.update((prev) => {
+        let touched = false
+        const nextEvents = prev.events.map((ev) => {
+          if (ev.linkedExamId !== updatedExam.id) return ev
+          const dateOrSubjChanged =
+            ev.date !== updatedExam.examDate || ev.subjectSlug !== updatedExam.subjectSlug
+          const nextTitle = updatedExam.title
+          const nextDate = updatedExam.examDate
+          const nextSubjectSlug = updatedExam.subjectSlug
+
+          let nextTime = ev.time
+          let nextEndTime = ev.endTime
+          if (slot && (dateOrSubjChanged || !ev.time)) {
+            nextTime = slot.start
+            nextEndTime = slot.end
+          } else if (dateOrSubjChanged && !slot && ev.endTime) {
+            nextTime = undefined
+            nextEndTime = undefined
+          }
+
+          if (
+            ev.title === nextTitle &&
+            ev.date === nextDate &&
+            ev.subjectSlug === nextSubjectSlug &&
+            ev.time === nextTime &&
+            ev.endTime === nextEndTime
+          ) {
+            return ev
+          }
+
+          touched = true
+          const updatedEv: CalendarEvent = {
+            ...ev,
+            title: nextTitle,
+            date: nextDate,
+            subjectSlug: nextSubjectSlug,
+          }
+          if (nextTime) {
+            updatedEv.time = nextTime
+          } else {
+            delete updatedEv.time
+          }
+          if (nextEndTime) {
+            updatedEv.endTime = nextEndTime
+          } else {
+            delete updatedEv.endTime
+          }
+          return updatedEv
+        })
+
+        return touched ? { events: nextEvents } : prev
+      })
+    },
+    [calendarFile.update, scheduleFile.data, gamification.state.subjects],
+  )
+
   const handleExamDeletedFromStats = useCallback(
     (examId: string): void => {
       calendarFile.update((prev) => ({
@@ -1604,6 +1704,83 @@ export function DesignLab({
       }))
     },
     [calendarFile.update],
+  )
+
+  const handleOpenGradeModalFromPlanning = useCallback(
+    async (ev: CalendarEvent): Promise<void> => {
+      if (gamification.status !== 'ready') {
+        showSyncToast('Stats still loading…')
+        return
+      }
+
+      if (ev.linkedExamId) {
+        const linked = examsById.get(ev.linkedExamId)
+        if (linked) {
+          setPlanningGradeTarget({
+            exam: linked,
+            mode: linked.settledAt ? 'edit' : 'grade',
+          })
+          return
+        }
+      }
+
+      const evTitleNorm = ev.title.trim().toLowerCase()
+      const matched = gamification.state.exams.find(
+        (ex) =>
+          ex.examDate === ev.date &&
+          ex.title.trim().toLowerCase() === evTitleNorm,
+      )
+      if (matched) {
+        calendarFile.update((prev) => ({
+          events: prev.events.map((item) =>
+            item.id === ev.id
+              ? { ...item, linkedExamId: matched.id, subjectSlug: matched.subjectSlug }
+              : item,
+          ),
+        }))
+        setPlanningGradeTarget({
+          exam: matched,
+          mode: matched.settledAt ? 'edit' : 'grade',
+        })
+        return
+      }
+
+      if (openingGradeEventRef.current === ev.id) return
+      openingGradeEventRef.current = ev.id
+      try {
+        const subjectSlug =
+          ev.subjectSlug ??
+          matchSubjectSlugFromText(ev.title, gamification.state.subjects) ??
+          gamification.state.subjects[0]?.slug ??
+          'mathematics-ii'
+        const created = await gamification.createExam({
+          subjectSlug,
+          title: ev.title,
+          examDate: ev.date,
+        })
+        calendarFile.update((prev) => ({
+          events: prev.events.map((item) =>
+            item.id === ev.id
+              ? { ...item, linkedExamId: created.id, subjectSlug: created.subjectSlug }
+              : item,
+          ),
+        }))
+        setPlanningGradeTarget({ exam: created, mode: 'grade' })
+      } catch {
+        showSyncToast('Unable to link exam for grading')
+      } finally {
+        openingGradeEventRef.current = null
+      }
+    },
+    [
+      gamification.status,
+      gamification.state.exams,
+      gamification.state.subjects,
+      gamification.createExam,
+      examsById,
+      calendarFile.update,
+      showSyncToast,
+    ],
   )
 
   const handleUpdateScheduleTitle = (title: string): void => {
@@ -1856,8 +2033,10 @@ export function DesignLab({
           learningProgress={learningProgress.data}
           totalCurriculumLessons={curriculum?.totalLessons ?? 0}
           typingProgress={liveTypingProgress}
+          chessDojo={chessDojoFile.data}
           planningTasks={tasksFile.data.tasks}
           onExamCreated={handleExamCreatedFromStats}
+          onExamUpdated={handleExamUpdatedFromStats}
           onExamDeleted={handleExamDeletedFromStats}
         />
       )
@@ -1880,11 +2059,167 @@ export function DesignLab({
           onLessonChange={handleLessonChange}
           onStudyDepthChange={setStudyInSubview}
           tasks={tasksFile.data.tasks}
+          gamification={gamification}
+          onStatsRouted={(msg, tab) =>
+            showSyncToast(msg, 'Stats →', () => openStatsSubView(tab))
+          }
+          onOpenWhiteboard={() => {
+            setPracticeTab('whiteboard')
+            openSection('practice')
+          }}
         />
       )
     }
 
     if (section === 'planning') {
+      const renderSelectedDayDetail = () => (
+        <div className="dlab-day-detail">
+          <div className="dlab-day-detail__head">
+            <span>Selected · {selectedDay}</span>
+            <div className="dlab-day-detail__head-right">
+              <span>
+                {selectedDayEvents.length} events · {selectedDayTasks.length} tasks
+              </span>
+              {(selectedDayEvents.length > 0 || calendarEditMode) && (
+                <button
+                  type="button"
+                  className={`dlab-edit-toggle${calendarEditMode ? ' is-active' : ''}`}
+                  onClick={() => setCalendarEditMode((v) => !v)}
+                  aria-pressed={calendarEditMode}
+                >
+                  {calendarEditMode ? 'Done' : 'Edit'}
+                </button>
+              )}
+            </div>
+          </div>
+          {selectedDayEvents.map((ev) => {
+            if (calendarEditMode) {
+              return (
+                <div key={ev.id} className="dlab-slot-row is-editing">
+                  <button
+                    type="button"
+                    className={`dlab-pill-toggle${ev.kind === 'exam' ? ' is-exam' : ''}`}
+                    onClick={() =>
+                      handleUpdateEvent(ev.id, {
+                        kind: ev.kind === 'exam' ? 'event' : 'exam',
+                      })
+                    }
+                    title="Toggle event kind"
+                  >
+                    {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
+                  </button>
+                  <InlineDraftInput
+                    value={ev.title}
+                    className="dlab-inline-input"
+                    ariaLabel={`Edit event ${ev.title}`}
+                    placeholder="Event title…"
+                    onCommit={(title) => handleUpdateEvent(ev.id, { title })}
+                  />
+                  <button
+                    type="button"
+                    className="dlab-habit-del-btn"
+                    onClick={() => handleDeleteEvent(ev.id)}
+                    aria-label={`Delete ${ev.title}`}
+                    title={`Delete ${ev.title}`}
+                  >
+                    ×
+                  </button>
+                </div>
+              )
+            }
+
+            const linkedExam =
+              ev.kind === 'exam' && ev.linkedExamId ? examsById.get(ev.linkedExamId) : undefined
+            const subjSlug = linkedExam?.subjectSlug ?? ev.subjectSlug ?? ''
+            const accent = ev.kind === 'exam' && subjSlug ? getSubjectAccentColor(subjSlug) : undefined
+            const isSettled = Boolean(
+              linkedExam?.settledAt &&
+                linkedExam.grade !== null &&
+                linkedExam.grade !== undefined,
+            )
+            const subjIsBoss = subjSlug
+              ? (subjectsBySlug.get(subjSlug)?.isBoss ?? false)
+              : false
+            const toneHex =
+              isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
+                ? GRADE_TRAFFIC_HEX[getGradeTrafficTone(linkedExam.grade, subjIsBoss)]
+                : undefined
+
+            return (
+              <div key={ev.id} className="dlab-slot-row">
+                <span
+                  className="dlab-slot-row__time"
+                  style={accent ? { color: accent } : undefined}
+                >
+                  {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
+                  {ev.time ? ` · ${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}` : ''}
+                </span>
+                <span className="dlab-slot-row__name">{ev.title}</span>
+                {ev.kind === 'exam' && (
+                  <button
+                    type="button"
+                    className={`dlab-grade-btn${isSettled ? ' is-graded' : ''}`}
+                    style={
+                      isSettled && toneHex
+                        ? {
+                            borderColor: hexToRgba(toneHex, 0.55),
+                            backgroundColor: hexToRgba(toneHex, 0.14),
+                            color: toneHex,
+                          }
+                        : undefined
+                    }
+                    onClick={() => void handleOpenGradeModalFromPlanning(ev)}
+                  >
+                    {isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
+                      ? `Graded · ${linkedExam.grade.toFixed(1)}`
+                      : 'Grade'}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+
+          {selectedDayTasks.length > 0 && (
+            <div className="dlab-day-tasks">
+              <span className="dlab-mono-label">TASKS · {selectedDay}</span>
+              {selectedDayTasks.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  today={today}
+                  subjects={taskSubjectOptions}
+                  onToggle={handleToggleTask}
+                  onDelete={handleDeleteTask}
+                  onUpdate={handleUpdateTask}
+                />
+              ))}
+            </div>
+          )}
+
+          {selectedDayStatsBadges.length > 0 && (
+            <div className="dlab-stats-day-strip">
+              <span className="dlab-mono-label">STATS · {selectedDay}</span>
+              <div className="dlab-stats-day-strip__list">
+                {selectedDayStatsBadges.map((badge) => (
+                  <span key={badge.id} className="dlab-stats-badge">
+                    <span className="dlab-stats-badge__label">{badge.label}</span>
+                    <span className="dlab-stats-badge__cr">{badge.creditsLabel}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <TaskComposer
+            subjects={taskSubjectOptions}
+            defaultDate={selectedDay}
+            onAdd={handleAddTask}
+            label={`+ Add task on ${selectedDay}`}
+          />
+          <QuietEventAdder selectedDate={selectedDay} onAdd={handleAddEvent} />
+        </div>
+      )
+
       return (
         <section className="dlab-module-page">
           <header className="dlab-page-head">
@@ -1945,9 +2280,15 @@ export function DesignLab({
                       today={today}
                       subjects={taskSubjectOptions}
                       statsBadgesByDay={statsBadgesByDay}
+                      examsById={examsById}
+                      subjectsBySlug={subjectsBySlug}
+                      selectedDay={selectedDay}
+                      onSelectDay={setSelectedDay}
+                      onGradeExam={(ev) => void handleOpenGradeModalFromPlanning(ev)}
                       onAddTask={handleAddTask}
                       onUpdateTask={handleUpdateTask}
                     />
+                    {renderSelectedDayDetail()}
                   </article>
                 ) : (
                 <article className="dlab-surface-card">
@@ -2022,107 +2363,7 @@ export function DesignLab({
                     })}
                   </div>
 
-                  <div className="dlab-day-detail">
-                    <div className="dlab-day-detail__head">
-                      <span>Selected · {selectedDay}</span>
-                      <div className="dlab-day-detail__head-right">
-                        <span>
-                          {selectedDayEvents.length} events · {selectedDayTasks.length} tasks
-                        </span>
-                        {(selectedDayEvents.length > 0 || calendarEditMode) && (
-                          <button
-                            type="button"
-                            className={`dlab-edit-toggle${calendarEditMode ? ' is-active' : ''}`}
-                            onClick={() => setCalendarEditMode((v) => !v)}
-                            aria-pressed={calendarEditMode}
-                          >
-                            {calendarEditMode ? 'Done' : 'Edit'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {selectedDayEvents.map((ev) =>
-                      calendarEditMode ? (
-                        <div key={ev.id} className="dlab-slot-row is-editing">
-                          <button
-                            type="button"
-                            className={`dlab-pill-toggle${ev.kind === 'exam' ? ' is-exam' : ''}`}
-                            onClick={() =>
-                              handleUpdateEvent(ev.id, {
-                                kind: ev.kind === 'exam' ? 'event' : 'exam',
-                              })
-                            }
-                            title="Toggle event kind"
-                          >
-                            {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
-                          </button>
-                          <InlineDraftInput
-                            value={ev.title}
-                            className="dlab-inline-input"
-                            ariaLabel={`Edit event ${ev.title}`}
-                            placeholder="Event title…"
-                            onCommit={(title) => handleUpdateEvent(ev.id, { title })}
-                          />
-                          <button
-                            type="button"
-                            className="dlab-habit-del-btn"
-                            onClick={() => handleDeleteEvent(ev.id)}
-                            aria-label={`Delete ${ev.title}`}
-                            title={`Delete ${ev.title}`}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ) : (
-                        <div key={ev.id} className="dlab-slot-row">
-                          <span className="dlab-slot-row__time">
-                            {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
-                            {ev.time ? ` · ${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}` : ''}
-                          </span>
-                          <span className="dlab-slot-row__name">{ev.title}</span>
-                        </div>
-                      ),
-                    )}
-
-                    {selectedDayTasks.length > 0 && (
-                      <div className="dlab-day-tasks">
-                        <span className="dlab-mono-label">TASKS · {selectedDay}</span>
-                        {selectedDayTasks.map((t) => (
-                          <TaskRow
-                            key={t.id}
-                            task={t}
-                            today={today}
-                            subjects={taskSubjectOptions}
-                            onToggle={handleToggleTask}
-                            onDelete={handleDeleteTask}
-                            onUpdate={handleUpdateTask}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {selectedDayStatsBadges.length > 0 && (
-                      <div className="dlab-stats-day-strip">
-                        <span className="dlab-mono-label">STATS · {selectedDay}</span>
-                        <div className="dlab-stats-day-strip__list">
-                          {selectedDayStatsBadges.map((badge) => (
-                            <span key={badge.id} className="dlab-stats-badge">
-                              <span className="dlab-stats-badge__label">{badge.label}</span>
-                              <span className="dlab-stats-badge__cr">{badge.creditsLabel}</span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <TaskComposer
-                      subjects={taskSubjectOptions}
-                      defaultDate={selectedDay}
-                      onAdd={handleAddTask}
-                      label={`+ Add task on ${selectedDay}`}
-                    />
-                    <QuietEventAdder selectedDate={selectedDay} onAdd={handleAddEvent} />
-                  </div>
+                  {renderSelectedDayDetail()}
                 </article>
                 )}
               </div>
@@ -2679,10 +2920,12 @@ export function DesignLab({
           <div>
             <h1 className="dlab-page-title">Practice</h1>
           </div>
-          <span className="dlab-mono-label">Typing · Zetamac · Olympiad · Whiteboard</span>
+          <span className="dlab-mono-label">
+            Typing · Zetamac · Chess Dojo · Timed Practice · Whiteboard
+          </span>
         </header>
 
-        <div className="dlab-cal-viewbar" role="tablist" aria-label="Practice lab">
+        <div className="dlab-cal-viewbar dlab-practice-tabbar" role="tablist" aria-label="Practice lab">
           <button
             type="button"
             role="tab"
@@ -2704,11 +2947,21 @@ export function DesignLab({
           <button
             type="button"
             role="tab"
-            aria-selected={practiceTab === 'olympiad'}
-            className={`dlab-filter-btn${practiceTab === 'olympiad' ? ' is-active' : ''}`}
-            onClick={() => setPracticeTab('olympiad')}
+            aria-selected={practiceTab === 'chess'}
+            className={`dlab-filter-btn${practiceTab === 'chess' ? ' is-active' : ''}`}
+            onClick={() => setPracticeTab('chess')}
           >
-            Olympiad Drills
+            Chess Dojo
+          </button>
+          <span className="dlab-practice-divider" aria-hidden="true" />
+          <button
+            type="button"
+            role="tab"
+            aria-selected={practiceTab === 'timed'}
+            className={`dlab-filter-btn${practiceTab === 'timed' ? ' is-active' : ''}`}
+            onClick={() => setPracticeTab('timed')}
+          >
+            Timed Practice
           </button>
           <button
             type="button"
@@ -2766,16 +3019,12 @@ export function DesignLab({
                 showSyncToast(
                   `+${res.creditsAwarded} cr · Zetamac (${res.score} pts)`,
                   'Stats →',
-                  () => {
-                    setStatsTab('mental')
-                    openSection('stats')
-                  },
+                  () => openStatsSubView('mental'),
                 )
               } else if (res.isNewPr) {
-                showSyncToast(`New PR · ${res.score} pts`, 'Stats →', () => {
-                  setStatsTab('mental')
-                  openSection('stats')
-                })
+                showSyncToast(`New PR · ${res.score} pts`, 'Stats →', () =>
+                  openStatsSubView('mental'),
+                )
               } else {
                 showSyncToast(`Zetamac sprint saved · ${res.score} pts`)
               }
@@ -2783,7 +3032,24 @@ export function DesignLab({
           />
         )}
 
-        {practiceTab === 'olympiad' && <OlympiadDrillsView />}
+        {practiceTab === 'chess' && (
+          <ChessDojoView
+            gamification={gamification}
+            dojoFile={chessDojoFile}
+            onSessionReward={(msg) =>
+              showSyncToast(msg, 'Stats →', () => openStatsSubView('mental'))
+            }
+          />
+        )}
+
+        {practiceTab === 'timed' && (
+          <TimedPracticeView
+            gamification={gamification}
+            onStatsRouted={(msg, targetTab) =>
+              showSyncToast(msg, 'Stats →', () => openStatsSubView(targetTab))
+            }
+          />
+        )}
 
         {practiceTab === 'whiteboard' && <WhiteboardLab />}
       </section>
@@ -2814,6 +3080,7 @@ export function DesignLab({
           </div>
 
           <div className="dlab-topbar__right">
+            <TopbarTimerWidget />
             <span className="dlab-clock">
               {clockStr} · {dateShortStr}
             </span>
@@ -2922,6 +3189,46 @@ export function DesignLab({
           )}
         </main>
       </div>
+
+      {planningGradeTarget !== null && (
+        <GradeExamModal
+          open
+          mode={planningGradeTarget.mode}
+          exam={planningGradeTarget.exam}
+          subjects={gamification.state.subjects}
+          onClose={() => setPlanningGradeTarget(null)}
+          onGradeOpenExam={async (input) => {
+            const res = await gamification.settleExamGrade(input)
+            if (res) {
+              handleExamUpdatedFromStats(res.exam)
+              const deltaStr =
+                res.totalCreditDelta > 0
+                  ? `+${res.totalCreditDelta} cr`
+                  : `${res.totalCreditDelta} cr`
+              showSyncToast(
+                `Exam graded · ${res.exam.grade}/10 (${deltaStr})`,
+                'Academic →',
+                () => openStatsSubView('academic'),
+              )
+            }
+            return res
+          }}
+          onUpdateExam={async (examId, patch) => {
+            const updated = await gamification.updateExam(examId, patch)
+            if (updated) {
+              handleExamUpdatedFromStats(updated)
+              showSyncToast(
+                updated.settledAt
+                  ? `Exam updated · ${updated.grade}/10`
+                  : `Exam updated · ${updated.title}`,
+                'Academic →',
+                () => openStatsSubView('academic'),
+              )
+            }
+            return updated
+          }}
+        />
+      )}
 
       {syncToast && (
         <div className="dlab-sync-toast" role="status" aria-live="polite">

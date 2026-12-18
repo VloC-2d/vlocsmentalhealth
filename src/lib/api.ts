@@ -20,7 +20,10 @@ export type FileKey =
   | 'typing'
   | 'olympiad-drills'
   | 'whiteboard'
+  | 'chess-dojo'
   | 'gamification'
+  | 'pau-exercises'
+  | 'dihedral-scenes'
 
 export type FileKind = 'json' | 'text'
 

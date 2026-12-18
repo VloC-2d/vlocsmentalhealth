@@ -1,0 +1,540 @@
+.plab-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: #f4f4f6;
+  background: #000000;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.plab-root *,
+.plab-root *::before,
+.plab-root *::after {
+  box-sizing: border-box;
+}
+
+/* ── Top Module Selector ───────────────────────────────────────────────────── */
+
+.plab-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  padding: 12px 14px;
+  background: #0a0a0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+}
+
+.plab-header-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.plab-group-label {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #c084fc;
+  white-space: nowrap;
+}
+
+.plab-module-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.plab-module-tab {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #060609;
+  color: #9ca3af;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.plab-module-tab:hover {
+  color: #f4f4f6;
+  border-color: rgba(168, 85, 247, 0.45);
+}
+
+.plab-module-tab.is-active {
+  color: #f4f4f6;
+  background: rgba(168, 85, 247, 0.16);
+  border-color: #a855f7;
+}
+
+/* ── Main Split Workspace ──────────────────────────────────────────────────── */
+
+.plab-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 356px;
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+
+.plab-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #0a0a0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* ── Transport & Vector Toolbar ────────────────────────────────────────────── */
+
+.plab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #060609;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.plab-transport,
+.plab-speed-group,
+.plab-vector-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.plab-btn,
+.plab-pill,
+.plab-vec-pill,
+.plab-btn-sm {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0a0a0e;
+  color: #d1d5db;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.plab-btn:hover,
+.plab-pill:hover,
+.plab-vec-pill:hover,
+.plab-btn-sm:hover {
+  border-color: rgba(168, 85, 247, 0.5);
+  color: #f4f4f6;
+}
+
+.plab-btn.is-active,
+.plab-pill.is-active,
+.plab-btn-sm.is-active {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: #a855f7;
+  color: #f4f4f6;
+}
+
+.plab-vec-pill {
+  padding: 5px 9px;
+  opacity: 0.55;
+}
+
+.plab-vec-pill.is-on {
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: #12121a;
+  color: #f4f4f6;
+}
+
+.plab-vec-pill.is-dim:not(.is-on) {
+  opacity: 0.32;
+}
+
+.plab-vec-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.plab-subtoolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #08080c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.plab-subtoolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── Interactive HiDPI Canvas ──────────────────────────────────────────────── */
+
+.plab-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 490px;
+  min-height: 320px;
+  background: #060609;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.plab-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.plab-stage-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  background: #0a0a0e;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.plab-stage-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f4f4f6;
+}
+
+.plab-stage-subtitle {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+/* ── Right Sidebar ─────────────────────────────────────────────────────────── */
+
+.plab-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.plab-preset-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid #a855f7;
+  border-radius: 6px;
+  color: #e9d5ff;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.plab-preset-banner-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plab-preset-dismiss {
+  appearance: none;
+  border: 1px solid rgba(192, 132, 252, 0.4);
+  background: transparent;
+  color: #e9d5ff;
+  font-size: 15px;
+  line-height: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plab-preset-dismiss:hover {
+  background: rgba(168, 85, 247, 0.24);
+}
+
+.plab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #0a0a0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.plab-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plab-card-title {
+  margin: 0;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c084fc;
+}
+
+.plab-badge {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #d1d5db;
+  background: #060609;
+}
+
+.plab-badge.is-accent {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.14);
+  color: #c084fc;
+}
+
+.plab-badge.is-warn {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+}
+
+/* ── Controls ──────────────────────────────────────────────────────────────── */
+
+.plab-controls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.plab-control-row,
+.plab-range-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.plab-range-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plab-control-label {
+  font-size: 12.5px;
+  color: #d1d5db;
+}
+
+.plab-range-val {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f4f4f6;
+  white-space: nowrap;
+}
+
+.plab-slider {
+  width: 100%;
+  accent-color: #a855f7;
+  cursor: pointer;
+  margin: 0;
+}
+
+.plab-select {
+  width: 100%;
+  padding: 7px 10px;
+  background: #060609;
+  color: #f4f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+
+.plab-select:focus {
+  outline: none;
+  border-color: #a855f7;
+}
+
+.plab-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.plab-checkbox {
+  width: 17px;
+  height: 17px;
+  accent-color: #a855f7;
+  cursor: pointer;
+}
+
+/* ── Telemetry Grid ────────────────────────────────────────────────────────── */
+
+.plab-telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.plab-telemetry-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  background: #060609;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.plab-telemetry-label {
+  font-size: 10.5px;
+  color: #9ca3af;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plab-telemetry-value {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f4f4f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plab-telemetry-value.is-accent {
+  color: #c084fc;
+}
+
+.plab-telemetry-value.is-warn {
+  color: #fbbf24;
+}
+
+/* ── Formulas Card ─────────────────────────────────────────────────────────── */
+
+.plab-formulas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plab-formula-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  background: #060609;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.plab-formula-label {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.plab-formula-math {
+  font-size: 13px;
+  color: #f4f4f6;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.plab-formula-math .katex-display {
+  margin: 2px 0;
+  text-align: left;
+}
+
+/* ── Responsive Breakpoints ────────────────────────────────────────────────── */
+
+@media (max-width: 960px) {
+  .plab-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .plab-canvas-wrap {
+    height: 410px;
+  }
+}
+
+@media (max-width: 640px) {
+  .plab-header {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .plab-module-tab,
+  .plab-btn,
+  .plab-pill,
+  .plab-vec-pill,
+  .plab-btn-sm,
+  .plab-select,
+  .plab-preset-dismiss {
+    min-height: 44px;
+  }
+
+  .plab-module-tabs {
+    width: 100%;
+  }
+
+  .plab-module-tab {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .plab-canvas-wrap {
+    height: 340px;
+    min-height: 280px;
+  }
+
+  .plab-telemetry-grid {
+    grid-template-columns: 1fr;
+  }
+}

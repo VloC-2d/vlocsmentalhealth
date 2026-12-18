@@ -271,8 +271,12 @@ create table if not exists public.rpg_academic_subjects (
   eval1_grade numeric(4, 2) not null,
   current_grade numeric(4, 2) not null,
   is_boss boolean not null default false,
+  eval_weights jsonb not null default '{}'::jsonb,
   unique (user_id, slug)
 );
+
+alter table public.rpg_academic_subjects
+  add column if not exists eval_weights jsonb not null default '{}'::jsonb;
 
 alter table public.rpg_academic_subjects enable row level security;
 
@@ -295,8 +299,24 @@ create table if not exists public.rpg_exams (
   used_as_quota_collateral integer not null default 0,
   grade numeric(4, 2) null,
   settled_at timestamptz null,
-  risk_tag text null
+  risk_tag text null,
+  eval_term smallint not null default 2,
+  category_id text null,
+  category_name text null,
+  weight_override_pct numeric(5, 2) null,
+  settled_credit_delta integer null
 );
+
+alter table public.rpg_exams
+  add column if not exists eval_term smallint not null default 2;
+alter table public.rpg_exams
+  add column if not exists category_id text null;
+alter table public.rpg_exams
+  add column if not exists category_name text null;
+alter table public.rpg_exams
+  add column if not exists weight_override_pct numeric(5, 2) null;
+alter table public.rpg_exams
+  add column if not exists settled_credit_delta integer null;
 
 create index if not exists idx_rpg_exams_user_date
   on public.rpg_exams (user_id, exam_date asc);
@@ -554,18 +574,32 @@ create policy "Users can manage their own rpg_mental_math_sessions"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- 17. Chess Training Sessions (Puzzles, Analysis, Rapid Study)
+-- 17. Chess Training Sessions (Puzzles, Analysis, Rapid Study, Coordinates, Endgames)
 create table if not exists public.rpg_chess_sessions (
   id text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
   date date not null,
   created_at timestamptz not null default now(),
-  kind text not null check (kind in ('puzzles', 'analysis', 'rapid_study')),
-  platform text not null check (platform in ('chess_com', 'lichess', 'both')),
+  kind text not null check (kind in ('puzzles', 'analysis', 'rapid_study', 'coordinates', 'endgames')),
+  platform text not null check (platform in ('chess_com', 'lichess', 'both', 'dojo')),
   puzzles_solved integer not null default 0,
   notes text not null default '',
   credits_awarded integer not null default 0
 );
+
+alter table public.rpg_chess_sessions
+  drop constraint if exists rpg_chess_sessions_kind_check;
+alter table public.rpg_chess_sessions
+  add constraint rpg_chess_sessions_kind_check check (
+    kind in ('puzzles', 'analysis', 'rapid_study', 'coordinates', 'endgames')
+  );
+
+alter table public.rpg_chess_sessions
+  drop constraint if exists rpg_chess_sessions_platform_check;
+alter table public.rpg_chess_sessions
+  add constraint rpg_chess_sessions_platform_check check (
+    platform in ('chess_com', 'lichess', 'both', 'dojo')
+  );
 
 create index if not exists idx_rpg_chess_sessions_user_created
   on public.rpg_chess_sessions (user_id, created_at desc);

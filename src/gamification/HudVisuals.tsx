@@ -89,6 +89,44 @@ const HUD_ANIMATION_CSS = `
   gap: 12px;
 }
 
+.hud-radar-pane {
+  position: relative;
+  overflow: visible;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-radar-canvas-wrap {
+  position: relative;
+  width: 100%;
+  overflow: visible;
+  margin: 0 auto;
+}
+
+.hud-radar-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 1025px) {
+  .hud-radar-pane {
+    padding: 8px 10px;
+  }
+  .hud-radar-canvas-wrap {
+    max-width: 268px;
+  }
+  .hud-radar-svg {
+    max-height: 245px;
+  }
+  .hud-monolith-rank {
+    padding: 14px 14px;
+    gap: 10px;
+  }
+}
+
 @media (max-width: 640px) {
   .hud-monolith-hero {
     grid-template-columns: 1fr;
@@ -562,19 +600,12 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
 
       {/* Left (~62%): 6-Axis Hexagon Radar */}
       <div
+        className="hud-radar-pane"
         onMouseLeave={() => setHoveredKey(null)}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
             setHoveredKey(null)
           }
-        }}
-        style={{
-          position: 'relative',
-          overflow: 'visible',
-          padding: '10px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
         }}
       >
         <div
@@ -594,16 +625,12 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
           ┄ 30D · ■ LIVE
         </div>
 
-        <div style={{ position: 'relative', width: '100%', overflow: 'visible' }}>
+        <div className="hud-radar-canvas-wrap">
           <svg
+            className="hud-radar-svg"
             viewBox={`0 0 ${RADAR_VIEW_W} ${RADAR_VIEW_H}`}
             role="img"
             aria-label="Six-axis player performance radar comparing live status against 30-day ghost baseline"
-            style={{
-              display: 'block',
-              width: '100%',
-              height: 'auto',
-            }}
           >
             <title>Player 6-Axis Performance Radar</title>
             <defs>

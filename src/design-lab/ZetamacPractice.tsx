@@ -24,25 +24,26 @@ interface SprintResult {
   durationSec: number
   creditsAwarded: number
   isNewPr: boolean
+  prBefore: number
 }
 
-const OP_OPTIONS: ReadonlyArray<{ id: ZetamacOp; label: string }> = [
-  { id: 'add', label: '+ Add' },
-  { id: 'sub', label: '− Sub' },
-  { id: 'mul', label: '× Mul' },
-  { id: 'div', label: '÷ Div' },
+const OP_OPTIONS: ReadonlyArray<{ id: ZetamacOp; symbol: string; name: string }> = [
+  { id: 'add', symbol: '+', name: 'Addition' },
+  { id: 'sub', symbol: '−', name: 'Subtraction' },
+  { id: 'mul', symbol: '×', name: 'Multiplication' },
+  { id: 'div', symbol: '÷', name: 'Division' },
 ]
 
 const DURATION_OPTIONS: ReadonlyArray<{ sec: number; label: string }> = [
-  { sec: 60, label: '60s' },
+  { sec: 60, label: '60s · +5 cr' },
   { sec: 120, label: '120s · +5 cr' },
   { sec: 180, label: '180s · +5 cr' },
 ]
 
-function formatCountdown(totalSec: number): string {
-  const clamped = Math.max(0, Math.ceil(totalSec))
-  const mins = Math.floor(clamped / 60)
-  const secs = clamped % 60
+function formatCountdown(totalMs: number): string {
+  const clampedSec = Math.max(0, Math.ceil(totalMs / 1000))
+  const mins = Math.floor(clampedSec / 60)
+  const secs = clampedSec % 60
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
@@ -50,6 +51,10 @@ function clampNonNegInt(raw: string, fallback: number): number {
   const parsed = Number.parseInt(raw, 10)
   if (!Number.isFinite(parsed)) return fallback
   return Math.max(0, Math.min(9999, parsed))
+}
+
+function stripTrailingEquals(prompt: string): string {
+  return prompt.replace(/\s*=\s*$/, '')
 }
 
 export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPracticeProps) {
@@ -63,26 +68,29 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
     mulRightRange: [...DEFAULT_ZETAMAC_CONFIG.mulRightRange],
   }))
 
+  const [configOpen, setConfigOpen] = useState<boolean>(false)
   const [phase, setPhase] = useState<SprintPhase>('idle')
-  const [remainingSec, setRemainingSec] = useState<number>(DEFAULT_ZETAMAC_CONFIG.durationSec)
+  const [activeDurationSec, setActiveDurationSec] = useState<number>(DEFAULT_ZETAMAC_CONFIG.durationSec)
+  const [remainingMs, setRemainingMs] = useState<number>(DEFAULT_ZETAMAC_CONFIG.durationSec * 1000)
   const [score, setScore] = useState<number>(0)
-  const [mistakes, setMistakes] = useState<number>(0)
   const [question, setQuestion] = useState<ZetamacQuestion>(() =>
     generateZetamacQuestion(DEFAULT_ZETAMAC_CONFIG),
   )
   const [answerInput, setAnswerInput] = useState<string>('')
-  const [correctFlash, setCorrectFlash] = useState<boolean>(false)
+  const [pulseActive, setPulseActive] = useState<boolean>(false)
   const [lastResult, setLastResult] = useState<SprintResult | null>(null)
   const [saving, setSaving] = useState<boolean>(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const topbarWrapRef = useRef<HTMLDivElement>(null)
   const endTimeRef = useRef<number>(0)
   const scoreRef = useRef<number>(0)
   const mistakesRef = useRef<number>(0)
+  const prBeforeRef = useRef<number>(0)
   const configRef = useRef<ZetamacConfig>(config)
   const countedWrongRef = useRef<boolean>(false)
   const finishedGuardRef = useRef<boolean>(false)
-  const flashTimerRef = useRef<number | null>(null)
+  const pulseTimerRef = useRef<number | null>(null)
 
   configRef.current = config
 
@@ -103,11 +111,35 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
 
   useEffect(() => {
     return () => {
-      if (flashTimerRef.current !== null) {
-        window.clearTimeout(flashTimerRef.current)
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current)
       }
     }
   }, [])
+
+  useEffect(() => {
+    if (!configOpen) return
+    const handlePointerDown = (event: MouseEvent): void => {
+      if (
+        topbarWrapRef.current &&
+        event.target instanceof Node &&
+        !topbarWrapRef.current.contains(event.target)
+      ) {
+        setConfigOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setConfigOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', handlePointerDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [configOpen])
 
   const finishSprint = useCallback(async (): Promise<void> => {
     if (finishedGuardRef.current) return
@@ -116,10 +148,12 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
     const finalScore = scoreRef.current
     const finalMistakes = mistakesRef.current
     const finalConfig = configRef.current
+    const prBefore = prBeforeRef.current
     const totalAttempts = finalScore + finalMistakes
     const accuracy =
       totalAttempts > 0 ? Math.round((finalScore / totalAttempts) * 1000) / 10 : 100
 
+    setRemainingMs(0)
     setSaving(true)
     try {
       const outcome = await logMentalMathSession({
@@ -137,6 +171,7 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
         durationSec: outcome.session.durationSec,
         creditsAwarded: outcome.creditsAwarded,
         isNewPr: outcome.isNewPr,
+        prBefore,
       }
       setLastResult(result)
       setPhase('finished')
@@ -152,7 +187,8 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
         accuracy,
         durationSec: finalConfig.durationSec,
         creditsAwarded: 0,
-        isNewPr: false,
+        isNewPr: finalScore > prBefore && finalScore > 0,
+        prBefore,
       })
       setPhase('finished')
     } finally {
@@ -164,16 +200,15 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
     if (phase !== 'running') return
 
     const tick = (): void => {
-      const msLeft = endTimeRef.current - Date.now()
-      const secsLeft = Math.max(0, Math.ceil(msLeft / 1000))
-      setRemainingSec(secsLeft)
+      const msLeft = Math.max(0, endTimeRef.current - Date.now())
+      setRemainingMs(msLeft)
       if (msLeft <= 0) {
         void finishSprint()
       }
     }
 
     tick()
-    const intervalId = window.setInterval(tick, 100)
+    const intervalId = window.setInterval(tick, 50)
     return () => window.clearInterval(intervalId)
   }, [phase, finishSprint])
 
@@ -196,14 +231,16 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
     countedWrongRef.current = false
     scoreRef.current = 0
     mistakesRef.current = 0
+    prBeforeRef.current = stats.prScore
 
+    setConfigOpen(false)
     setScore(0)
-    setMistakes(0)
     setAnswerInput('')
-    setCorrectFlash(false)
+    setPulseActive(false)
     setLastResult(null)
     setQuestion(generateZetamacQuestion(activeConfig))
-    setRemainingSec(activeConfig.durationSec)
+    setActiveDurationSec(activeConfig.durationSec)
+    setRemainingMs(activeConfig.durationSec * 1000)
     endTimeRef.current = Date.now() + activeConfig.durationSec * 1000
     setPhase('running')
   }
@@ -211,7 +248,8 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
   const abortSprint = (): void => {
     finishedGuardRef.current = true
     setAnswerInput('')
-    setCorrectFlash(false)
+    setPulseActive(false)
+    setRemainingMs(config.durationSec * 1000)
     setPhase('idle')
   }
 
@@ -265,23 +303,21 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
       countedWrongRef.current = false
       setQuestion(generateZetamacQuestion(configRef.current))
 
-      setCorrectFlash(true)
-      if (flashTimerRef.current !== null) {
-        window.clearTimeout(flashTimerRef.current)
+      setPulseActive(true)
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current)
       }
-      flashTimerRef.current = window.setTimeout(() => {
-        setCorrectFlash(false)
-        flashTimerRef.current = null
-      }, 180)
+      pulseTimerRef.current = window.setTimeout(() => {
+        setPulseActive(false)
+        pulseTimerRef.current = null
+      }, 190)
       return
     }
 
     const expectedLen = String(question.answer).length
     if (digits.length >= expectedLen) {
       if (!countedWrongRef.current) {
-        const nextMistakes = mistakesRef.current + 1
-        mistakesRef.current = nextMistakes
-        setMistakes(nextMistakes)
+        mistakesRef.current += 1
         countedWrongRef.current = true
       }
     } else {
@@ -289,280 +325,298 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
     }
   }
 
-  const liveAttempts = score + mistakes
-  const liveAcc = liveAttempts > 0 ? Math.round((score / liveAttempts) * 100) : 100
+  const remainingSec = Math.ceil(remainingMs / 1000)
   const timerToneClass =
     remainingSec <= 10 ? ' is-crimson' : remainingSec <= 20 ? ' is-amber' : ''
+
+  const progressPct =
+    phase === 'idle'
+      ? 100
+      : phase === 'finished'
+        ? 0
+        : Math.max(0, Math.min(100, (remainingMs / (activeDurationSec * 1000)) * 100))
+
+  const activeOpsSummary = OP_OPTIONS.filter((op) => config.ops[op.id])
+    .map((op) => op.symbol)
+    .join(' ')
 
   const recentSessions = useMemo(
     () => state.mentalMathSessions.slice(0, 20),
     [state.mentalMathSessions],
   )
 
+  const prDeltaLabel = useMemo(() => {
+    if (!lastResult) return ''
+    const delta = lastResult.score - lastResult.prBefore
+    if (lastResult.isNewPr || (delta > 0 && lastResult.score > 0)) {
+      return lastResult.prBefore > 0 ? `NEW PR · +${delta} vs PR` : 'NEW PR'
+    }
+    if (delta === 0) return 'TIED PR'
+    return `${delta} vs PR`
+  }, [lastResult])
+
   return (
     <div className="dlab-zetamac">
-      {/* ── Panel 1: 01 / Zetamac Mental Math Sprint ───────────────────────────────────── */}
-      <article className="dlab-surface-card dlab-zetamac-panel dlab-zetamac-panel--featured">
-        <div className="dlab-zetamac-panel__head">
-          <div className="dlab-zetamac-panel__title-wrap">
-            <span className="dlab-zetamac-glyph" aria-hidden="true" />
-            <h2 className="dlab-zetamac-panel__title">01 / ZETAMAC MENTAL MATH SPRINT</h2>
-          </div>
+      {/* ── Slim Top Header Bar + Floating Config Popover ──────────────────────────────── */}
+      <div className="dlab-zetamac-topbar-wrap" ref={topbarWrapRef}>
+        <div className="dlab-zetamac-topbar">
           <div className="dlab-zetamac-kpis-bar">
-            <span className="dlab-zetamac-pill is-sage">PR · {stats.prScore}</span>
-            <span className="dlab-zetamac-pill">30D AVG · {stats.avg30d}</span>
-            <span className="dlab-zetamac-pill">30D ACC · {stats.avgAccuracy30d}%</span>
-            <span className={`dlab-zetamac-pill${dailyCreditsClaimed ? ' is-sage' : ''}`}>
-              DAILY CAP · {dailyCreditsClaimed ? '5 / 5 CR' : '0 / 5 CR'}
+            <span className="dlab-zetamac-pill is-violet">PR · {stats.prScore}</span>
+            <span className="dlab-zetamac-pill">30d Avg · {stats.avg30d}</span>
+            <span className={`dlab-zetamac-pill${dailyCreditsClaimed ? ' is-violet' : ''}`}>
+              {dailyCreditsClaimed ? '5 / 5 CR' : '0 / 5 CR'}
             </span>
           </div>
+
+          <button
+            type="button"
+            className={`dlab-zetamac-btn${configOpen ? ' is-active' : ' is-ghost'}`}
+            aria-expanded={configOpen}
+            aria-controls="dlab-zetamac-config-popover"
+            onClick={() => setConfigOpen((prev) => !prev)}
+            disabled={phase === 'running'}
+          >
+            Config
+          </button>
         </div>
 
-        <div className="dlab-zetamac-panel__body">
-          {phase === 'idle' && (
-            <div className="dlab-zetamac-config">
-              <div className="dlab-zetamac-row">
-                <span className="dlab-zetamac-label">Operations</span>
-                <div className="dlab-zetamac-chips">
-                  {OP_OPTIONS.map((op) => {
-                    const active = config.ops[op.id]
-                    return (
-                      <button
-                        key={op.id}
-                        type="button"
-                        aria-pressed={active}
-                        className={`dlab-zetamac-btn${active ? ' is-active' : ' is-ghost'}`}
-                        onClick={() => toggleOp(op.id)}
-                      >
-                        {op.label}
-                      </button>
-                    )
-                  })}
+        {configOpen && phase !== 'running' && (
+          <div
+            id="dlab-zetamac-config-popover"
+            className="dlab-zetamac-popover"
+            role="dialog"
+            aria-label="Zetamac sprint configuration"
+          >
+            <div className="dlab-zetamac-row">
+              <span className="dlab-zetamac-label">Operations</span>
+              <div className="dlab-zetamac-chips">
+                {OP_OPTIONS.map((op) => {
+                  const active = config.ops[op.id]
+                  return (
+                    <button
+                      key={op.id}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={op.name}
+                      className={`dlab-zetamac-btn dlab-zetamac-op-btn${active ? ' is-active' : ' is-ghost'}`}
+                      onClick={() => toggleOp(op.id)}
+                    >
+                      {op.symbol}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="dlab-zetamac-row">
+              <span className="dlab-zetamac-label">Duration</span>
+              <div className="dlab-zetamac-chips">
+                {DURATION_OPTIONS.map((dur) => {
+                  const active = config.durationSec === dur.sec
+                  return (
+                    <button
+                      key={dur.sec}
+                      type="button"
+                      aria-pressed={active}
+                      className={`dlab-zetamac-btn${active ? ' is-active' : ' is-ghost'}`}
+                      onClick={() =>
+                        setConfig((prev) => ({ ...prev, durationSec: dur.sec }))
+                      }
+                    >
+                      {dur.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="dlab-zetamac-ranges">
+              <div className="dlab-zetamac-range-group">
+                <span className="dlab-zetamac-label">Add / Sub</span>
+                <div className="dlab-zetamac-range-inputs">
+                  <input
+                    type="number"
+                    min={0}
+                    max={9999}
+                    aria-label="Addition minimum"
+                    className="dlab-zetamac-num-input"
+                    value={config.addRange[0]}
+                    onChange={(e) => updateRange('addRange', 0, e.target.value)}
+                  />
+                  <span className="dlab-zetamac-label">–</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={9999}
+                    aria-label="Addition maximum"
+                    className="dlab-zetamac-num-input"
+                    value={config.addRange[1]}
+                    onChange={(e) => updateRange('addRange', 1, e.target.value)}
+                  />
                 </div>
               </div>
 
-              <div className="dlab-zetamac-row">
+              <div className="dlab-zetamac-range-group">
+                <span className="dlab-zetamac-label">Mul Left</span>
+                <div className="dlab-zetamac-range-inputs">
+                  <input
+                    type="number"
+                    min={0}
+                    max={9999}
+                    aria-label="Multiplication left minimum"
+                    className="dlab-zetamac-num-input"
+                    value={config.mulLeftRange[0]}
+                    onChange={(e) => updateRange('mulLeftRange', 0, e.target.value)}
+                  />
+                  <span className="dlab-zetamac-label">–</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={9999}
+                    aria-label="Multiplication left maximum"
+                    className="dlab-zetamac-num-input"
+                    value={config.mulLeftRange[1]}
+                    onChange={(e) => updateRange('mulLeftRange', 1, e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="dlab-zetamac-range-group">
+                <span className="dlab-zetamac-label">Mul Right</span>
+                <div className="dlab-zetamac-range-inputs">
+                  <input
+                    type="number"
+                    min={0}
+                    max={9999}
+                    aria-label="Multiplication right minimum"
+                    className="dlab-zetamac-num-input"
+                    value={config.mulRightRange[0]}
+                    onChange={(e) => updateRange('mulRightRange', 0, e.target.value)}
+                  />
+                  <span className="dlab-zetamac-label">–</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={9999}
+                    aria-label="Multiplication right maximum"
+                    className="dlab-zetamac-num-input"
+                    value={config.mulRightRange[1]}
+                    onChange={(e) => updateRange('mulRightRange', 1, e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Clean Zen Center Stage ─────────────────────────────────────────────────────── */}
+      <article className={`dlab-zetamac-stage${pulseActive ? ' is-pulse' : ''}`}>
+        <div className="dlab-zetamac-progress" aria-hidden="true">
+          <div
+            className="dlab-zetamac-progress__fill"
+            style={{ width: `${progressPct.toFixed(2)}%` }}
+          />
+        </div>
+
+        {phase === 'idle' && (
+          <div className="dlab-zetamac-zen-idle">
+            <div className="dlab-zetamac-prompt is-preview" aria-hidden="true">
+              18 × 7
+            </div>
+            <div className="dlab-zetamac-config-summary">
+              {config.durationSec}s · {activeOpsSummary}
+            </div>
+            <button
+              type="button"
+              className="dlab-zetamac-btn is-primary-violet dlab-zetamac-start-btn"
+              onClick={startSprint}
+            >
+              Start Sprint
+            </button>
+          </div>
+        )}
+
+        {phase === 'running' && (
+          <div className="dlab-zetamac-zen-running">
+            <div className="dlab-zetamac-zen-hud">
+              <span className={`dlab-zetamac-timer${timerToneClass}`}>
+                {formatCountdown(remainingMs)}
+              </span>
+              <span className="dlab-zetamac-pill is-violet">Score {score}</span>
+            </div>
+
+            <div className="dlab-zetamac-prompt" aria-live="polite">
+              {stripTrailingEquals(question.prompt)}
+            </div>
+
+            <input
+              ref={inputRef}
+              autoFocus
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Mental math answer"
+              className="dlab-zetamac-input"
+              value={answerInput}
+              onChange={(e) => handleAnswerChange(e.target.value)}
+            />
+
+            <button
+              type="button"
+              className="dlab-zetamac-btn is-ghost dlab-zetamac-stop-btn"
+              onClick={abortSprint}
+              disabled={saving}
+            >
+              Stop
+            </button>
+          </div>
+        )}
+
+        {phase === 'finished' && lastResult && (
+          <div className="dlab-zetamac-zen-finished">
+            <div className="dlab-zetamac-badges">
+              <span className="dlab-zetamac-pill is-violet">{prDeltaLabel}</span>
+              {lastResult.creditsAwarded > 0 && (
+                <span className="dlab-zetamac-pill is-violet">
+                  +{lastResult.creditsAwarded} CR
+                </span>
+              )}
+            </div>
+
+            <div className="dlab-zetamac-hero-score">
+              <span className="dlab-zetamac-label">Final Score</span>
+              <span className="dlab-zetamac-hero-num">{lastResult.score}</span>
+            </div>
+
+            <div className="dlab-zetamac-finish-meta">
+              <div className="dlab-zetamac-kv">
+                <span className="dlab-zetamac-label">Accuracy</span>
+                <span className="dlab-zetamac-big-num">{lastResult.accuracy}%</span>
+              </div>
+              <div className="dlab-zetamac-kv">
                 <span className="dlab-zetamac-label">Duration</span>
-                <div className="dlab-zetamac-chips">
-                  {DURATION_OPTIONS.map((dur) => {
-                    const active = config.durationSec === dur.sec
-                    return (
-                      <button
-                        key={dur.sec}
-                        type="button"
-                        aria-pressed={active}
-                        className={`dlab-zetamac-btn${active ? ' is-active' : ' is-ghost'}`}
-                        onClick={() =>
-                          setConfig((prev) => ({ ...prev, durationSec: dur.sec }))
-                        }
-                      >
-                        {dur.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <details className="dlab-zetamac-details">
-                <summary className="dlab-zetamac-details__summary">Ranges</summary>
-                <div className="dlab-zetamac-details__body">
-                  <div className="dlab-zetamac-ranges">
-                    <div className="dlab-zetamac-range-group">
-                      <span className="dlab-zetamac-label">Add / Sub</span>
-                      <div className="dlab-zetamac-range-inputs">
-                        <input
-                          type="number"
-                          min={0}
-                          max={9999}
-                          aria-label="Addition minimum"
-                          className="dlab-zetamac-num-input"
-                          value={config.addRange[0]}
-                          onChange={(e) => updateRange('addRange', 0, e.target.value)}
-                        />
-                        <span className="dlab-zetamac-label">–</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={9999}
-                          aria-label="Addition maximum"
-                          className="dlab-zetamac-num-input"
-                          value={config.addRange[1]}
-                          onChange={(e) => updateRange('addRange', 1, e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="dlab-zetamac-range-group">
-                      <span className="dlab-zetamac-label">Mul Left / Div</span>
-                      <div className="dlab-zetamac-range-inputs">
-                        <input
-                          type="number"
-                          min={0}
-                          max={9999}
-                          aria-label="Multiplication left minimum"
-                          className="dlab-zetamac-num-input"
-                          value={config.mulLeftRange[0]}
-                          onChange={(e) => updateRange('mulLeftRange', 0, e.target.value)}
-                        />
-                        <span className="dlab-zetamac-label">–</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={9999}
-                          aria-label="Multiplication left maximum"
-                          className="dlab-zetamac-num-input"
-                          value={config.mulLeftRange[1]}
-                          onChange={(e) => updateRange('mulLeftRange', 1, e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="dlab-zetamac-range-group">
-                      <span className="dlab-zetamac-label">Mul Right</span>
-                      <div className="dlab-zetamac-range-inputs">
-                        <input
-                          type="number"
-                          min={0}
-                          max={9999}
-                          aria-label="Multiplication right minimum"
-                          className="dlab-zetamac-num-input"
-                          value={config.mulRightRange[0]}
-                          onChange={(e) => updateRange('mulRightRange', 0, e.target.value)}
-                        />
-                        <span className="dlab-zetamac-label">–</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={9999}
-                          aria-label="Multiplication right maximum"
-                          className="dlab-zetamac-num-input"
-                          value={config.mulRightRange[1]}
-                          onChange={(e) => updateRange('mulRightRange', 1, e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </details>
-
-              <div className="dlab-zetamac-start-row">
-                <button
-                  type="button"
-                  className="dlab-zetamac-btn is-accent dlab-zetamac-start-btn"
-                  onClick={startSprint}
-                >
-                  Start Sprint
-                </button>
+                <span className="dlab-zetamac-big-num">{lastResult.durationSec}s</span>
               </div>
             </div>
-          )}
 
-          {phase === 'running' && (
-            <div className="dlab-zetamac-running">
-              <div className="dlab-zetamac-hud">
-                <div className={`dlab-zetamac-timer${timerToneClass}`}>
-                  {formatCountdown(remainingSec)}
-                </div>
-                <div className="dlab-zetamac-live-pills">
-                  <span className="dlab-zetamac-pill is-sage">Score · {score}</span>
-                  <span className="dlab-zetamac-pill">Accuracy · {liveAcc}%</span>
-                  <button
-                    type="button"
-                    className="dlab-zetamac-btn is-ghost"
-                    onClick={abortSprint}
-                    disabled={saving}
-                  >
-                    Abort
-                  </button>
-                </div>
-              </div>
-
-              <div className={`dlab-zetamac-stage${correctFlash ? ' is-flash' : ''}`}>
-                <div className="dlab-zetamac-prompt" aria-live="polite">
-                  {question.prompt}
-                </div>
-                <input
-                  ref={inputRef}
-                  autoFocus
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label="Mental math answer"
-                  className="dlab-zetamac-input"
-                  value={answerInput}
-                  onChange={(e) => handleAnswerChange(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
-
-          {phase === 'finished' && lastResult && (
-            <div className="dlab-zetamac-result">
-              <div className="dlab-zetamac-result__head">
-                <div className="dlab-zetamac-badges">
-                  {lastResult.isNewPr && (
-                    <span className="dlab-zetamac-pill is-sage">New PR!</span>
-                  )}
-                  <span
-                    className={`dlab-zetamac-pill ${
-                      lastResult.creditsAwarded > 0 ? 'is-sage' : 'is-warn'
-                    }`}
-                  >
-                    {lastResult.creditsAwarded > 0
-                      ? `+${lastResult.creditsAwarded} cr awarded`
-                      : '0 cr (120s min / Daily cap reached)'}
-                  </span>
-                </div>
-                <span className="dlab-zetamac-label">{lastResult.durationSec}s sprint</span>
-              </div>
-
-              <div className="dlab-zetamac-kpis">
-                <div className="dlab-zetamac-kv">
-                  <span className="dlab-zetamac-label">Final Score</span>
-                  <span className="dlab-zetamac-big-num is-pos">{lastResult.score}</span>
-                </div>
-                <div className="dlab-zetamac-kv">
-                  <span className="dlab-zetamac-label">Accuracy</span>
-                  <span className="dlab-zetamac-big-num">{lastResult.accuracy}%</span>
-                </div>
-                <div className="dlab-zetamac-kv">
-                  <span className="dlab-zetamac-label">Mistakes</span>
-                  <span className="dlab-zetamac-big-num">{lastResult.mistakes}</span>
-                </div>
-              </div>
-
-              <div className="dlab-zetamac-result__actions">
-                <button
-                  type="button"
-                  className="dlab-zetamac-btn is-accent dlab-zetamac-start-btn"
-                  onClick={startSprint}
-                >
-                  Run Again
-                </button>
-                <button
-                  type="button"
-                  className="dlab-zetamac-btn is-ghost"
-                  onClick={() => setPhase('idle')}
-                >
-                  Configure
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+            <button
+              type="button"
+              className="dlab-zetamac-btn is-primary-violet dlab-zetamac-start-btn"
+              onClick={startSprint}
+            >
+              Run Again
+            </button>
+          </div>
+        )}
       </article>
 
-      {/* ── Panel 2: 02 / Recent Sprints ────────────────────────────────────────────────── */}
-      <article className="dlab-surface-card dlab-zetamac-panel">
-        <div className="dlab-zetamac-panel__head">
-          <div className="dlab-zetamac-panel__title-wrap">
-            <span className="dlab-zetamac-glyph" aria-hidden="true" />
-            <h2 className="dlab-zetamac-panel__title">02 / RECENT SPRINTS</h2>
-          </div>
-          <span className="dlab-zetamac-label">{stats.totalSessions} TOTAL</span>
-        </div>
-
-        <div className="dlab-zetamac-panel__body">
+      {/* ── Collapsible Recent Sprints Accordion ───────────────────────────────────────── */}
+      <details className="dlab-zetamac-history">
+        <summary className="dlab-zetamac-history__summary">
+          Recent Sprints ({recentSessions.length})
+        </summary>
+        <div className="dlab-zetamac-history__body">
           {recentSessions.length === 0 ? (
             <span className="dlab-zetamac-label">No sprints recorded yet.</span>
           ) : (
@@ -584,7 +638,7 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
                       <td>{session.durationSec}s</td>
                       <td>{session.score}</td>
                       <td>{session.accuracy}%</td>
-                      <td className={session.creditsAwarded > 0 ? 'is-sage' : ''}>
+                      <td className={session.creditsAwarded > 0 ? 'is-violet' : ''}>
                         {session.creditsAwarded > 0 ? `+${session.creditsAwarded} cr` : '0 cr'}
                       </td>
                     </tr>
@@ -594,7 +648,7 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
             </div>
           )}
         </div>
-      </article>
+      </details>
     </div>
   )
 }

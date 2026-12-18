@@ -3,6 +3,11 @@ import { readFile, writeFile } from '../lib/api'
 import { getSupabaseClient, isCloudMode } from '../lib/supabase'
 import type { CalendarEvent } from '../types'
 import {
+  normalizeEvalTerm,
+  normalizeEvalWeights,
+  recomputeSubjectGradeFromExams,
+} from './academicEngine'
+import {
   applyGemIncome,
   applyMorningCheckin,
   calculateDiscipline14d,
@@ -100,6 +105,7 @@ import {
   type RpgWeeklyCycleRow,
 } from './supabaseMapper'
 import type {
+  AcademicEvalTerm,
   AcademicSubject,
   BodyZone,
   ChessSyncSnapshot,
@@ -131,6 +137,7 @@ import type {
   RpgProfile,
   ShopReward,
   SkillNode,
+  SubjectWeightsByEval,
 } from './types'
 import type { ZetamacConfig } from './zetamacEngine'
 
@@ -141,6 +148,41 @@ function makeClientId(prefix: string): string {
     return `${prefix}-${globalThis.crypto.randomUUID()}`
   }
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+const round2 = (n: number): number => Math.round(n * 100) / 100
+
+const clampGrade = (grade: number): number => round2(Math.max(0, Math.min(10, grade)))
+
+function normalizeWeightOverride(raw: number | null | undefined): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return null
+  return round2(Math.min(100, raw))
+}
+
+function recomputeSubjectsAfterExamChange(
+  subjects: AcademicSubject[],
+  nextExams: ExamRecord[],
+  prevExams: ExamRecord[],
+  affectedSlugs: Set<string>,
+): { nextSubjects: AcademicSubject[]; changedSubjects: AcademicSubject[] } {
+  const changedSubjects: AcademicSubject[] = []
+  const nextSubjects = subjects.map((sub) => {
+    if (!affectedSlugs.has(sub.slug)) return sub
+    const hadSettledBefore = prevExams.some(
+      (e) => e.subjectSlug === sub.slug && e.settledAt !== null && e.grade !== null,
+    )
+    const recomputed = recomputeSubjectGradeFromExams(sub, nextExams, {
+      resetIfEmpty: hadSettledBefore,
+    })
+    if (recomputed.computedCurrentGrade === sub.currentGrade) return sub
+    const updated: AcademicSubject = {
+      ...sub,
+      currentGrade: recomputed.computedCurrentGrade,
+    }
+    changedSubjects.push(updated)
+    return updated
+  })
+  return { nextSubjects, changedSubjects }
 }
 
 async function loadCloudGamificationState(): Promise<{ state: GamificationState; userId: string }> {
@@ -424,9 +466,11 @@ interface CloudDelta {
   profile?: RpgProfile
   checkin?: DailyCheckin
   newLedger?: CreditLedgerEntry[]
+  deleteLedgerIds?: string[]
   newGem?: GemTransaction
   newCycle?: GamificationState['weeklyCycles'][number]
   comebacks?: ComebackContract[]
+  deleteComebackIds?: string[]
   subjects?: AcademicSubject[]
   exams?: GamificationState['exams']
   deleteExamId?: string
@@ -470,6 +514,15 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
     if (error) throw new Error(error.message)
   }
 
+  if (delta.deleteLedgerIds && delta.deleteLedgerIds.length > 0) {
+    const { error } = await supabase
+      .from('rpg_credit_ledger')
+      .delete()
+      .eq('user_id', userId)
+      .in('id', delta.deleteLedgerIds)
+    if (error) throw new Error(error.message)
+  }
+
   if (delta.newGem) {
     const { error } = await supabase
       .from('rpg_gem_transactions')
@@ -488,6 +541,15 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
     const { error } = await supabase
       .from('rpg_comebacks')
       .upsert(delta.comebacks.map((cb) => comebackToRow(userId, cb)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.deleteComebackIds && delta.deleteComebackIds.length > 0) {
+    const { error } = await supabase
+      .from('rpg_comebacks')
+      .delete()
+      .eq('user_id', userId)
+      .in('id', delta.deleteComebackIds)
     if (error) throw new Error(error.message)
   }
 
@@ -638,8 +700,26 @@ function normalizeLocalState(raw: Partial<GamificationState> | null | undefined)
     gemTransactions: Array.isArray(raw.gemTransactions) ? raw.gemTransactions : [],
     weeklyCycles: Array.isArray(raw.weeklyCycles) ? raw.weeklyCycles : [],
     comebacks: Array.isArray(raw.comebacks) ? raw.comebacks : [],
-    subjects: Array.isArray(raw.subjects) && raw.subjects.length > 0 ? raw.subjects : seed.subjects,
-    exams: Array.isArray(raw.exams) ? raw.exams : [],
+    subjects: (Array.isArray(raw.subjects) && raw.subjects.length > 0
+      ? raw.subjects
+      : seed.subjects
+    ).map((sub) => ({
+      ...sub,
+      evalWeights: normalizeEvalWeights(sub.evalWeights),
+    })),
+    exams: Array.isArray(raw.exams)
+      ? raw.exams.map((ex) => ({
+          ...ex,
+          evalTerm: normalizeEvalTerm(ex.evalTerm),
+          categoryId: ex.categoryId ?? null,
+          categoryName: ex.categoryName ?? null,
+          weightOverridePct: normalizeWeightOverride(ex.weightOverridePct),
+          settledCreditDelta:
+            typeof ex.settledCreditDelta === 'number' && Number.isFinite(ex.settledCreditDelta)
+              ? Math.round(ex.settledCreditDelta)
+              : null,
+        }))
+      : [],
     skillNodes: rawSkillNodes.map((node) => ({
       ...node,
       masteredRewardClaimed: Boolean(node.masteredRewardClaimed),
@@ -1687,7 +1767,15 @@ export function useGamification() {
   )
 
   const createExam = useCallback(
-    async (input: { subjectSlug: string; title: string; examDate: string }) => {
+    async (input: {
+      subjectSlug: string
+      title: string
+      examDate: string
+      evalTerm?: AcademicEvalTerm
+      categoryId?: string | null
+      categoryName?: string | null
+      weightOverridePct?: number | null
+    }) => {
       const current = stateRef.current
       const cleanTitle = input.title.trim()
       if (!cleanTitle) throw new Error('Exam title is required')
@@ -1705,6 +1793,11 @@ export function useGamification() {
         grade: null,
         settledAt: null,
         riskTag: null,
+        evalTerm: normalizeEvalTerm(input.evalTerm ?? 2),
+        categoryId: input.categoryId ?? null,
+        categoryName: input.categoryName ?? null,
+        weightOverridePct: normalizeWeightOverride(input.weightOverridePct),
+        settledCreditDelta: null,
       }
 
       const nextExams = [...current.exams, newExam].sort((a, b) =>
@@ -1727,16 +1820,121 @@ export function useGamification() {
       const current = stateRef.current
       const target = current.exams.find((e) => e.id === examId)
       if (!target) return false
-      if (target.settledAt || target.usedAsQuotaCollateral > 0) {
-        throw new Error('Cannot delete an exam that is already settled or has used collateral')
+
+      const nowIso = new Date().toISOString()
+      const date = toLocalIsoDate()
+      const nextExams = current.exams.filter((e) => e.id !== examId)
+      const removedLedgerIds = current.ledger
+        .filter((entry) => entry.meta?.examId === target.id)
+        .map((entry) => entry.id)
+      const removedLedgerIdSet = new Set(removedLedgerIds)
+      const remainingLedger =
+        removedLedgerIds.length > 0
+          ? current.ledger.filter((entry) => !removedLedgerIdSet.has(entry.id))
+          : current.ledger
+
+      if (!target.settledAt) {
+        let nextProfile = current.profile
+        const newLedger: CreditLedgerEntry[] = []
+
+        if (target.usedAsQuotaCollateral > 0) {
+          const reversal = -target.usedAsQuotaCollateral
+          nextProfile = {
+            ...current.profile,
+            creditsBalance: current.profile.creditsBalance + reversal,
+            updatedAt: nowIso,
+          }
+          newLedger.push({
+            id: makeClientId('led'),
+            createdAt: nowIso,
+            date,
+            amount: reversal,
+            kind: 'exam_settlement',
+            label: `Open exam deleted (collateral reversed): ${target.title}`,
+            meta: {
+              examId: target.id,
+              subjectSlug: target.subjectSlug,
+              reversedCollateral: target.usedAsQuotaCollateral,
+            },
+          })
+        }
+
+        const nextState: GamificationState = {
+          ...current,
+          profile: nextProfile,
+          exams: nextExams,
+          ledger: newLedger.length > 0 ? [...newLedger, ...remainingLedger] : remainingLedger,
+        }
+
+        await commitState(nextState, {
+          profile: newLedger.length > 0 ? nextProfile : undefined,
+          newLedger: newLedger.length > 0 ? newLedger : undefined,
+          deleteLedgerIds: removedLedgerIds.length > 0 ? removedLedgerIds : undefined,
+          deleteExamId: examId,
+        })
+        return true
       }
+
+      const prevGrade = target.grade ?? 0
+      const prevDelta =
+        target.settledCreditDelta ??
+        settleExam(target, prevGrade, target.settledAt).totalCreditDelta
+
+      let nextProfile = current.profile
+      const newLedger: CreditLedgerEntry[] = []
+      if (prevDelta !== 0) {
+        nextProfile = {
+          ...current.profile,
+          creditsBalance: current.profile.creditsBalance - prevDelta,
+          updatedAt: nowIso,
+        }
+        newLedger.push({
+          id: makeClientId('led'),
+          createdAt: nowIso,
+          date,
+          amount: -prevDelta,
+          kind: 'exam_settlement',
+          label: `Settled exam deleted: ${target.title}`,
+          meta: {
+            examId: target.id,
+            subjectSlug: target.subjectSlug,
+            previousGrade: prevGrade,
+            reversedCreditDelta: -prevDelta,
+          },
+        })
+      }
+
+      const removedComebacks = current.comebacks.filter((cb) => cb.examId === target.id)
+      const deleteComebackIds = removedComebacks.map((cb) => cb.id)
+      const nextComebacks =
+        deleteComebackIds.length > 0
+          ? current.comebacks.filter((cb) => cb.examId !== target.id)
+          : current.comebacks
+
+      const { nextSubjects, changedSubjects } = recomputeSubjectsAfterExamChange(
+        current.subjects,
+        nextExams,
+        current.exams,
+        new Set([target.subjectSlug]),
+      )
 
       const nextState: GamificationState = {
         ...current,
-        exams: current.exams.filter((e) => e.id !== examId),
+        profile: nextProfile,
+        subjects: nextSubjects,
+        exams: nextExams,
+        comebacks: nextComebacks,
+        ledger: newLedger.length > 0 ? [...newLedger, ...remainingLedger] : remainingLedger,
       }
 
-      await commitState(nextState, { deleteExamId: examId })
+      await commitState(nextState, {
+        profile: newLedger.length > 0 ? nextProfile : undefined,
+        subjects: changedSubjects.length > 0 ? changedSubjects : undefined,
+        newLedger: newLedger.length > 0 ? newLedger : undefined,
+        deleteLedgerIds: removedLedgerIds.length > 0 ? removedLedgerIds : undefined,
+        deleteExamId: examId,
+        deleteComebackIds: deleteComebackIds.length > 0 ? deleteComebackIds : undefined,
+      })
       return true
     },
     [commitState],
@@ -1745,7 +1943,16 @@ export function useGamification() {
   const updateExam = useCallback(
     async (
       examId: string,
-      patch: { title?: string; examDate?: string; subjectSlug?: string },
+      patch: {
+        title?: string
+        examDate?: string
+        subjectSlug?: string
+        evalTerm?: AcademicEvalTerm
+        categoryId?: string | null
+        categoryName?: string | null
+        weightOverridePct?: number | null
+        grade?: number
+      },
     ) => {
       const current = stateRef.current
       const target = current.exams.find((e) => e.id === examId)
@@ -1761,25 +1968,164 @@ export function useGamification() {
 
       const nextSubjectSlug =
         patch.subjectSlug !== undefined ? patch.subjectSlug : target.subjectSlug
+      const nextEvalTerm =
+        patch.evalTerm !== undefined ? normalizeEvalTerm(patch.evalTerm) : target.evalTerm
+      const nextCategoryId =
+        patch.categoryId !== undefined ? patch.categoryId : target.categoryId
+      const nextCategoryName =
+        patch.categoryName !== undefined ? patch.categoryName : target.categoryName
+      const nextWeightOverridePct =
+        patch.weightOverridePct !== undefined
+          ? normalizeWeightOverride(patch.weightOverridePct)
+          : target.weightOverridePct
 
-      const updatedExam: ExamRecord = {
+      const updatedBase: ExamRecord = {
         ...target,
         title: nextTitle,
         examDate: nextExamDate,
         subjectSlug: nextSubjectSlug,
+        evalTerm: nextEvalTerm,
+        categoryId: nextCategoryId,
+        categoryName: nextCategoryName,
+        weightOverridePct: nextWeightOverridePct,
+      }
+
+      if (!target.settledAt) {
+        const nextExams = current.exams
+          .map((e) => (e.id === examId ? updatedBase : e))
+          .sort((a, b) => a.examDate.localeCompare(b.examDate))
+
+        const nextState: GamificationState = {
+          ...current,
+          exams: nextExams,
+        }
+
+        await commitState(nextState, { exams: [updatedBase] })
+        return updatedBase
+      }
+
+      const nowIso = new Date().toISOString()
+      const date = toLocalIsoDate()
+      const prevGrade = target.grade ?? 0
+      const nextGrade =
+        patch.grade !== undefined && Number.isFinite(patch.grade)
+          ? clampGrade(patch.grade)
+          : prevGrade
+
+      const prevDelta =
+        target.settledCreditDelta ??
+        settleExam(target, prevGrade, target.settledAt).totalCreditDelta
+      const nextSettlement = settleExam(updatedBase, nextGrade, target.settledAt)
+      const finalExam: ExamRecord = {
+        ...nextSettlement.exam,
+        settledCreditDelta: nextSettlement.totalCreditDelta,
+      }
+
+      const creditDiff = nextSettlement.totalCreditDelta - prevDelta
+      let nextProfile = current.profile
+      const newLedger: CreditLedgerEntry[] = []
+      if (creditDiff !== 0) {
+        nextProfile = {
+          ...current.profile,
+          creditsBalance: current.profile.creditsBalance + creditDiff,
+          updatedAt: nowIso,
+        }
+        newLedger.push({
+          id: makeClientId('led'),
+          createdAt: nowIso,
+          date,
+          amount: creditDiff,
+          kind: 'exam_settlement',
+          label: `Exam grade adjusted (${prevGrade} -> ${finalExam.grade}): ${finalExam.title}`,
+          meta: {
+            examId: target.id,
+            subjectSlug: finalExam.subjectSlug,
+            previousGrade: prevGrade,
+            newGrade: finalExam.grade,
+            previousCreditDelta: prevDelta,
+            newCreditDelta: nextSettlement.totalCreditDelta,
+            creditDiff,
+          },
+        })
+      }
+
+      const existingComeback = current.comebacks.find(
+        (cb) => cb.kind === 'exam' && cb.examId === target.id,
+      )
+      let nextComebacks = current.comebacks
+      const changedComebacks: ComebackContract[] = []
+      const deleteComebackIds: string[] = []
+
+      if (nextSettlement.needsComeback) {
+        const createdMs = Date.parse(nowIso)
+        const expiresIso = new Date(
+          (Number.isNaN(createdMs) ? Date.now() : createdMs) + 48 * 3_600_000,
+        ).toISOString()
+
+        if (!existingComeback) {
+          const newComeback: ComebackContract = {
+            id: makeClientId('cb'),
+            kind: 'exam',
+            status: 'active',
+            createdAt: nowIso,
+            expiresAt: expiresIso,
+            cleanDaysLogged: 0,
+            cleanDates: [],
+            examId: target.id,
+            mistakes: [],
+            redoneExercise: false,
+            resolvedAt: null,
+          }
+          nextComebacks = [newComeback, ...current.comebacks]
+          changedComebacks.push(newComeback)
+        } else if (prevGrade >= 7 && existingComeback.status !== 'active') {
+          const reopened: ComebackContract = {
+            ...existingComeback,
+            status: 'active',
+            expiresAt: expiresIso,
+            resolvedAt: null,
+          }
+          nextComebacks = current.comebacks.map((cb) =>
+            cb.id === existingComeback.id ? reopened : cb,
+          )
+          changedComebacks.push(reopened)
+        }
+      } else if (existingComeback && existingComeback.status === 'active') {
+        nextComebacks = current.comebacks.filter((cb) => cb.id !== existingComeback.id)
+        deleteComebackIds.push(existingComeback.id)
       }
 
       const nextExams = current.exams
-        .map((e) => (e.id === examId ? updatedExam : e))
+        .map((e) => (e.id === examId ? finalExam : e))
         .sort((a, b) => a.examDate.localeCompare(b.examDate))
+
+      const affectedSlugs = new Set<string>([target.subjectSlug, finalExam.subjectSlug])
+      const { nextSubjects, changedSubjects } = recomputeSubjectsAfterExamChange(
+        current.subjects,
+        nextExams,
+        current.exams,
+        affectedSlugs,
+      )
 
       const nextState: GamificationState = {
         ...current,
+        profile: nextProfile,
+        subjects: nextSubjects,
         exams: nextExams,
+        comebacks: nextComebacks,
+        ledger: newLedger.length > 0 ? [...newLedger, ...current.ledger] : current.ledger,
       }
 
-      await commitState(nextState, { exams: [updatedExam] })
-      return updatedExam
+      await commitState(nextState, {
+        profile: newLedger.length > 0 ? nextProfile : undefined,
+        subjects: changedSubjects.length > 0 ? changedSubjects : undefined,
+        exams: [finalExam],
+        comebacks: changedComebacks.length > 0 ? changedComebacks : undefined,
+        deleteComebackIds: deleteComebackIds.length > 0 ? deleteComebackIds : undefined,
+        newLedger: newLedger.length > 0 ? newLedger : undefined,
+      })
+
+      return finalExam
     },
     [commitState],
   )
@@ -1838,6 +2184,10 @@ export function useGamification() {
     async (input: {
       examId: string
       grade: number
+      evalTerm?: AcademicEvalTerm
+      categoryId?: string | null
+      categoryName?: string | null
+      weightOverridePct?: number | null
       updateSubjectGrade?: boolean
     }): Promise<SettleExamResult | null> => {
       const current = stateRef.current
@@ -1846,7 +2196,28 @@ export function useGamification() {
 
       const nowIso = new Date().toISOString()
       const date = toLocalIsoDate()
-      const result = settleExam(target, input.grade, nowIso)
+      const baseExam: ExamRecord = {
+        ...target,
+        evalTerm:
+          input.evalTerm !== undefined ? normalizeEvalTerm(input.evalTerm) : target.evalTerm,
+        categoryId: input.categoryId !== undefined ? input.categoryId : target.categoryId,
+        categoryName:
+          input.categoryName !== undefined ? input.categoryName : target.categoryName,
+        weightOverridePct:
+          input.weightOverridePct !== undefined
+            ? normalizeWeightOverride(input.weightOverridePct)
+            : target.weightOverridePct,
+      }
+
+      const rawResult = settleExam(baseExam, input.grade, nowIso)
+      const settledExam: ExamRecord = {
+        ...rawResult.exam,
+        settledCreditDelta: rawResult.totalCreditDelta,
+      }
+      const result: SettleExamResult = {
+        ...rawResult,
+        exam: settledExam,
+      }
 
       const nextProfile: RpgProfile = {
         ...current.profile,
@@ -1854,17 +2225,20 @@ export function useGamification() {
         updatedAt: nowIso,
       }
 
+      const nextExams = current.exams.map((e) => (e.id === target.id ? settledExam : e))
+
       let updatedSubjects: AcademicSubject[] | undefined
       let nextSubjects = current.subjects
-      if (input.updateSubjectGrade) {
-        const matched = current.subjects.find((s) => s.slug === target.subjectSlug)
-        if (matched && result.exam.grade !== null) {
-          const updatedSub: AcademicSubject = {
-            ...matched,
-            currentGrade: result.exam.grade,
-          }
-          updatedSubjects = [updatedSub]
-          nextSubjects = current.subjects.map((s) => (s.id === matched.id ? updatedSub : s))
+      if (input.updateSubjectGrade !== false) {
+        const recomputed = recomputeSubjectsAfterExamChange(
+          current.subjects,
+          nextExams,
+          current.exams,
+          new Set([settledExam.subjectSlug]),
+        )
+        nextSubjects = recomputed.nextSubjects
+        if (recomputed.changedSubjects.length > 0) {
+          updatedSubjects = recomputed.changedSubjects
         }
       }
 
@@ -1897,11 +2271,13 @@ export function useGamification() {
         date,
         amount: result.totalCreditDelta,
         kind: 'exam_settlement',
-        label: `Exam settled (${result.exam.grade}/10): ${target.title}`,
+        label: `Exam settled (${settledExam.grade}/10): ${settledExam.title}`,
         meta: {
           examId: target.id,
-          subjectSlug: target.subjectSlug,
-          grade: result.exam.grade,
+          subjectSlug: settledExam.subjectSlug,
+          evalTerm: settledExam.evalTerm,
+          categoryId: settledExam.categoryId,
+          grade: settledExam.grade,
           releaseRate: result.releaseRate,
           grossReleased: result.grossReleased,
           collateralDeducted: result.collateralDeducted,
@@ -1917,7 +2293,7 @@ export function useGamification() {
         ...current,
         profile: nextProfile,
         subjects: nextSubjects,
-        exams: current.exams.map((e) => (e.id === target.id ? result.exam : e)),
+        exams: nextExams,
         comebacks: nextComebacks,
         ledger: [ledgerEntry, ...current.ledger],
       }
@@ -1925,7 +2301,7 @@ export function useGamification() {
       await commitState(nextState, {
         profile: nextProfile,
         subjects: updatedSubjects,
-        exams: [result.exam],
+        exams: [settledExam],
         comebacks: newComeback ? [newComeback] : undefined,
         newLedger: [ledgerEntry],
       })
@@ -1935,16 +2311,52 @@ export function useGamification() {
     [commitState],
   )
 
-  const updateSubjectGrade = useCallback(
-    async (subjectId: string, grade: number) => {
+  const updateSubjectDetails = useCallback(
+    async (
+      subjectId: string,
+      patch: {
+        evalWeights?: SubjectWeightsByEval
+        isBoss?: boolean
+        eval1Grade?: number
+        currentGrade?: number
+      },
+    ) => {
       const current = stateRef.current
       const target = current.subjects.find((s) => s.id === subjectId)
       if (!target) return null
 
-      const cleanGrade = Math.round(Math.max(0, Math.min(10, grade)) * 100) / 100
-      const updatedSubject: AcademicSubject = {
+      const nextWeights =
+        patch.evalWeights !== undefined
+          ? normalizeEvalWeights(patch.evalWeights)
+          : target.evalWeights
+      const nextIsBoss = patch.isBoss !== undefined ? patch.isBoss : target.isBoss
+      const nextEval1 =
+        patch.eval1Grade !== undefined && Number.isFinite(patch.eval1Grade)
+          ? clampGrade(patch.eval1Grade)
+          : target.eval1Grade
+      let nextCurrent =
+        patch.currentGrade !== undefined && Number.isFinite(patch.currentGrade)
+          ? clampGrade(patch.currentGrade)
+          : target.currentGrade
+
+      const draftSubject: AcademicSubject = {
         ...target,
-        currentGrade: cleanGrade,
+        evalWeights: nextWeights,
+        isBoss: nextIsBoss,
+        eval1Grade: nextEval1,
+        currentGrade: nextCurrent,
+      }
+
+      if (patch.evalWeights !== undefined && patch.currentGrade === undefined) {
+        const recomputed = recomputeSubjectGradeFromExams(draftSubject, current.exams)
+        if (recomputed.hasSettledExams) {
+          nextCurrent = recomputed.computedCurrentGrade
+        }
+      }
+
+      const updatedSubject: AcademicSubject = {
+        ...draftSubject,
+        currentGrade: nextCurrent,
       }
 
       const nextState: GamificationState = {
@@ -1958,26 +2370,26 @@ export function useGamification() {
     [commitState],
   )
 
+  const updateSubjectWeights = useCallback(
+    async (subjectId: string, evalWeights: SubjectWeightsByEval) =>
+      updateSubjectDetails(subjectId, { evalWeights }),
+    [updateSubjectDetails],
+  )
+
+  const updateSubjectGrade = useCallback(
+    async (subjectId: string, grade: number) =>
+      updateSubjectDetails(subjectId, { currentGrade: grade }),
+    [updateSubjectDetails],
+  )
+
   const toggleSubjectBoss = useCallback(
     async (subjectId: string) => {
       const current = stateRef.current
       const target = current.subjects.find((s) => s.id === subjectId)
       if (!target) return null
-
-      const updatedSubject: AcademicSubject = {
-        ...target,
-        isBoss: !target.isBoss,
-      }
-
-      const nextState: GamificationState = {
-        ...current,
-        subjects: current.subjects.map((s) => (s.id === subjectId ? updatedSubject : s)),
-      }
-
-      await commitState(nextState, { subjects: [updatedSubject] })
-      return updatedSubject
+      return updateSubjectDetails(subjectId, { isBoss: !target.isBoss })
     },
-    [commitState],
+    [updateSubjectDetails],
   )
 
   const addSkillNode = useCallback(
@@ -2175,6 +2587,62 @@ export function useGamification() {
     [commitState],
   )
 
+  const logIoaiPracticeMinutes = useCallback(
+    async (input: {
+      title: string
+      minutes: number
+      category: 'ioai' | 'algorithms'
+      drillId?: string
+      date?: string
+    }) => {
+      const cleanTitle = input.title.trim() || 'Timed practice'
+      const cleanMinutes = Math.max(0, Math.round(input.minutes))
+      if (cleanMinutes <= 0) {
+        return { creditsAwarded: 0, minutes: 0, ledgerEntry: null }
+      }
+
+      const current = stateRef.current
+      const creditsAwarded = Math.max(5, calculateIoaiTaskCredits(cleanMinutes))
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        creditsBalance: current.profile.creditsBalance + creditsAwarded,
+        updatedAt: nowIso,
+      }
+
+      const ledgerEntry: CreditLedgerEntry = {
+        id: makeClientId('led'),
+        createdAt: nowIso,
+        date,
+        amount: creditsAwarded,
+        kind: 'earn',
+        label: `IOAI timed practice (${input.category.toUpperCase()}): ${cleanTitle}`,
+        meta: {
+          source: 'timed_practice',
+          category: input.category,
+          minutes: cleanMinutes,
+          drillId: input.drillId ?? null,
+        },
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        ledger: [ledgerEntry, ...current.ledger],
+      }
+
+      await commitState(nextState, {
+        profile: nextProfile,
+        newLedger: [ledgerEntry],
+      })
+
+      return { creditsAwarded, minutes: cleanMinutes, ledgerEntry }
+    },
+    [commitState],
+  )
+
   const addEbook = useCallback(
     async (input: { title: string; author?: string; category: EbookCategory }) => {
       const current = stateRef.current
@@ -2345,7 +2813,7 @@ export function useGamification() {
 
       const cap = computeMentalAgilityDailyCap(current.ledger, date)
       const creditsAwarded =
-        !cap.zetamacClaimed && cleanScore > 0 && cleanDurationSec >= 120
+        !cap.zetamacClaimed && cleanScore > 0 && cleanDurationSec >= 60
           ? Math.min(MENTAL_DISCIPLINE_REWARD, cap.remainingCr)
           : 0
 
@@ -2819,12 +3287,15 @@ export function useGamification() {
     updateExam,
     logExamStudySession,
     settleExamGrade,
+    updateSubjectDetails,
+    updateSubjectWeights,
     updateSubjectGrade,
     toggleSubjectBoss,
     addSkillNode,
     deleteSkillNode,
     logIoaiDeliverable,
     logLinkedStudyCredits,
+    logIoaiPracticeMinutes,
     addEbook,
     updateEbookProgress,
     deleteEbook,

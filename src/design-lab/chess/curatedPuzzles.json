@@ -1,0 +1,2116 @@
+[
+  {
+    "id": "mate-001",
+    "fen": "r5k1/5pp1/8/8/8/8/4PPP1/5K2 b - - 0 1",
+    "moves": [
+      "a8a1"
+    ],
+    "rating": 940,
+    "theme": "mate",
+    "title": "Back-Rank Strike (Black)"
+  },
+  {
+    "id": "mate-002",
+    "fen": "5k2/4ppp1/8/8/8/8/6PP/1R4K1 w - - 0 1",
+    "moves": [
+      "b1b8"
+    ],
+    "rating": 935,
+    "theme": "mate",
+    "title": "Back-Rank Corridor Mate"
+  },
+  {
+    "id": "mate-003",
+    "fen": "2r3k1/5pp1/8/8/8/8/4PPP1/5K2 b - - 0 1",
+    "moves": [
+      "c8c1"
+    ],
+    "rating": 1000,
+    "theme": "mate",
+    "title": "Back-Rank Strike (Black)"
+  },
+  {
+    "id": "mate-004",
+    "fen": "5k2/4ppp1/8/8/8/8/6PP/3R2K1 w - - 0 1",
+    "moves": [
+      "d1d8"
+    ],
+    "rating": 1005,
+    "theme": "mate",
+    "title": "Back-Rank Corridor Mate"
+  },
+  {
+    "id": "mate-005",
+    "fen": "6k1/5ppp/8/8/8/8/6PP/R5K1 w - - 0 1",
+    "moves": [
+      "a1a8"
+    ],
+    "rating": 900,
+    "theme": "mate",
+    "title": "Back-Rank Corridor Mate"
+  },
+  {
+    "id": "mate-006",
+    "fen": "1r4k1/5pp1/8/8/8/8/5PPP/6K1 b - - 0 1",
+    "moves": [
+      "b8b1"
+    ],
+    "rating": 970,
+    "theme": "mate",
+    "title": "Back-Rank Strike (Black)"
+  },
+  {
+    "id": "mate-007",
+    "fen": "7k/1R6/5N2/6K1/8/8/8/8 w - - 0 1",
+    "moves": [
+      "b7h7"
+    ],
+    "rating": 1050,
+    "theme": "mate",
+    "title": "Arabian Mate (h8)"
+  },
+  {
+    "id": "mate-008",
+    "fen": "k7/6R1/2N5/1K6/8/8/8/8 w - - 0 1",
+    "moves": [
+      "g7a7"
+    ],
+    "rating": 1080,
+    "theme": "mate",
+    "title": "Arabian Mate (a8)"
+  },
+  {
+    "id": "mate-009",
+    "fen": "8/8/8/8/6K1/5N2/1R6/7k w - - 0 1",
+    "moves": [
+      "b2h2"
+    ],
+    "rating": 1110,
+    "theme": "mate",
+    "title": "Arabian Mate (h1)"
+  },
+  {
+    "id": "mate-010",
+    "fen": "8/8/8/8/1K6/2N5/6R1/k7 w - - 0 1",
+    "moves": [
+      "g2a2"
+    ],
+    "rating": 1140,
+    "theme": "mate",
+    "title": "Arabian Mate (a1)"
+  },
+  {
+    "id": "mate-011",
+    "fen": "2r4K/8/2k2n2/8/8/8/8/8 b - - 0 1",
+    "moves": [
+      "c8g8"
+    ],
+    "rating": 1220,
+    "theme": "mate",
+    "title": "Arabian Corner Net (Black)"
+  },
+  {
+    "id": "mate-012",
+    "fen": "8/8/8/8/8/2n2k2/8/K6r b - - 0 1",
+    "moves": [
+      "h1b1"
+    ],
+    "rating": 1245,
+    "theme": "mate",
+    "title": "Arabian Corner Net (a1)"
+  },
+  {
+    "id": "mate-013",
+    "fen": "5r1k/6pp/7N/8/8/1Q6/8/6K1 w - - 0 1",
+    "moves": [
+      "b3g8",
+      "f8g8",
+      "h6f7"
+    ],
+    "rating": 1420,
+    "theme": "mate",
+    "title": "Smothered Queen Sacrifice (White)"
+  },
+  {
+    "id": "mate-014",
+    "fen": "3r3k/6pp/7N/8/8/8/Q7/2K5 w - - 0 1",
+    "moves": [
+      "a2g8",
+      "d8g8",
+      "h6f7"
+    ],
+    "rating": 1450,
+    "theme": "mate",
+    "title": "Smothered Queen Sacrifice (White)"
+  },
+  {
+    "id": "mate-015",
+    "fen": "k1r5/pp6/N7/8/8/6Q1/8/6K1 w - - 0 1",
+    "moves": [
+      "g3b8",
+      "c8b8",
+      "a6c7"
+    ],
+    "rating": 1470,
+    "theme": "mate",
+    "title": "Smothered Queen Sacrifice (White)"
+  },
+  {
+    "id": "mate-016",
+    "fen": "k3r3/pp6/N7/8/8/8/7Q/6K1 w - - 0 1",
+    "moves": [
+      "h2b8",
+      "e8b8",
+      "a6c7"
+    ],
+    "rating": 1490,
+    "theme": "mate",
+    "title": "Smothered Queen Sacrifice (White)"
+  },
+  {
+    "id": "mate-017",
+    "fen": "6k1/8/1q6/8/8/7n/6PP/5R1K b - - 0 1",
+    "moves": [
+      "b6g1",
+      "f1g1",
+      "h3f2"
+    ],
+    "rating": 1510,
+    "theme": "mate",
+    "title": "Smothered Queen Sacrifice (Black)"
+  },
+  {
+    "id": "mate-018",
+    "fen": "6k1/8/6q1/8/8/n7/PP6/K1R5 b - - 0 1",
+    "moves": [
+      "g6b1",
+      "c1b1",
+      "a3c2"
+    ],
+    "rating": 1530,
+    "theme": "mate",
+    "title": "Smothered Queen Sacrifice (Black)"
+  },
+  {
+    "id": "mate-019",
+    "fen": "r5k1/5ppp/8/8/8/8/2R3PP/2R3K1 w - - 0 1",
+    "moves": [
+      "c2c8",
+      "a8c8",
+      "c1c8"
+    ],
+    "rating": 1310,
+    "theme": "mate",
+    "title": "Back-Rank Battery Overload"
+  },
+  {
+    "id": "mate-020",
+    "fen": "6k1/2r3pp/2r5/8/8/8/5PPP/R5K1 b - - 0 1",
+    "moves": [
+      "c6c1",
+      "a1c1",
+      "c7c1"
+    ],
+    "rating": 1360,
+    "theme": "mate",
+    "title": "Back-Rank Double Rook (Black)"
+  },
+  {
+    "id": "mate-021",
+    "fen": "r5k1/5ppp/8/8/2R5/2R5/6PP/6K1 w - - 0 1",
+    "moves": [
+      "c4c8",
+      "a8c8",
+      "c3c8"
+    ],
+    "rating": 1350,
+    "theme": "mate",
+    "title": "Back-Rank Battery Overload"
+  },
+  {
+    "id": "mate-022",
+    "fen": "3r2k1/3r2pp/8/8/8/8/5PPP/R5K1 b - - 0 1",
+    "moves": [
+      "d7d1",
+      "a1d1",
+      "d8d1"
+    ],
+    "rating": 1370,
+    "theme": "mate",
+    "title": "Back-Rank Double Rook (Black)"
+  },
+  {
+    "id": "mate-023",
+    "fen": "r5k1/5ppp/8/8/8/3R4/3R2PP/6K1 w - - 0 1",
+    "moves": [
+      "d3d8",
+      "a8d8",
+      "d2d8"
+    ],
+    "rating": 1365,
+    "theme": "mate",
+    "title": "Back-Rank Battery Overload"
+  },
+  {
+    "id": "mate-024",
+    "fen": "6k1/6pp/3r4/3r4/8/8/5PPP/R5K1 b - - 0 1",
+    "moves": [
+      "d5d1",
+      "a1d1",
+      "d6d1"
+    ],
+    "rating": 1410,
+    "theme": "mate",
+    "title": "Back-Rank Double Rook (Black)"
+  },
+  {
+    "id": "mate-025",
+    "fen": "r5k1/5ppp/8/8/8/8/4R1PP/4R1K1 w - - 0 1",
+    "moves": [
+      "e2e8",
+      "a8e8",
+      "e1e8"
+    ],
+    "rating": 1380,
+    "theme": "mate",
+    "title": "Back-Rank Battery Overload"
+  },
+  {
+    "id": "mate-026",
+    "fen": "6k1/4r1pp/4r3/8/8/8/5PPP/R5K1 b - - 0 1",
+    "moves": [
+      "e6e1",
+      "a1e1",
+      "e7e1"
+    ],
+    "rating": 1420,
+    "theme": "mate",
+    "title": "Back-Rank Double Rook (Black)"
+  },
+  {
+    "id": "mate-027",
+    "fen": "r5k1/5ppp/8/8/4R3/4R3/6PP/6K1 w - - 0 1",
+    "moves": [
+      "e4e8",
+      "a8e8",
+      "e3e8"
+    ],
+    "rating": 1420,
+    "theme": "mate",
+    "title": "Back-Rank Battery Overload"
+  },
+  {
+    "id": "mate-028",
+    "fen": "7k/4N1p1/8/7Q/8/3R4/8/6K1 w - - 0 1",
+    "moves": [
+      "h5h7",
+      "h8h7",
+      "d3h3"
+    ],
+    "rating": 1580,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-029",
+    "fen": "7k/4N1p1/8/8/R3Q3/8/8/2K5 w - - 0 1",
+    "moves": [
+      "e4h7",
+      "h8h7",
+      "a4h4"
+    ],
+    "rating": 1600,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-030",
+    "fen": "k7/1p1N4/8/Q7/8/4R3/8/6K1 w - - 0 1",
+    "moves": [
+      "a5a7",
+      "a8a7",
+      "e3a3"
+    ],
+    "rating": 1620,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-031",
+    "fen": "6k1/8/3r4/8/7q/8/4n1P1/7K b - - 0 1",
+    "moves": [
+      "h4h2",
+      "h1h2",
+      "d6h6"
+    ],
+    "rating": 1640,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-032",
+    "fen": "6k1/8/4r3/8/q7/8/1P1n4/K7 b - - 0 1",
+    "moves": [
+      "a4a2",
+      "a1a2",
+      "e6a6"
+    ],
+    "rating": 1660,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-033",
+    "fen": "7k/4N1p1/8/1R3Q2/8/8/8/6K1 w - - 0 1",
+    "moves": [
+      "f5h7",
+      "h8h7",
+      "b5h5"
+    ],
+    "rating": 1680,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-034",
+    "fen": "7k/4N1p1/8/8/2R5/3Q4/8/1K6 w - - 0 1",
+    "moves": [
+      "d3h7",
+      "h8h7",
+      "c4h4"
+    ],
+    "rating": 1690,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-035",
+    "fen": "6k1/8/8/1r6/5q2/8/4n1P1/7K b - - 0 1",
+    "moves": [
+      "f4h2",
+      "h1h2",
+      "b5h5"
+    ],
+    "rating": 1710,
+    "theme": "mate",
+    "title": "Anastasia's Mate Sacrifice"
+  },
+  {
+    "id": "mate-036",
+    "fen": "3rkr2/8/8/3B4/8/8/8/4Q1K1 w - - 0 1",
+    "moves": [
+      "e1e6"
+    ],
+    "rating": 1080,
+    "theme": "mate",
+    "title": "Epaulette Queen Mate"
+  },
+  {
+    "id": "fork-001",
+    "fen": "8/8/8/3N4/q7/8/4k3/6K1 w - - 0 1",
+    "moves": [
+      "d5c3",
+      "e2d3",
+      "c3a4"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-002",
+    "fen": "8/8/8/8/q3N3/8/4k3/6K1 w - - 0 1",
+    "moves": [
+      "e4c3",
+      "e2d3",
+      "c3a4"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-003",
+    "fen": "6k1/8/8/1Q6/8/8/4n3/3K4 b - - 0 1",
+    "moves": [
+      "e2c3",
+      "d1c2",
+      "c3b5"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-004",
+    "fen": "8/8/8/8/q7/8/4k3/3N2K1 w - - 0 1",
+    "moves": [
+      "d1c3",
+      "e2d3",
+      "c3a4"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-005",
+    "fen": "8/8/8/8/q7/8/4k3/1N4K1 w - - 0 1",
+    "moves": [
+      "b1c3",
+      "e2d3",
+      "c3a4"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-006",
+    "fen": "8/8/8/8/q7/8/N3k3/6K1 w - - 0 1",
+    "moves": [
+      "a2c3",
+      "e2d3",
+      "c3a4"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-007",
+    "fen": "6k1/8/8/1Q6/n7/8/8/3K4 b - - 0 1",
+    "moves": [
+      "a4c3",
+      "d1c2",
+      "c3b5"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-008",
+    "fen": "8/8/8/1N6/q7/8/4k3/6K1 w - - 0 1",
+    "moves": [
+      "b5c3",
+      "e2d3",
+      "c3a4"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-009",
+    "fen": "8/8/3N4/4k3/8/q7/8/6K1 w - - 0 1",
+    "moves": [
+      "d6c4",
+      "e5e6",
+      "c4a3"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-010",
+    "fen": "6k1/8/3K4/4n3/8/8/1Q6/8 b - - 0 1",
+    "moves": [
+      "e5c4",
+      "d6c7",
+      "c4b2"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-011",
+    "fen": "6k1/8/3K4/8/8/4n3/1Q6/8 b - - 0 1",
+    "moves": [
+      "e3c4",
+      "d6c7",
+      "c4b2"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-012",
+    "fen": "6k1/8/3K4/8/8/8/1Q1n4/8 b - - 0 1",
+    "moves": [
+      "d2c4",
+      "d6c7",
+      "c4b2"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-013",
+    "fen": "8/8/8/4k3/8/q7/1N6/6K1 w - - 0 1",
+    "moves": [
+      "b2c4",
+      "e5e6",
+      "c4a3"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-014",
+    "fen": "6k1/8/3K4/8/8/n7/1Q6/8 b - - 0 1",
+    "moves": [
+      "a3c4",
+      "d6c7",
+      "c4b2"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-015",
+    "fen": "6k1/8/3K4/n7/8/8/1Q6/8 b - - 0 1",
+    "moves": [
+      "a5c4",
+      "d6c7",
+      "c4b2"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-016",
+    "fen": "6k1/8/1n1K4/8/8/8/1Q6/8 b - - 0 1",
+    "moves": [
+      "b6c4",
+      "d6c7",
+      "c4b2"
+    ],
+    "rating": 1200,
+    "theme": "fork",
+    "title": "Royal Knight Fork"
+  },
+  {
+    "id": "fork-017",
+    "fen": "6k1/3n4/4K3/8/R7/8/8/8 b - - 0 1",
+    "moves": [
+      "d7c5",
+      "e6e7",
+      "c5a4"
+    ],
+    "rating": 1290,
+    "theme": "fork",
+    "title": "Knight Check & Rook Fork"
+  },
+  {
+    "id": "fork-018",
+    "fen": "8/3k4/4N3/8/8/1r6/8/6K1 w - - 0 1",
+    "moves": [
+      "e6c5",
+      "d7c8",
+      "c5b3"
+    ],
+    "rating": 1290,
+    "theme": "fork",
+    "title": "Knight Check & Rook Fork"
+  },
+  {
+    "id": "fork-019",
+    "fen": "8/3k4/8/8/4N3/1r6/8/6K1 w - - 0 1",
+    "moves": [
+      "e4c5",
+      "d7c8",
+      "c5b3"
+    ],
+    "rating": 1290,
+    "theme": "fork",
+    "title": "Knight Check & Rook Fork"
+  },
+  {
+    "id": "fork-020",
+    "fen": "8/3k4/8/8/8/1r1N4/8/6K1 w - - 0 1",
+    "moves": [
+      "d3c5",
+      "d7c8",
+      "c5b3"
+    ],
+    "rating": 1290,
+    "theme": "fork",
+    "title": "Knight Check & Rook Fork"
+  },
+  {
+    "id": "fork-021",
+    "fen": "6k1/8/4K3/8/R7/1n6/8/8 b - - 0 1",
+    "moves": [
+      "b3c5",
+      "e6e7",
+      "c5a4"
+    ],
+    "rating": 1290,
+    "theme": "fork",
+    "title": "Knight Check & Rook Fork"
+  },
+  {
+    "id": "fork-022",
+    "fen": "8/3k4/8/8/N7/1r6/8/6K1 w - - 0 1",
+    "moves": [
+      "a4c5",
+      "d7c8",
+      "c5b3"
+    ],
+    "rating": 1290,
+    "theme": "fork",
+    "title": "Knight Check & Rook Fork"
+  },
+  {
+    "id": "fork-023",
+    "fen": "6k1/8/2n1b3/8/3P4/4P3/8/6K1 w - - 0 1",
+    "moves": [
+      "d4d5",
+      "c6a7",
+      "d5e6"
+    ],
+    "rating": 1050,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-024",
+    "fen": "7k/8/3b1n2/8/4P3/3P4/8/6K1 w - - 0 1",
+    "moves": [
+      "e4e5",
+      "d6c7",
+      "e5f6"
+    ],
+    "rating": 1070,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-025",
+    "fen": "6k1/8/1r1n4/8/2P5/1P6/8/6K1 w - - 0 1",
+    "moves": [
+      "c4c5",
+      "b6b7",
+      "c5d6"
+    ],
+    "rating": 1100,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-026",
+    "fen": "1k6/8/4n1r1/8/5P2/6P1/8/6K1 w - - 0 1",
+    "moves": [
+      "f4f5",
+      "e6c7",
+      "f5g6"
+    ],
+    "rating": 1120,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-027",
+    "fen": "6k1/8/4p3/3p4/8/2N1B3/8/6K1 b - - 0 1",
+    "moves": [
+      "d5d4",
+      "c3a4",
+      "d4e3"
+    ],
+    "rating": 1140,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-028",
+    "fen": "6k1/8/3p4/4p3/8/3R1N2/8/1K6 b - - 0 1",
+    "moves": [
+      "e5e4",
+      "d3d4",
+      "e4f3"
+    ],
+    "rating": 1160,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-029",
+    "fen": "6k1/8/8/2r1b3/8/3P4/2P5/6K1 w - - 0 1",
+    "moves": [
+      "d3d4",
+      "c5c6",
+      "d4e5"
+    ],
+    "rating": 1090,
+    "theme": "fork",
+    "title": "Protected Pawn Fork"
+  },
+  {
+    "id": "fork-030",
+    "fen": "6k1/5pp1/8/8/r7/8/8/3Q2K1 w - - 0 1",
+    "moves": [
+      "d1d4",
+      "g8h8",
+      "d4a4"
+    ],
+    "rating": 1280,
+    "theme": "fork",
+    "title": "Queen Rank Fork (Check + Rook)"
+  },
+  {
+    "id": "fork-031",
+    "fen": "3q2k1/8/8/R7/8/8/5PP1/6K1 b - - 0 1",
+    "moves": [
+      "d8d5",
+      "g1h1",
+      "d5a5"
+    ],
+    "rating": 1340,
+    "theme": "fork",
+    "title": "Queen Check & Rook Fork (Black)"
+  },
+  {
+    "id": "fork-032",
+    "fen": "7k/6p1/8/8/n7/8/8/5RK1 w - - 0 1",
+    "moves": [
+      "f1f4",
+      "h8g8",
+      "f4a4"
+    ],
+    "rating": 1360,
+    "theme": "fork",
+    "title": "Rook Rank Check Fork"
+  },
+  {
+    "id": "fork-033",
+    "fen": "k7/1p6/8/8/7b/8/8/2R3K1 w - - 0 1",
+    "moves": [
+      "c1c4",
+      "a8b8",
+      "c4h4"
+    ],
+    "rating": 1370,
+    "theme": "fork",
+    "title": "Rook Check & Loose Bishop Fork"
+  },
+  {
+    "id": "fork-034",
+    "fen": "5rk1/8/8/1N6/8/8/7P/6K1 b - - 0 1",
+    "moves": [
+      "f8f5",
+      "g1h1",
+      "f5b5"
+    ],
+    "rating": 1390,
+    "theme": "fork",
+    "title": "Rook Check & Knight Fork (Black)"
+  },
+  {
+    "id": "fork-035",
+    "fen": "7k/7p/8/8/8/6B1/1r6/6K1 w - - 0 1",
+    "moves": [
+      "g3e5",
+      "h8g8",
+      "e5b2"
+    ],
+    "rating": 1410,
+    "theme": "fork",
+    "title": "Bishop Long-Diagonal Fork"
+  },
+  {
+    "id": "fork-036",
+    "fen": "6k1/1R6/6b1/8/8/8/7P/7K b - - 0 1",
+    "moves": [
+      "g6e4",
+      "h1g1",
+      "e4b7"
+    ],
+    "rating": 1440,
+    "theme": "fork",
+    "title": "Bishop Check & Loose Rook (Black)"
+  },
+  {
+    "id": "pin-001",
+    "fen": "4k3/8/2r5/8/8/8/8/5BK1 w - - 0 1",
+    "moves": [
+      "f1b5",
+      "e8d8",
+      "b5c6"
+    ],
+    "rating": 1120,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-002",
+    "fen": "4k3/8/2r5/8/8/8/4B3/6K1 w - - 0 1",
+    "moves": [
+      "e2b5",
+      "e8f8",
+      "b5c6"
+    ],
+    "rating": 1150,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-003",
+    "fen": "4k3/8/2r5/8/B7/8/8/6K1 w - - 0 1",
+    "moves": [
+      "a4b5",
+      "e8d8",
+      "b5c6"
+    ],
+    "rating": 1170,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-004",
+    "fen": "3k4/8/5r2/8/8/8/8/2B3K1 w - - 0 1",
+    "moves": [
+      "c1g5",
+      "d8c8",
+      "g5f6"
+    ],
+    "rating": 1180,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-005",
+    "fen": "3k4/8/5r2/8/8/8/3B4/6K1 w - - 0 1",
+    "moves": [
+      "d2g5",
+      "d8e8",
+      "g5f6"
+    ],
+    "rating": 1200,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-006",
+    "fen": "5k2/8/8/2r5/8/8/8/2B3K1 w - - 0 1",
+    "moves": [
+      "c1a3",
+      "f8g8",
+      "a3c5"
+    ],
+    "rating": 1220,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-007",
+    "fen": "5k2/8/3r4/8/1B6/8/8/6K1 w - - 0 1",
+    "moves": [
+      "b4c5",
+      "f8g8",
+      "c5d6"
+    ],
+    "rating": 1240,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-008",
+    "fen": "7k/8/5n2/8/8/8/1B6/6K1 w - - 0 1",
+    "moves": [
+      "b2d4",
+      "h8g8",
+      "d4f6"
+    ],
+    "rating": 1160,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Knight)"
+  },
+  {
+    "id": "pin-009",
+    "fen": "k7/8/2n5/8/8/8/6B1/6K1 w - - 0 1",
+    "moves": [
+      "g2e4",
+      "a8b8",
+      "e4c6"
+    ],
+    "rating": 1190,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Knight)"
+  },
+  {
+    "id": "pin-010",
+    "fen": "5bk1/8/8/8/8/2R5/8/4K3 b - - 0 1",
+    "moves": [
+      "f8b4",
+      "e1d1",
+      "b4c3"
+    ],
+    "rating": 1230,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-011",
+    "fen": "6k1/4b3/8/8/8/2R5/8/4K3 b - - 0 1",
+    "moves": [
+      "e7b4",
+      "e1f1",
+      "b4c3"
+    ],
+    "rating": 1250,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-012",
+    "fen": "2b3k1/8/8/8/8/5R2/8/3K4 b - - 0 1",
+    "moves": [
+      "c8g4",
+      "d1c1",
+      "g4f3"
+    ],
+    "rating": 1270,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-013",
+    "fen": "6k1/3b4/8/8/8/5R2/8/3K4 b - - 0 1",
+    "moves": [
+      "d7g4",
+      "d1e1",
+      "g4f3"
+    ],
+    "rating": 1290,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-014",
+    "fen": "b5k1/8/8/8/8/5N2/8/7K b - - 0 1",
+    "moves": [
+      "a8d5",
+      "h1g1",
+      "d5f3"
+    ],
+    "rating": 1210,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Knight)"
+  },
+  {
+    "id": "pin-015",
+    "fen": "6kb/8/8/8/8/2N5/8/K7 b - - 0 1",
+    "moves": [
+      "h8e5",
+      "a1b1",
+      "e5c3"
+    ],
+    "rating": 1240,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Knight)"
+  },
+  {
+    "id": "pin-016",
+    "fen": "6k1/8/4r3/8/8/1B6/8/6K1 w - - 0 1",
+    "moves": [
+      "b3c4",
+      "g8h8",
+      "c4e6"
+    ],
+    "rating": 1260,
+    "theme": "pin",
+    "title": "Absolute Diagonal Pin (Rook)"
+  },
+  {
+    "id": "pin-017",
+    "fen": "1k6/p7/8/1n6/8/8/8/R5K1 w - - 0 1",
+    "moves": [
+      "a1b1",
+      "b8c8",
+      "b1b5"
+    ],
+    "rating": 1205,
+    "theme": "pin",
+    "title": "Open-File Rook Pin"
+  },
+  {
+    "id": "pin-018",
+    "fen": "3k4/2p5/8/3n4/8/8/8/R5K1 w - - 0 1",
+    "moves": [
+      "a1d1",
+      "d8e8",
+      "d1d5"
+    ],
+    "rating": 1255,
+    "theme": "pin",
+    "title": "Open-File Rook Pin"
+  },
+  {
+    "id": "pin-019",
+    "fen": "r5k1/8/8/8/4B3/8/3P4/4K3 b - - 0 1",
+    "moves": [
+      "a8e8",
+      "e1f1",
+      "e8e4"
+    ],
+    "rating": 1310,
+    "theme": "pin",
+    "title": "File Pin on Minor Piece (Black)"
+  },
+  {
+    "id": "pin-020",
+    "fen": "5k2/4p3/8/5n2/8/8/8/R5K1 w - - 0 1",
+    "moves": [
+      "a1f1",
+      "f8g8",
+      "f1f5"
+    ],
+    "rating": 1305,
+    "theme": "pin",
+    "title": "Open-File Rook Pin"
+  },
+  {
+    "id": "pin-021",
+    "fen": "4k3/8/4n3/8/3P4/8/8/4R1K1 w - - 0 1",
+    "moves": [
+      "d4d5",
+      "e8f7",
+      "d5e6"
+    ],
+    "rating": 1320,
+    "theme": "pin",
+    "title": "Pile On the Pinned Knight"
+  },
+  {
+    "id": "pin-022",
+    "fen": "3k4/8/3n4/8/2P5/8/8/3R2K1 w - - 0 1",
+    "moves": [
+      "c4c5",
+      "d8e7",
+      "c5d6"
+    ],
+    "rating": 1340,
+    "theme": "pin",
+    "title": "Pawn Advance vs Pinned Knight"
+  },
+  {
+    "id": "pin-023",
+    "fen": "2k5/8/2b5/8/1P6/8/8/2R3K1 w - - 0 1",
+    "moves": [
+      "b4b5",
+      "c8d7",
+      "b5c6"
+    ],
+    "rating": 1350,
+    "theme": "pin",
+    "title": "Attacking the Pinned Bishop"
+  },
+  {
+    "id": "pin-024",
+    "fen": "5k2/8/5n2/8/6P1/8/8/5RK1 w - - 0 1",
+    "moves": [
+      "g4g5",
+      "f8e7",
+      "g5f6"
+    ],
+    "rating": 1360,
+    "theme": "pin",
+    "title": "Kingside Pin Exploitation"
+  },
+  {
+    "id": "pin-025",
+    "fen": "4r1k1/8/8/3p4/8/4N3/8/4K3 b - - 0 1",
+    "moves": [
+      "d5d4",
+      "e1f2",
+      "d4e3"
+    ],
+    "rating": 1380,
+    "theme": "pin",
+    "title": "Exploit Central File Pin (Black)"
+  },
+  {
+    "id": "pin-026",
+    "fen": "3r2k1/8/8/2p5/8/3N4/8/3K4 b - - 0 1",
+    "moves": [
+      "c5c4",
+      "d1e2",
+      "c4d3"
+    ],
+    "rating": 1400,
+    "theme": "pin",
+    "title": "Pawn Strike on Pinned Knight (Black)"
+  },
+  {
+    "id": "pin-027",
+    "fen": "4k3/3n4/8/8/B1P5/8/8/4R1K1 w - - 0 1",
+    "moves": [
+      "c4c5",
+      "e8f8",
+      "a4d7"
+    ],
+    "rating": 1420,
+    "theme": "pin",
+    "title": "Diagonal Pin + Pawn Pressure"
+  },
+  {
+    "id": "pin-028",
+    "fen": "7k/8/5r2/8/8/4P3/8/B5K1 w - - 0 1",
+    "moves": [
+      "e3e4",
+      "h8g8",
+      "a1f6"
+    ],
+    "rating": 1450,
+    "theme": "pin",
+    "title": "Long-Diagonal Pin Squeeze"
+  },
+  {
+    "id": "pin-029",
+    "fen": "6k1/8/8/6n1/8/5P2/8/2K3R1 w - - 0 1",
+    "moves": [
+      "f3f4",
+      "g8h8",
+      "f4g5"
+    ],
+    "rating": 1480,
+    "theme": "pin",
+    "title": "G-File Pin & Pawn Capture"
+  },
+  {
+    "id": "pin-030",
+    "fen": "1r4k1/8/2p5/8/1N6/8/8/1K6 b - - 0 1",
+    "moves": [
+      "c6c5",
+      "b1a1",
+      "c5b4"
+    ],
+    "rating": 1490,
+    "theme": "pin",
+    "title": "B-File Pin & Pawn Capture (Black)"
+  },
+  {
+    "id": "pin-031",
+    "fen": "8/8/8/8/6p1/4n2k/8/R1K5 w - - 0 1",
+    "moves": [
+      "a1a3",
+      "h3h2",
+      "a3e3"
+    ],
+    "rating": 1250,
+    "theme": "pin",
+    "title": "Rank Pin Against the Edge King"
+  },
+  {
+    "id": "pin-032",
+    "fen": "5k1r/8/8/8/K2B4/1P6/8/8 b - - 0 1",
+    "moves": [
+      "h8h4",
+      "a4a5",
+      "h4d4"
+    ],
+    "rating": 1305,
+    "theme": "pin",
+    "title": "Rank Pin on Bishop (Black)"
+  },
+  {
+    "id": "pin-033",
+    "fen": "8/8/6p1/4n2k/8/8/8/R1K5 w - - 0 1",
+    "moves": [
+      "a1a5",
+      "h5h4",
+      "a5e5"
+    ],
+    "rating": 1300,
+    "theme": "pin",
+    "title": "Rank Pin Against the Edge King"
+  },
+  {
+    "id": "pin-034",
+    "fen": "4k3/5n2/8/8/2B1P3/8/8/6K1 w - - 0 1",
+    "moves": [
+      "e4e5",
+      "e8d8",
+      "c4f7"
+    ],
+    "rating": 1460,
+    "theme": "pin",
+    "title": "Pin f7 & Advance Center Pawn"
+  },
+  {
+    "id": "pin-035",
+    "fen": "6k1/8/8/b1p5/8/8/3N4/4K3 b - - 0 1",
+    "moves": [
+      "c5c4",
+      "e1f1",
+      "a5d2"
+    ],
+    "rating": 1470,
+    "theme": "pin",
+    "title": "Pin d2 & Advance Pawn (Black)"
+  },
+  {
+    "id": "pin-036",
+    "fen": "6k1/8/8/5p1b/8/8/4N3/3K4 b - - 0 1",
+    "moves": [
+      "f5f4",
+      "d1c1",
+      "h5e2"
+    ],
+    "rating": 1480,
+    "theme": "pin",
+    "title": "Pin e2 & Advance Pawn (Black)"
+  },
+  {
+    "id": "dbl-001",
+    "fen": "1k6/8/8/2r5/1N6/8/8/1R4K1 w - - 0 1",
+    "moves": [
+      "b4a6",
+      "b8c8",
+      "a6c5"
+    ],
+    "rating": 1340,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-002",
+    "fen": "2k5/8/8/8/2N1r3/8/8/2R3K1 w - - 0 1",
+    "moves": [
+      "c4d6",
+      "c8d8",
+      "d6e4"
+    ],
+    "rating": 1300,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-003",
+    "fen": "2r3k1/8/8/2n5/1R6/8/8/2K5 b - - 0 1",
+    "moves": [
+      "c5d3",
+      "c1d2",
+      "d3b4"
+    ],
+    "rating": 1330,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-004",
+    "fen": "3r2k1/8/8/1R1n4/8/8/8/3K4 b - - 0 1",
+    "moves": [
+      "d5c3",
+      "d1c2",
+      "c3b5"
+    ],
+    "rating": 1370,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-005",
+    "fen": "3k4/8/8/4r3/3N4/8/8/3R2K1 w - - 0 1",
+    "moves": [
+      "d4c6",
+      "d8e8",
+      "c6e5"
+    ],
+    "rating": 1400,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-006",
+    "fen": "4k3/8/8/8/4N1r1/8/8/1K2R3 w - - 0 1",
+    "moves": [
+      "e4f6",
+      "e8f8",
+      "f6g4"
+    ],
+    "rating": 1360,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-007",
+    "fen": "1k2r3/8/8/4n3/3R4/8/8/4K3 b - - 0 1",
+    "moves": [
+      "e5f3",
+      "e1f2",
+      "f3d4"
+    ],
+    "rating": 1390,
+    "theme": "double_attack",
+    "title": "Discovered Check & Rook Capture"
+  },
+  {
+    "id": "dbl-008",
+    "fen": "1k3r2/8/8/3Q1n2/8/8/8/5K2 b - - 0 1",
+    "moves": [
+      "f5e3",
+      "f1e2",
+      "e3d5"
+    ],
+    "rating": 1430,
+    "theme": "double_attack",
+    "title": "Discovered Check & Queen Capture"
+  },
+  {
+    "id": "dbl-009",
+    "fen": "5k2/8/8/6q1/5N2/8/8/1K3R2 w - - 0 1",
+    "moves": [
+      "f4e6",
+      "f8g8",
+      "e6g5"
+    ],
+    "rating": 1460,
+    "theme": "double_attack",
+    "title": "Discovered Check & Queen Capture"
+  },
+  {
+    "id": "dbl-010",
+    "fen": "1r5k/8/8/8/4R3/1n6/8/1K6 b - - 0 1",
+    "moves": [
+      "b3d2",
+      "b1a2",
+      "d2e4"
+    ],
+    "rating": 1325,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-011",
+    "fen": "1k3r2/8/1N6/8/8/8/8/1R5K w - - 0 1",
+    "moves": [
+      "b6d7",
+      "b8c8",
+      "d7f8"
+    ],
+    "rating": 1370,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-012",
+    "fen": "3r3k/8/8/8/6R1/3n4/8/3K4 b - - 0 1",
+    "moves": [
+      "d3f2",
+      "d1c2",
+      "f2g4"
+    ],
+    "rating": 1375,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-013",
+    "fen": "3r3k/8/8/8/2R5/3n4/8/3K4 b - - 0 1",
+    "moves": [
+      "d3b2",
+      "d1c2",
+      "b2c4"
+    ],
+    "rating": 1375,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-014",
+    "fen": "3k4/8/3N4/6r1/8/8/8/3R3K w - - 0 1",
+    "moves": [
+      "d6f7",
+      "d8e8",
+      "f7g5"
+    ],
+    "rating": 1420,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-015",
+    "fen": "3k4/8/3N4/2r5/8/8/8/3R3K w - - 0 1",
+    "moves": [
+      "d6b7",
+      "d8e8",
+      "b7c5"
+    ],
+    "rating": 1420,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-016",
+    "fen": "k4r2/8/8/8/6R1/5n2/8/5K2 b - - 0 1",
+    "moves": [
+      "f3h2",
+      "f1e2",
+      "h2g4"
+    ],
+    "rating": 1425,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-017",
+    "fen": "k4r2/8/8/8/4R3/5n2/8/5K2 b - - 0 1",
+    "moves": [
+      "f3d2",
+      "f1e2",
+      "d2e4"
+    ],
+    "rating": 1425,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-018",
+    "fen": "5k2/8/5N2/6r1/8/8/8/K4R2 w - - 0 1",
+    "moves": [
+      "f6h7",
+      "f8g8",
+      "h7g5"
+    ],
+    "rating": 1470,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-019",
+    "fen": "5k2/8/5N2/4r3/8/8/8/K4R2 w - - 0 1",
+    "moves": [
+      "f6d7",
+      "f8g8",
+      "d7e5"
+    ],
+    "rating": 1470,
+    "theme": "double_attack",
+    "title": "Discovered Check & Loose Rook"
+  },
+  {
+    "id": "dbl-020",
+    "fen": "3k3r/8/8/8/3B4/8/8/3R2K1 w - - 0 1",
+    "moves": [
+      "d4f6",
+      "d8c8",
+      "f6h8"
+    ],
+    "rating": 1290,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-021",
+    "fen": "3k4/r7/8/8/3B4/8/8/3R2K1 w - - 0 1",
+    "moves": [
+      "d4b6",
+      "d8e8",
+      "b6a7"
+    ],
+    "rating": 1310,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-022",
+    "fen": "r3k3/8/8/8/4B3/8/8/4R1K1 w - - 0 1",
+    "moves": [
+      "e4c6",
+      "e8d8",
+      "c6a8"
+    ],
+    "rating": 1330,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-023",
+    "fen": "4k3/7r/8/8/4B3/8/8/4R1K1 w - - 0 1",
+    "moves": [
+      "e4g6",
+      "e8f8",
+      "g6h7"
+    ],
+    "rating": 1350,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-024",
+    "fen": "3r2k1/8/8/3b4/8/8/8/3K3R b - - 0 1",
+    "moves": [
+      "d5f3",
+      "d1c1",
+      "f3h1"
+    ],
+    "rating": 1390,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-025",
+    "fen": "4r1k1/8/8/4b3/8/8/8/R3K3 b - - 0 1",
+    "moves": [
+      "e5c3",
+      "e1d1",
+      "c3a1"
+    ],
+    "rating": 1410,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-026",
+    "fen": "4r1k1/8/8/4b3/8/8/7R/4K3 b - - 0 1",
+    "moves": [
+      "e5g3",
+      "e1f1",
+      "g3h2"
+    ],
+    "rating": 1430,
+    "theme": "double_attack",
+    "title": "Bishop Discovered Check Double Attack"
+  },
+  {
+    "id": "dbl-027",
+    "fen": "6k1/5p1p/8/8/r7/8/1B6/3Q2K1 w - - 0 1",
+    "moves": [
+      "d1d4",
+      "f7f6",
+      "d4a4"
+    ],
+    "rating": 1440,
+    "theme": "double_attack",
+    "title": "Mate Threat + Loose Rook Double Attack"
+  },
+  {
+    "id": "dbl-028",
+    "fen": "6k1/5p1p/8/8/8/7r/1B6/2Q3K1 w - - 0 1",
+    "moves": [
+      "c1c3",
+      "f7f6",
+      "c3h3"
+    ],
+    "rating": 1460,
+    "theme": "double_attack",
+    "title": "Dual-Diagonal & Rank Double Attack"
+  },
+  {
+    "id": "dbl-029",
+    "fen": "6k1/5p1p/8/n7/8/8/1B2Q3/6K1 w - - 0 1",
+    "moves": [
+      "e2e5",
+      "f7f6",
+      "e5a5"
+    ],
+    "rating": 1470,
+    "theme": "double_attack",
+    "title": "Mate Threat on g7 + Loose Knight"
+  },
+  {
+    "id": "dbl-030",
+    "fen": "3q2k1/1b6/8/R7/8/8/5P1P/6K1 b - - 0 1",
+    "moves": [
+      "d8d5",
+      "f2f3",
+      "d5a5"
+    ],
+    "rating": 1490,
+    "theme": "double_attack",
+    "title": "Mate Threat on g2 + Rook Capture (Black)"
+  },
+  {
+    "id": "dbl-031",
+    "fen": "1k6/p1p5/8/8/7r/8/6B1/4Q1K1 w - - 0 1",
+    "moves": [
+      "e1e4",
+      "c7c6",
+      "e4h4"
+    ],
+    "rating": 1510,
+    "theme": "double_attack",
+    "title": "Queenside Mate Threat + Loose Rook"
+  },
+  {
+    "id": "dbl-032",
+    "fen": "1k6/p1p5/8/7n/8/8/6B1/3Q2K1 w - - 0 1",
+    "moves": [
+      "d1d5",
+      "c7c6",
+      "d5h5"
+    ],
+    "rating": 1530,
+    "theme": "double_attack",
+    "title": "b7 Mate Threat + Loose Knight"
+  },
+  {
+    "id": "dbl-033",
+    "fen": "6k1/5p1p/8/r7/2B5/8/8/5QK1 w - - 0 1",
+    "moves": [
+      "f1f5",
+      "g8h8",
+      "f5a5"
+    ],
+    "rating": 1540,
+    "theme": "double_attack",
+    "title": "f7 Battery Threat + Loose Rook"
+  },
+  {
+    "id": "dbl-034",
+    "fen": "6k1/r4pp1/8/8/8/8/3Q4/6K1 w - - 0 1",
+    "moves": [
+      "d2e3",
+      "g8h8",
+      "e3a7"
+    ],
+    "rating": 1550,
+    "theme": "double_attack",
+    "title": "Queen Check + a7 Rook Threat"
+  },
+  {
+    "id": "dbl-035",
+    "fen": "4k3/3p4/8/7n/8/8/8/1Q4K1 w - - 0 1",
+    "moves": [
+      "b1b5",
+      "e8d8",
+      "b5h5"
+    ],
+    "rating": 1560,
+    "theme": "double_attack",
+    "title": "Queen Rank Check & Loose Knight"
+  },
+  {
+    "id": "dbl-036",
+    "fen": "1q4k1/8/8/8/7R/8/3P4/4K3 b - - 0 1",
+    "moves": [
+      "b8b4",
+      "e1d1",
+      "b4h4"
+    ],
+    "rating": 1570,
+    "theme": "double_attack",
+    "title": "Queen Check & Loose Rook (Black)"
+  },
+  {
+    "id": "end-001",
+    "fen": "8/8/8/R7/8/4k2q/2K5/8 w - - 0 1",
+    "moves": [
+      "a5a3",
+      "e3e4",
+      "a3h3"
+    ],
+    "rating": 1260,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Queen)"
+  },
+  {
+    "id": "end-002",
+    "fen": "8/2k5/8/r7/8/4K2Q/8/8 b - - 0 1",
+    "moves": [
+      "a5a3",
+      "e3e2",
+      "a3h3"
+    ],
+    "rating": 1260,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Queen)"
+  },
+  {
+    "id": "end-003",
+    "fen": "8/8/8/R7/4k2r/8/2K5/8 w - - 0 1",
+    "moves": [
+      "a5a4",
+      "e4e5",
+      "a4h4"
+    ],
+    "rating": 1300,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Rook)"
+  },
+  {
+    "id": "end-004",
+    "fen": "8/2k5/8/r7/4K2R/8/8/8 b - - 0 1",
+    "moves": [
+      "a5a4",
+      "e4e3",
+      "a4h4"
+    ],
+    "rating": 1300,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Rook)"
+  },
+  {
+    "id": "end-005",
+    "fen": "8/8/8/4k2q/8/R7/2K5/8 w - - 0 1",
+    "moves": [
+      "a3a5",
+      "e5e6",
+      "a5h5"
+    ],
+    "rating": 1340,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Queen)"
+  },
+  {
+    "id": "end-006",
+    "fen": "8/2k5/8/4K2Q/8/r7/8/8 b - - 0 1",
+    "moves": [
+      "a3a5",
+      "e5e4",
+      "a5h5"
+    ],
+    "rating": 1340,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Queen)"
+  },
+  {
+    "id": "end-007",
+    "fen": "8/8/4k2r/R7/8/8/2K5/8 w - - 0 1",
+    "moves": [
+      "a5a6",
+      "e6e7",
+      "a6h6"
+    ],
+    "rating": 1380,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Rook)"
+  },
+  {
+    "id": "end-008",
+    "fen": "8/2k5/4K2R/r7/8/8/8/8 b - - 0 1",
+    "moves": [
+      "a5a6",
+      "e6e5",
+      "a6h6"
+    ],
+    "rating": 1380,
+    "theme": "endgame",
+    "title": "Endgame Rook Skewer (Rook)"
+  },
+  {
+    "id": "end-009",
+    "fen": "2q5/8/8/2k5/8/8/1K6/4R3 w - - 0 1",
+    "moves": [
+      "e1c1",
+      "c5d5",
+      "c1c8"
+    ],
+    "rating": 1290,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Queen)"
+  },
+  {
+    "id": "end-010",
+    "fen": "3r4/8/8/3k4/8/8/1K6/4R3 w - - 0 1",
+    "moves": [
+      "e1d1",
+      "d5e5",
+      "d1d8"
+    ],
+    "rating": 1330,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Rook)"
+  },
+  {
+    "id": "end-011",
+    "fen": "3R4/1k6/8/3K4/8/8/8/4r3 b - - 0 1",
+    "moves": [
+      "e1d1",
+      "d5c5",
+      "d1d8"
+    ],
+    "rating": 1330,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Rook)"
+  },
+  {
+    "id": "end-012",
+    "fen": "4q3/8/8/4k3/8/8/1K6/2R5 w - - 0 1",
+    "moves": [
+      "c1e1",
+      "e5f5",
+      "e1e8"
+    ],
+    "rating": 1370,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Queen)"
+  },
+  {
+    "id": "end-013",
+    "fen": "4Q3/1k6/8/4K3/8/8/8/2r5 b - - 0 1",
+    "moves": [
+      "c1e1",
+      "e5d5",
+      "e1e8"
+    ],
+    "rating": 1370,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Queen)"
+  },
+  {
+    "id": "end-014",
+    "fen": "5r2/8/8/5k2/8/8/1K6/4R3 w - - 0 1",
+    "moves": [
+      "e1f1",
+      "f5g5",
+      "f1f8"
+    ],
+    "rating": 1410,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Rook)"
+  },
+  {
+    "id": "end-015",
+    "fen": "5R2/1k6/8/5K2/8/8/8/4r3 b - - 0 1",
+    "moves": [
+      "e1f1",
+      "f5e5",
+      "f1f8"
+    ],
+    "rating": 1410,
+    "theme": "endgame",
+    "title": "File Skewer Endgame (Rook)"
+  },
+  {
+    "id": "end-016",
+    "fen": "8/8/8/8/7P/2k5/1p6/K7 b - - 0 1",
+    "moves": [
+      "b2b1q"
+    ],
+    "rating": 1040,
+    "theme": "endgame",
+    "title": "Passed Pawn Promotion (Black)"
+  },
+  {
+    "id": "end-017",
+    "fen": "k7/2P5/3K4/p7/8/8/8/8 w - - 0 1",
+    "moves": [
+      "c7c8q"
+    ],
+    "rating": 1040,
+    "theme": "endgame",
+    "title": "Convert Passed Pawn to Queen"
+  },
+  {
+    "id": "end-018",
+    "fen": "8/8/8/8/7P/4k3/3p4/1K6 b - - 0 1",
+    "moves": [
+      "d2d1q"
+    ],
+    "rating": 1100,
+    "theme": "endgame",
+    "title": "Passed Pawn Promotion (Black)"
+  },
+  {
+    "id": "end-019",
+    "fen": "2k5/4P3/5K2/p7/8/8/8/8 w - - 0 1",
+    "moves": [
+      "e7e8q"
+    ],
+    "rating": 1100,
+    "theme": "endgame",
+    "title": "Convert Passed Pawn to Queen"
+  },
+  {
+    "id": "end-020",
+    "fen": "8/8/8/8/7P/6k1/5p2/3K4 b - - 0 1",
+    "moves": [
+      "f2f1q"
+    ],
+    "rating": 1160,
+    "theme": "endgame",
+    "title": "Passed Pawn Promotion (Black)"
+  },
+  {
+    "id": "end-021",
+    "fen": "4k3/6P1/7K/p7/8/8/8/8 w - - 0 1",
+    "moves": [
+      "g7g8q"
+    ],
+    "rating": 1160,
+    "theme": "endgame",
+    "title": "Convert Passed Pawn to Queen"
+  },
+  {
+    "id": "end-022",
+    "fen": "8/8/8/8/7P/7k/7p/5K2 b - - 0 1",
+    "moves": [
+      "h2h1q"
+    ],
+    "rating": 1220,
+    "theme": "endgame",
+    "title": "Passed Pawn Promotion (Black)"
+  },
+  {
+    "id": "end-023",
+    "fen": "4k3/8/8/4K3/4P3/8/8/8 w - - 0 1",
+    "moves": [
+      "e5d6",
+      "e8f7",
+      "e4e5"
+    ],
+    "rating": 1240,
+    "theme": "endgame",
+    "title": "Seize the Key Square (Outflanking)"
+  },
+  {
+    "id": "end-024",
+    "fen": "3k4/8/8/3K4/3P4/8/8/8 w - - 0 1",
+    "moves": [
+      "d5c6",
+      "d8e7",
+      "d4d5"
+    ],
+    "rating": 1250,
+    "theme": "endgame",
+    "title": "King & Pawn Key Square"
+  },
+  {
+    "id": "end-025",
+    "fen": "6k1/ppp5/8/PPP5/8/8/8/6K1 w - - 0 1",
+    "moves": [
+      "b5b6",
+      "a7b6",
+      "a5a6"
+    ],
+    "rating": 1480,
+    "theme": "endgame",
+    "title": "Classic 3-vs-3 Pawn Breakthrough"
+  },
+  {
+    "id": "end-026",
+    "fen": "1k6/5ppp/8/5PPP/8/8/8/1K6 w - - 0 1",
+    "moves": [
+      "g5g6",
+      "h7g6",
+      "h5h6"
+    ],
+    "rating": 1500,
+    "theme": "endgame",
+    "title": "Kingside Pawn Breakthrough"
+  },
+  {
+    "id": "end-027",
+    "fen": "1k6/8/8/8/5ppp/8/5PPP/1K6 b - - 0 1",
+    "moves": [
+      "g4g3",
+      "h2g3",
+      "h4h3"
+    ],
+    "rating": 1520,
+    "theme": "endgame",
+    "title": "Pawn Breakthrough (Black)"
+  },
+  {
+    "id": "end-028",
+    "fen": "4K3/4P1k1/8/8/8/8/r7/2R5 w - - 0 1",
+    "moves": [
+      "c1g1",
+      "g7h7",
+      "g1g4"
+    ],
+    "rating": 1620,
+    "theme": "endgame",
+    "title": "Lucena Bridge Setup"
+  },
+  {
+    "id": "end-029",
+    "fen": "3K4/3P1k2/8/8/8/8/7r/1R6 w - - 0 1",
+    "moves": [
+      "b1f1",
+      "f7g7",
+      "f1f4"
+    ],
+    "rating": 1640,
+    "theme": "endgame",
+    "title": "Lucena 4th-Rank Shield"
+  },
+  {
+    "id": "end-030",
+    "fen": "4k3/8/1r1KP3/8/8/8/8/R7 b - - 0 1",
+    "moves": [
+      "b6b1"
+    ],
+    "rating": 1550,
+    "theme": "endgame",
+    "title": "Philidor Switch to Rear Checks"
+  },
+  {
+    "id": "end-031",
+    "fen": "8/8/5k2/6p1/P7/8/5K2/8 w - - 0 1",
+    "moves": [
+      "a4a5",
+      "f6e5",
+      "a5a6"
+    ],
+    "rating": 1150,
+    "theme": "endgame",
+    "title": "Outrun the King (Rule of the Square)"
+  },
+  {
+    "id": "end-032",
+    "fen": "8/2k5/8/7p/1P6/2K5/8/8 b - - 0 1",
+    "moves": [
+      "h5h4",
+      "c3d4",
+      "h4h3"
+    ],
+    "rating": 1180,
+    "theme": "endgame",
+    "title": "Outside Passed Pawn Race (Black)"
+  },
+  {
+    "id": "end-033",
+    "fen": "1r6/2k5/P7/8/8/8/6K1/R7 w - - 0 1",
+    "moves": [
+      "a6a7",
+      "c7c6",
+      "a1c1"
+    ],
+    "rating": 1380,
+    "theme": "endgame",
+    "title": "Push & Activate Rook Behind Pawn"
+  },
+  {
+    "id": "end-034",
+    "fen": "8/7r/8/8/4B3/3k4/8/6K1 w - - 0 1",
+    "moves": [
+      "e4h7"
+    ],
+    "rating": 1020,
+    "theme": "endgame",
+    "title": "Endgame Bishop Snipe"
+  },
+  {
+    "id": "end-035",
+    "fen": "5r2/8/8/2B5/1k6/8/8/6K1 w - - 0 1",
+    "moves": [
+      "c5f8"
+    ],
+    "rating": 1040,
+    "theme": "endgame",
+    "title": "Endgame Long-Diagonal Rook Win"
+  },
+  {
+    "id": "end-036",
+    "fen": "1k6/p7/8/1P6/8/8/8/6K1 w - - 0 1",
+    "moves": [
+      "b5b6",
+      "a7b6",
+      "g1f2"
+    ],
+    "rating": 1200,
+    "theme": "endgame",
+    "title": "Pawn Break & King Race"
+  }
+]

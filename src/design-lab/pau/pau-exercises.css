@@ -1,0 +1,896 @@
+/* ── PAU Canarias Exercises Workspace (Obsidian + Master Violet) ─────────────────────────── */
+
+.pau-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ── Filter & Action Strip ──────────────────────────────────────────────────────────────── */
+
+.pau-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #0a0a0e;
+  border: 1px solid #1e1e26;
+  border-radius: 2px;
+}
+
+.pau-toolbar__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pau-toolbar__selects {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.pau-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.pau-field-label {
+  font-family: var(--dlab-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7c7c88;
+}
+
+.pau-select,
+.pau-input,
+.pau-textarea {
+  width: 100%;
+  min-width: 0;
+  background: #000000;
+  border: 1px solid #24242e;
+  border-radius: 2px;
+  color: #f3f3f5;
+  font-family: var(--dlab-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.pau-select {
+  cursor: pointer;
+}
+
+.pau-select:focus,
+.pau-input:focus,
+.pau-textarea:focus {
+  outline: none;
+  border-color: #a855f7;
+}
+
+.pau-textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.pau-textarea--mono {
+  font-family: var(--dlab-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pau-import-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  background: #170f24;
+  border: 1px solid #a855f7;
+  border-radius: 2px;
+  color: #e9d5ff;
+  font-family: var(--dlab-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.pau-import-btn:hover {
+  background: #231438;
+  border-color: #c084fc;
+  color: #ffffff;
+}
+
+.pau-toolbar__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #16161d;
+}
+
+.pau-status-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pau-status-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: #000000;
+  border: 1px solid #22222c;
+  border-radius: 2px;
+  color: #8c8c98;
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.pau-status-pill-btn:hover {
+  border-color: #3a3a4a;
+  color: #e8e8ee;
+}
+
+.pau-status-pill-btn.is-active {
+  background: #170f24;
+  border-color: #a855f7;
+  color: #e9d5ff;
+}
+
+.pau-summary-meta {
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  color: #7c7c88;
+  letter-spacing: 0.04em;
+}
+
+/* ── Exercise Card Stack ────────────────────────────────────────────────────────────────── */
+
+.pau-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pau-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: #0a0a0e;
+  border: 1px solid #1e1e26;
+  border-radius: 2px;
+  min-width: 0;
+}
+
+.pau-card.is-clean {
+  border-left: 2px solid #10b981;
+}
+
+.pau-card.is-doubts {
+  border-left: 2px solid #f59e0b;
+}
+
+.pau-card.is-failed {
+  border-left: 2px solid #ef4444;
+}
+
+.pau-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #17171f;
+}
+
+.pau-card__pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pau-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: #111117;
+  border: 1px solid #24242f;
+  border-radius: 2px;
+  font-family: var(--dlab-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #b4b4c0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pau-pill--block {
+  color: #e4e4ec;
+  border-color: #2e2e3d;
+}
+
+.pau-pill--points {
+  background: #150e21;
+  border-color: #4c2a7a;
+  color: #d8b4fe;
+}
+
+.pau-pill--credited {
+  background: #140f20;
+  border-color: #6b21a8;
+  color: #c084fc;
+}
+
+.pau-pill--status.is-pending {
+  color: #8c8c98;
+  border-color: #262632;
+}
+
+.pau-pill--status.is-clean {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+}
+
+.pau-pill--status.is-doubts {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+}
+
+.pau-pill--status.is-failed {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #f87171;
+}
+
+.pau-card__exam-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 260px;
+}
+
+.pau-select--compact {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+/* ── Statement & Parts Body ─────────────────────────────────────────────────────────────── */
+
+.pau-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pau-math-body {
+  color: #ececef;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.pau-math-body .math-display {
+  display: block;
+  margin: 10px 0;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 4px 0;
+}
+
+.pau-math-body .katex-display {
+  margin: 0;
+}
+
+.pau-parts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pau-part-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #000000;
+  border: 1px solid #1a1a22;
+  border-radius: 2px;
+}
+
+.pau-part-row__label {
+  font-family: var(--dlab-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #c084fc;
+  padding-top: 2px;
+}
+
+.pau-part-row__pts {
+  font-family: var(--dlab-mono);
+  font-size: 10.5px;
+  color: #9e9eac;
+  padding: 2px 6px;
+  background: #111117;
+  border: 1px solid #24242f;
+  border-radius: 2px;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+
+/* ── Toolbar (Stopwatch, Open in Lab, Solution Toggle) ──────────────────────────────────── */
+
+.pau-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #17171f;
+}
+
+.pau-stopwatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pau-stopwatch__clock {
+  font-family: var(--dlab-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d4d4dc;
+  padding: 4px 8px;
+  background: #000000;
+  border: 1px solid #22222c;
+  border-radius: 2px;
+}
+
+.pau-stopwatch__clock.is-running {
+  border-color: #a855f7;
+  color: #c084fc;
+}
+
+.pau-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: #111117;
+  border: 1px solid #262632;
+  border-radius: 2px;
+  color: #d4d4dc;
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.pau-btn:hover:not(:disabled) {
+  background: #181822;
+  border-color: #3d3d4e;
+  color: #ffffff;
+}
+
+.pau-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pau-btn--violet {
+  background: #1b102c;
+  border-color: #a855f7;
+  color: #f3e8ff;
+}
+
+.pau-btn--violet:hover:not(:disabled) {
+  background: #271642;
+  border-color: #c084fc;
+  color: #ffffff;
+}
+
+.pau-btn--active {
+  background: #161620;
+  border-color: #a855f7;
+  color: #e9d5ff;
+}
+
+.pau-card__toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Collapsible Solution & Rubric ──────────────────────────────────────────────────────── */
+
+.pau-solution-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #000000;
+  border: 1px solid #292038;
+  border-left: 2px solid #a855f7;
+  border-radius: 2px;
+  min-width: 0;
+}
+
+.pau-solution-box__label {
+  font-family: var(--dlab-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c084fc;
+}
+
+.pau-rubric-box {
+  padding-top: 10px;
+  border-top: 1px solid #181820;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ── Self-Assessment & Mistake Note Row ─────────────────────────────────────────────────── */
+
+.pau-assess-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #17171f;
+}
+
+.pau-assess-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pau-assess-btn {
+  padding: 6px 10px;
+  background: #000000;
+  border: 1px solid #24242f;
+  border-radius: 2px;
+  color: #9a9aa6;
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.pau-assess-btn:hover {
+  border-color: #3d3d4e;
+  color: #f3f3f5;
+}
+
+.pau-assess-btn.is-clean.is-active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.pau-assess-btn.is-doubts.is-active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: #f59e0b;
+  color: #fbbf24;
+}
+
+.pau-assess-btn.is-failed.is-active {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+.pau-assess-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.pau-note-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #262632;
+  border-radius: 0;
+  color: #e8e8ee;
+  font-size: 12.5px;
+}
+
+.pau-note-input:focus {
+  outline: none;
+  border-bottom-color: #a855f7;
+}
+
+.pau-note-input::placeholder {
+  color: #5b5b66;
+}
+
+.pau-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid #24242f;
+  border-radius: 2px;
+  color: #8c8c98;
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pau-delete-btn:hover {
+  border-color: #ef4444;
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* ── Empty State ────────────────────────────────────────────────────────────────────────── */
+
+.pau-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  background: #0a0a0e;
+  border: 1px solid #1e1e26;
+  border-radius: 2px;
+}
+
+.pau-empty-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: #f3f3f5;
+}
+
+.pau-empty-card__sub {
+  margin: 0;
+  font-size: 13px;
+  color: #8c8c98;
+}
+
+/* ── Import / Create Modal ──────────────────────────────────────────────────────────────── */
+
+.pau-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.pau-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: #0a0a0e;
+  border: 1px solid #2a2a36;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.pau-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #1b1b24;
+  background: #000000;
+}
+
+.pau-modal__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f3f3f5;
+  letter-spacing: -0.01em;
+}
+
+.pau-modal__tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-bottom: 1px solid #181820;
+  background: #050508;
+}
+
+.pau-modal__body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pau-modal__actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pau-file-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: #111117;
+  border: 1px solid #262632;
+  border-radius: 2px;
+  color: #d4d4dc;
+  font-family: var(--dlab-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pau-file-label:hover {
+  border-color: #3d3d4e;
+  color: #ffffff;
+}
+
+.pau-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.pau-modal__grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pau-parts-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pau-part-editor-row {
+  display: grid;
+  grid-template-columns: 64px 86px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.pau-validation-msg {
+  padding: 8px 10px;
+  border-radius: 2px;
+  font-family: var(--dlab-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pau-validation-msg.is-error {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.pau-validation-msg.is-ok {
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  color: #e9d5ff;
+}
+
+.pau-modal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid #1b1b24;
+  background: #000000;
+}
+
+/* ── Drawing Lab Placeholder (SPEC 03 Ready) ────────────────────────────────────────────── */
+
+.pau-drawing-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: #0a0a0e;
+  border: 1px solid #262634;
+  border-left: 2px solid #a855f7;
+  border-radius: 2px;
+}
+
+.pau-drawing-lab__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pau-drawing-lab__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #f3f3f5;
+  letter-spacing: -0.015em;
+}
+
+.pau-drawing-lab__sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #9898a6;
+}
+
+.pau-drawing-lab__specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pau-drawing-lab__spec-card {
+  padding: 12px;
+  background: #000000;
+  border: 1px solid #1c1c25;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pau-drawing-lab__spec-kicker {
+  font-family: var(--dlab-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c084fc;
+}
+
+.pau-drawing-lab__spec-text {
+  font-size: 12.5px;
+  color: #c6c6d0;
+}
+
+/* ── Mobile Responsive (<= 640px, 390x844 Safe) ─────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .pau-toolbar,
+  .pau-card {
+    padding: 12px;
+  }
+
+  .pau-toolbar__selects {
+    flex: 1 1 100%;
+  }
+
+  .pau-field-group {
+    flex: 1 1 100%;
+  }
+
+  .pau-import-btn,
+  .pau-status-pill-btn,
+  .pau-btn,
+  .pau-assess-btn,
+  .pau-delete-btn,
+  .pau-file-label,
+  .pau-select,
+  .pau-input {
+    min-height: 44px;
+  }
+
+  .pau-import-btn {
+    width: 100%;
+  }
+
+  .pau-delete-btn {
+    width: 44px;
+  }
+
+  .pau-card__exam-link {
+    flex: 1 1 100%;
+  }
+
+  .pau-part-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pau-part-row .pau-math-body {
+    grid-column: 1 / -1;
+  }
+
+  .pau-card__toolbar-right {
+    width: 100%;
+  }
+
+  .pau-card__toolbar-right .pau-btn {
+    flex: 1 1 auto;
+  }
+
+  .pau-assess-btns {
+    width: 100%;
+  }
+
+  .pau-assess-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .pau-assess-right {
+    flex: 1 1 100%;
+  }
+
+  .pau-modal {
+    max-height: calc(100vh - 20px);
+  }
+
+  .pau-modal__grid-2,
+  .pau-drawing-lab__specs {
+    grid-template-columns: 1fr;
+  }
+
+  .pau-part-editor-row {
+    grid-template-columns: 1fr 1fr auto;
+  }
+
+  .pau-part-editor-row textarea {
+    grid-column: 1 / -1;
+  }
+}

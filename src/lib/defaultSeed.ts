@@ -1,10 +1,13 @@
 import { createInitialGamificationState } from '../gamification/seed'
 import type {
   CalendarFile,
+  ChessDojoFile,
+  DihedralScenesFile,
   FinancesFile,
   HabitsFile,
   LearningProgressFile,
   OlympiadDrillsFile,
+  PauExercisesFile,
   ProjectsFile,
   ScheduleFile,
   SubjectNotesFile,
@@ -93,6 +96,18 @@ function createInitialValue(key: FileKey): unknown {
       } satisfies TypingProgressFile
     case 'olympiad-drills':
       return { drills: [] } satisfies OlympiadDrillsFile
+    case 'chess-dojo':
+      return {
+        solvedPuzzleIds: [],
+        dailyPuzzleSolvedDate: null,
+        mistakeQueue: [],
+        coordsBest30: 0,
+        coordsBest60: 0,
+        coordsHistory: [],
+        endgamesWon: {},
+        totalPuzzlesSolved: 0,
+        totalPuzzlesAttempted: 0,
+      } satisfies ChessDojoFile
     case 'whiteboard':
       return {
         activeBoardId: 'board-1',
@@ -110,6 +125,14 @@ function createInitialValue(key: FileKey): unknown {
       } satisfies WhiteboardFile
     case 'gamification':
       return createInitialGamificationState()
+    case 'pau-exercises':
+      return { exercises: [] } satisfies PauExercisesFile
+    case 'dihedral-scenes':
+      return {
+        activeSceneId: 'demo-plano-punto',
+        customScenes: [],
+        drawingsByScene: {},
+      } satisfies DihedralScenesFile
   }
 }
 

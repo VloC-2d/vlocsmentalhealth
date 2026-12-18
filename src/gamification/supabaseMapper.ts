@@ -1,6 +1,12 @@
 // Pure bidirectional mappers between Supabase `rpg_*` rows and GamificationState types.
 
+import {
+  createEmptyEvalWeights,
+  normalizeEvalTerm,
+  normalizeEvalWeights,
+} from './academicEngine'
 import type {
+  AcademicEvalTerm,
   AcademicSubject,
   BodyState,
   BodyZone,
@@ -33,6 +39,7 @@ import type {
   RpgProfile,
   ShopReward,
   SkillNode,
+  SubjectWeightsByEval,
   WeeklyCycleRecord,
 } from './types'
 import { DEFAULT_ZETAMAC_CONFIG, type ZetamacConfig } from './zetamacEngine'
@@ -141,6 +148,7 @@ export interface RpgAcademicSubjectRow {
   eval1_grade: number | string
   current_grade: number | string
   is_boss: boolean
+  eval_weights?: SubjectWeightsByEval | Record<string, unknown> | null
 }
 
 export interface RpgExamRow {
@@ -154,6 +162,11 @@ export interface RpgExamRow {
   grade: number | string | null
   settled_at: string | null
   risk_tag: string | null
+  eval_term?: AcademicEvalTerm | number | null
+  category_id?: string | null
+  category_name?: string | null
+  weight_override_pct?: number | string | null
+  settled_credit_delta?: number | null
 }
 
 export interface RpgSkillNodeRow {
@@ -537,6 +550,7 @@ export function subjectFromRow(row: RpgAcademicSubjectRow): AcademicSubject {
     eval1Grade: num(row.eval1_grade, 0),
     currentGrade: num(row.current_grade, 0),
     isBoss: row.is_boss,
+    evalWeights: normalizeEvalWeights(row.eval_weights),
   }
 }
 
@@ -549,10 +563,20 @@ export function subjectToRow(userId: string, s: AcademicSubject): RpgAcademicSub
     eval1_grade: s.eval1Grade,
     current_grade: s.currentGrade,
     is_boss: s.isBoss,
+    eval_weights: s.evalWeights ?? createEmptyEvalWeights(),
   }
 }
 
 export function examFromRow(row: RpgExamRow): ExamRecord {
+  const rawWeightOverride =
+    row.weight_override_pct === null || row.weight_override_pct === undefined
+      ? null
+      : num(row.weight_override_pct, 0)
+  const rawSettledDelta =
+    row.settled_credit_delta === null || row.settled_credit_delta === undefined
+      ? null
+      : Math.round(num(row.settled_credit_delta, 0))
+
   return {
     id: row.id,
     subjectSlug: row.subject_slug,
@@ -563,6 +587,11 @@ export function examFromRow(row: RpgExamRow): ExamRecord {
     grade: row.grade === null ? null : num(row.grade, 0),
     settledAt: row.settled_at,
     riskTag: row.risk_tag,
+    evalTerm: normalizeEvalTerm(row.eval_term),
+    categoryId: row.category_id ?? null,
+    categoryName: row.category_name ?? null,
+    weightOverridePct: rawWeightOverride && rawWeightOverride > 0 ? rawWeightOverride : null,
+    settledCreditDelta: rawSettledDelta,
   }
 }
 
@@ -578,6 +607,11 @@ export function examToRow(userId: string, e: ExamRecord): RpgExamRow {
     grade: e.grade,
     settled_at: e.settledAt,
     risk_tag: e.riskTag,
+    eval_term: normalizeEvalTerm(e.evalTerm),
+    category_id: e.categoryId ?? null,
+    category_name: e.categoryName ?? null,
+    weight_override_pct: e.weightOverridePct ?? null,
+    settled_credit_delta: e.settledCreditDelta ?? null,
   }
 }
 
@@ -863,13 +897,40 @@ export function mentalMathToRow(userId: string, s: MentalMathSession): RpgMental
   }
 }
 
+const VALID_CHESS_TRAINING_KINDS: ReadonlySet<string> = new Set<ChessTrainingKind>([
+  'puzzles',
+  'analysis',
+  'rapid_study',
+  'coordinates',
+  'endgames',
+])
+
+const VALID_CHESS_TRAINING_PLATFORMS: ReadonlySet<string> = new Set<ChessTrainingPlatform>([
+  'chess_com',
+  'lichess',
+  'both',
+  'dojo',
+])
+
+function normalizeChessTrainingKind(raw: unknown): ChessTrainingKind {
+  return typeof raw === 'string' && VALID_CHESS_TRAINING_KINDS.has(raw)
+    ? (raw as ChessTrainingKind)
+    : 'puzzles'
+}
+
+function normalizeChessTrainingPlatform(raw: unknown): ChessTrainingPlatform {
+  return typeof raw === 'string' && VALID_CHESS_TRAINING_PLATFORMS.has(raw)
+    ? (raw as ChessTrainingPlatform)
+    : 'dojo'
+}
+
 export function chessSessionFromRow(row: RpgChessSessionRow): ChessTrainingSession {
   return {
     id: row.id,
     date: row.date,
     createdAt: row.created_at,
-    kind: row.kind,
-    platform: row.platform,
+    kind: normalizeChessTrainingKind(row.kind),
+    platform: normalizeChessTrainingPlatform(row.platform),
     puzzlesSolved: row.puzzles_solved ?? 0,
     notes: row.notes ?? '',
     creditsAwarded: row.credits_awarded ?? 0,
@@ -882,8 +943,8 @@ export function chessSessionToRow(userId: string, s: ChessTrainingSession): RpgC
     user_id: userId,
     date: s.date,
     created_at: s.createdAt,
-    kind: s.kind,
-    platform: s.platform,
+    kind: normalizeChessTrainingKind(s.kind),
+    platform: normalizeChessTrainingPlatform(s.platform),
     puzzles_solved: s.puzzlesSolved,
     notes: s.notes,
     credits_awarded: s.creditsAwarded,

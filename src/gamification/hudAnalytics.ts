@@ -306,6 +306,98 @@ function filterCheckinsUpTo(
   return filtered
 }
 
+export interface MentalAgilityBreakdown {
+  typingScore: number
+  mathScore: number
+  chessScore: number
+  typingActive: boolean
+  mathActive: boolean
+  chessActive: boolean
+  weightedScore: number
+  weights: { typing: 33; math: 33; chess: 34 }
+}
+
+const MENTAL_WEIGHT_TYPING = 0.33
+const MENTAL_WEIGHT_MATH = 0.33
+const MENTAL_WEIGHT_CHESS = 0.34
+
+export function computeMentalAgilityBreakdown(params: {
+  typingProgress?: TypingProgressFile
+  mentalMathSessions?: MentalMathSession[]
+  chessSnapshot?: ChessSyncSnapshot | null
+  chessSessions?: ChessTrainingSession[]
+}): MentalAgilityBreakdown {
+  const typingSessions = params.typingProgress?.sessions ?? []
+  const validTypingSessions = typingSessions.filter((s) => isEligibleTypingReward(s.accuracy))
+  const bestStoredWpm = params.typingProgress?.bestWpm ?? 0
+  const typingActive = typingSessions.length > 0 || bestStoredWpm > 0
+  const effectiveWpm =
+    validTypingSessions.length > 0
+      ? validTypingSessions.reduce((max, s) => Math.max(max, s.wpm), 0)
+      : Math.max(
+          bestStoredWpm,
+          typingSessions.reduce((max, s) => Math.max(max, s.wpm), 0),
+        )
+  const typingRaw = typingActive ? Math.min(100, Math.max(0, (effectiveWpm / 100) * 100)) : 0
+
+  const mentalSessions = params.mentalMathSessions ?? []
+  const mathActive = mentalSessions.length > 0
+  const mathPr = mathActive ? mentalSessions.reduce((max, s) => Math.max(max, s.score), 0) : 0
+  const mathAvg = mathActive
+    ? mentalSessions.reduce((sum, s) => sum + s.score, 0) / mentalSessions.length
+    : 0
+  const mathBlended = mathPr * 0.6 + mathAvg * 0.4
+  const mathRaw = mathActive ? Math.min(100, Math.max(0, (mathBlended / 55) * 100)) : 0
+
+  const chessSessions = params.chessSessions ?? []
+  const bestRapid = Math.max(
+    params.chessSnapshot?.chessCom?.rapid ?? 0,
+    params.chessSnapshot?.lichess?.rapid ?? 0,
+  )
+  const bestPuzzleRating = Math.max(
+    params.chessSnapshot?.chessCom?.puzzles ?? 0,
+    params.chessSnapshot?.lichess?.puzzles ?? 0,
+  )
+  const bestBlitz = Math.max(
+    params.chessSnapshot?.chessCom?.blitz ?? 0,
+    params.chessSnapshot?.lichess?.blitz ?? 0,
+  )
+  const bestChessElo =
+    bestRapid > 0 ? bestRapid : bestPuzzleRating > 0 ? bestPuzzleRating : bestBlitz > 0 ? bestBlitz : 0
+  const chessActive = bestChessElo > 0 || chessSessions.length > 0
+  const chessRaw = chessActive
+    ? bestChessElo > 0
+      ? Math.max(0, Math.min(100, 20 + ((bestChessElo - 800) / 1000) * 80))
+      : Math.min(100, (chessSessions.length / 10) * 100)
+    : 0
+
+  let weightedSum = 0
+  let activeWeightSum = 0
+  if (typingActive) {
+    weightedSum += typingRaw * MENTAL_WEIGHT_TYPING
+    activeWeightSum += MENTAL_WEIGHT_TYPING
+  }
+  if (mathActive) {
+    weightedSum += mathRaw * MENTAL_WEIGHT_MATH
+    activeWeightSum += MENTAL_WEIGHT_MATH
+  }
+  if (chessActive) {
+    weightedSum += chessRaw * MENTAL_WEIGHT_CHESS
+    activeWeightSum += MENTAL_WEIGHT_CHESS
+  }
+
+  return {
+    typingScore: typingActive ? clampInt(typingRaw) : 0,
+    mathScore: mathActive ? clampInt(mathRaw) : 0,
+    chessScore: chessActive ? clampInt(chessRaw) : 0,
+    typingActive,
+    mathActive,
+    chessActive,
+    weightedScore: activeWeightSum > 0 ? clampInt(weightedSum / activeWeightSum) : 0,
+    weights: { typing: 33, math: 33, chess: 34 },
+  }
+}
+
 /**
  * Computes the 6-axis radar telemetry comparing live state against a 30-day / Day-0 ghost baseline.
  * Every axis score and ghostScore is deterministically clamped to an integer in 0..100.
@@ -404,11 +496,10 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     (ghostLessonRatio * 0.4 + Math.min(1, historicalDeliverables / 5) * 0.2) * 100,
   )
 
-  // 4. Mental Agility (average ONLY across active disciplines with recorded data)
+  // 4. Mental Agility (weighted 33% Typing / 33% Math / 34% Chess across active disciplines only)
   const typingSessions = params.typingProgress?.sessions ?? []
   const validTypingSessions = typingSessions.filter((s) => isEligibleTypingReward(s.accuracy))
   const bestStoredWpm = params.typingProgress?.bestWpm ?? 0
-  const typingActive = typingSessions.length > 0 || bestStoredWpm > 0
   const effectiveWpm =
     validTypingSessions.length > 0
       ? validTypingSessions.reduce((max, s) => Math.max(max, s.wpm), 0)
@@ -416,18 +507,11 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
           bestStoredWpm,
           typingSessions.reduce((max, s) => Math.max(max, s.wpm), 0),
         )
-  const typingScore = Math.min(100, Math.max(0, (effectiveWpm / 100) * 100))
 
   const mentalSessions = params.mentalMathSessions ?? []
-  const hasMentalMath = mentalSessions.length > 0
-  const mathPr = hasMentalMath
+  const mathPr = mentalSessions.length > 0
     ? mentalSessions.reduce((max, s) => Math.max(max, s.score), 0)
     : 0
-  const mathAvg = hasMentalMath
-    ? mentalSessions.reduce((sum, s) => sum + s.score, 0) / mentalSessions.length
-    : 0
-  const mathBlended = mathPr * 0.6 + mathAvg * 0.4
-  const mathScore = Math.min(100, Math.max(0, (mathBlended / 55) * 100))
 
   const chessSessions = params.chessSessions ?? []
   const bestRapid = Math.max(
@@ -442,26 +526,22 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     params.chessSnapshot?.chessCom?.blitz ?? 0,
     params.chessSnapshot?.lichess?.blitz ?? 0,
   )
-  const bestChessElo =
-    bestRapid > 0 ? bestRapid : bestPuzzleRating > 0 ? bestPuzzleRating : bestBlitz > 0 ? bestBlitz : 0
-  const hasChess = bestChessElo > 0 || chessSessions.length > 0
-  const chessScore =
-    bestChessElo > 0
-      ? Math.max(0, Math.min(100, 20 + ((bestChessElo - 800) / 1000) * 80))
-      : Math.min(100, (chessSessions.length / 10) * 100)
 
-  const activeMentalScores: number[] = []
+  const mentalBreakdown = computeMentalAgilityBreakdown({
+    typingProgress: params.typingProgress,
+    mentalMathSessions: params.mentalMathSessions,
+    chessSnapshot: params.chessSnapshot,
+    chessSessions: params.chessSessions,
+  })
+
   const mentalParts: string[] = []
-  if (typingActive) {
-    activeMentalScores.push(typingScore)
+  if (mentalBreakdown.typingActive) {
     mentalParts.push(`${Math.round(effectiveWpm)} WPM`)
   }
-  if (hasMentalMath) {
-    activeMentalScores.push(mathScore)
+  if (mentalBreakdown.mathActive) {
     mentalParts.push(`${mathPr} ZM`)
   }
-  if (hasChess) {
-    activeMentalScores.push(chessScore)
+  if (mentalBreakdown.chessActive) {
     if (bestRapid > 0) {
       mentalParts.push(`${bestRapid} Rapid`)
     } else if (bestPuzzleRating > 0) {
@@ -473,12 +553,7 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
     }
   }
 
-  const mentalScore =
-    activeMentalScores.length > 0
-      ? clampInt(
-          activeMentalScores.reduce((sum, score) => sum + score, 0) / activeMentalScores.length,
-        )
-      : 0
+  const mentalScore = mentalBreakdown.weightedScore
   const mentalReadout = mentalParts.length > 0 ? mentalParts.join(' · ') : 'No sessions yet'
 
   const ghostTypingSessions = typingSessions.filter((s) => s.at.slice(0, 10) <= cutoffIso)
@@ -494,22 +569,23 @@ export function computeRadarAxes(params: ComputeRadarAxesParams): RadarAxisPoint
       ? ghostMathSessions.reduce((sum, s) => sum + s.score, 0) / ghostMathSessions.length
       : 0
   const ghostChessCount = chessSessions.filter((s) => s.date <= cutoffIso).length
-  const ghostMentalScores: number[] = []
+  let ghostWeightedSum = 0
+  let ghostWeightSum = 0
   if (ghostTypingSessions.length > 0) {
-    ghostMentalScores.push(Math.min(100, (ghostBestWpm / 100) * 100))
+    ghostWeightedSum += Math.min(100, (ghostBestWpm / 100) * 100) * MENTAL_WEIGHT_TYPING
+    ghostWeightSum += MENTAL_WEIGHT_TYPING
   }
   if (ghostMathSessions.length > 0) {
-    ghostMentalScores.push(Math.min(100, ((ghostMathPr * 0.6 + ghostMathAvg * 0.4) / 55) * 100))
+    ghostWeightedSum +=
+      Math.min(100, ((ghostMathPr * 0.6 + ghostMathAvg * 0.4) / 55) * 100) * MENTAL_WEIGHT_MATH
+    ghostWeightSum += MENTAL_WEIGHT_MATH
   }
   if (ghostChessCount > 0) {
-    ghostMentalScores.push(Math.min(100, (ghostChessCount / 10) * 100))
+    ghostWeightedSum += Math.min(100, (ghostChessCount / 10) * 100) * MENTAL_WEIGHT_CHESS
+    ghostWeightSum += MENTAL_WEIGHT_CHESS
   }
   const mentalGhost =
-    ghostMentalScores.length > 0
-      ? clampInt(
-          ghostMentalScores.reduce((sum, score) => sum + score, 0) / ghostMentalScores.length,
-        )
-      : 0
+    ghostWeightSum > 0 ? clampInt(ghostWeightedSum / ghostWeightSum) : 0
 
   // 5. Library (50% 14-day reading consistency + 50% cumulative ebook progress & 3-block notes)
   const readingDays14d = countReadingDaysInWindow(params.checkins, window14StartIso, todayIso)

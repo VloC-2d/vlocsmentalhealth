@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { addLocalDays, toLocalIsoDate } from './engine'
 import { getIoaiBranchOrder, IOAI_DIFFICULTY_CREDITS } from './knowledgeEngine'
-import type { IoaiDeliverable, IoaiDifficulty, SkillNode } from './types'
+import type { CreditLedgerEntry, IoaiDeliverable, IoaiDifficulty, SkillNode } from './types'
 
 export interface IoaiPanelProps {
   skillNodes: SkillNode[]
   ioaiDeliverables: IoaiDeliverable[]
+  ledger?: CreditLedgerEntry[]
   updateSkillNodeLevel: (
     nodeId: string,
     nextLevel: 0 | 1 | 2 | 3,
@@ -89,6 +91,7 @@ function isSafeHttpUrl(raw: string): boolean {
 export function IoaiPanel({
   skillNodes,
   ioaiDeliverables,
+  ledger = [],
   updateSkillNodeLevel,
   toggleSkillNodeWeakPoint,
   setMonthlyBossNode,
@@ -194,6 +197,46 @@ export function IoaiPanel({
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [selectedNode])
+
+  const timedPracticeSummary = useMemo(() => {
+    const todayIso = toLocalIsoDate()
+    const windowStartIso = toLocalIsoDate(addLocalDays(new Date(), -13))
+    let totalMinutes = 0
+    let window14Minutes = 0
+
+    const entries = ledger
+      .filter((entry) => entry.meta?.source === 'timed_practice')
+      .map((entry) => {
+        const rawCategory =
+          typeof entry.meta?.category === 'string' ? entry.meta.category.toUpperCase() : 'IOAI'
+        const category = rawCategory === 'ALGORITHMS' ? 'ALGORITHMS' : 'IOAI'
+        const minutes =
+          typeof entry.meta?.minutes === 'number' && Number.isFinite(entry.meta.minutes)
+            ? Math.max(0, Math.round(entry.meta.minutes))
+            : 0
+        const title = entry.label.replace(/^IOAI timed practice \([^)]+\):\s*/i, '').trim() || entry.label
+        totalMinutes += minutes
+        if (entry.date >= windowStartIso && entry.date <= todayIso) {
+          window14Minutes += minutes
+        }
+        return {
+          id: entry.id,
+          date: entry.date,
+          category,
+          title,
+          minutes,
+          credits: entry.amount,
+        }
+      })
+
+    return {
+      entries,
+      recent: entries.slice(0, 12),
+      totalMinutes,
+      window14Minutes,
+      sessionCount: entries.length,
+    }
+  }, [ledger])
 
   const branchGroups = useMemo(() => {
     const matchesFilter = (n: SkillNode): boolean => {
@@ -362,7 +405,7 @@ export function IoaiPanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">01 / IOAI Technical Skill Tree</h2>
+            <h2 className="stats-panel__title">IOAI Technical Skill Tree</h2>
           </div>
           <div className="stats-panel__head-right">
             {activeBoss ? (
@@ -395,6 +438,11 @@ export function IoaiPanel({
                 Building · {counts.building}
               </span>
               <span className="stats-pill">Locked · {counts.locked}</span>
+              <span className="stats-pill stats-pill--healthy">
+                Timed Practice · {timedPracticeSummary.window14Minutes}m (14d) ·{' '}
+                {timedPracticeSummary.totalMinutes}m total · {timedPracticeSummary.sessionCount}{' '}
+                {timedPracticeSummary.sessionCount === 1 ? 'session' : 'sessions'}
+              </span>
             </div>
 
             <div className="stats-chip-row" role="tablist" aria-label="IOAI tree filter">
@@ -568,7 +616,7 @@ export function IoaiPanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">02 / Objective Deliverables Logger</h2>
+            <h2 className="stats-panel__title">Objective Deliverables Logger</h2>
           </div>
           <span className="stats-pill stats-pill--healthy">+25 / +32 / +40 cr</span>
         </div>
@@ -762,7 +810,45 @@ export function IoaiPanel({
         </div>
       </article>
 
-      {/* ── Card 3: Collapsible Future IOAI Agent Endpoint ───────────────────────────────── */}
+      {/* ── Card 3: Timed Practice Activity ──────────────────────────────────────────────── */}
+      <article className="stats-panel">
+        <div className="stats-panel__head">
+          <div className="stats-panel__title-wrap">
+            <span className="stats-panel__glyph" aria-hidden="true" />
+            <h2 className="stats-panel__title">Timed Practice Activity</h2>
+          </div>
+          <div className="stats-panel__head-right">
+            <span className="stats-pill stats-pill--healthy">
+              14d · {timedPracticeSummary.window14Minutes}m
+            </span>
+            <span className="stats-pill">
+              Total · {timedPracticeSummary.totalMinutes}m ({timedPracticeSummary.sessionCount})
+            </span>
+          </div>
+        </div>
+
+        <div className="stats-panel__body">
+          {timedPracticeSummary.recent.length === 0 ? (
+            <div className="stats-label">
+              NO TIMED IOAI OR ALGORITHMS PRACTICE LOGGED YET
+            </div>
+          ) : (
+            <div className="stats-ioai-activity-list">
+              {timedPracticeSummary.recent.map((item) => (
+                <div key={item.id} className="stats-ioai-activity-row">
+                  <span className="stats-mono stats-label">{item.date}</span>
+                  <span className="stats-pill">{item.category}</span>
+                  <span className="stats-ioai-activity-title">{item.title}</span>
+                  <span className="stats-pill">+{item.minutes}m</span>
+                  <span className="stats-pill stats-pill--healthy">+{item.credits} CR</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </article>
+
+      {/* ── Card 4: Collapsible Future IOAI Agent Endpoint ───────────────────────────────── */}
       <details className="stats-details">
         <summary className="stats-details__summary">
           Future IOAI Agent Endpoint

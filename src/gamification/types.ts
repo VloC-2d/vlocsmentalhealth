@@ -38,9 +38,14 @@ export type ChessTimeClassification = 'leisure' | 'standard'
 
 export type ChessPlatform = 'chess_com' | 'lichess'
 
-export type ChessTrainingKind = 'puzzles' | 'analysis' | 'rapid_study'
+export type ChessTrainingKind =
+  | 'puzzles'
+  | 'analysis'
+  | 'rapid_study'
+  | 'coordinates'
+  | 'endgames'
 
-export type ChessTrainingPlatform = 'chess_com' | 'lichess' | 'both'
+export type ChessTrainingPlatform = 'chess_com' | 'lichess' | 'both' | 'dojo'
 
 export interface ChessPlatformSnapshot {
   username: string
@@ -195,6 +200,16 @@ export interface ComebackContract {
   resolvedAt: string | null
 }
 
+export type AcademicEvalTerm = 1 | 2 | 3
+
+export interface ExamCategoryWeight {
+  id: string
+  name: string
+  weightPct: number
+}
+
+export type SubjectWeightsByEval = Record<AcademicEvalTerm, ExamCategoryWeight[]>
+
 export interface AcademicSubject {
   id: string
   slug: string
@@ -202,6 +217,7 @@ export interface AcademicSubject {
   eval1Grade: number
   currentGrade: number
   isBoss: boolean
+  evalWeights: SubjectWeightsByEval
 }
 
 export interface ExamRecord {
@@ -214,6 +230,11 @@ export interface ExamRecord {
   grade: number | null
   settledAt: string | null
   riskTag: string | null
+  evalTerm: AcademicEvalTerm
+  categoryId: string | null
+  categoryName: string | null
+  weightOverridePct: number | null
+  settledCreditDelta: number | null
 }
 
 export interface SkillNode {

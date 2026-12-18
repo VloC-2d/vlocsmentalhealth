@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   CalendarEvent,
+  ChessDojoFile,
   LearningProgressFile,
   Task,
   TypingProgressFile,
@@ -63,14 +64,16 @@ export interface SystemHubProps {
   onTabChange?: (tab: StatsTab) => void
   initialQuickView?: 'checkin' | 'night' | null
   onClearQuickView?: () => void
-  onOpenPractice?: (tab?: 'typing' | 'zetamac') => void
+  onOpenPractice?: (tab?: 'typing' | 'zetamac' | 'chess' | 'timed' | 'whiteboard') => void
   onOpenPlanning?: () => void
   calendarEvents?: CalendarEvent[]
   learningProgress?: LearningProgressFile
   totalCurriculumLessons?: number
   typingProgress?: TypingProgressFile
+  chessDojo?: ChessDojoFile
   planningTasks?: Task[]
   onExamCreated?: (exam: ExamRecord) => void
+  onExamUpdated?: (exam: ExamRecord) => void
   onExamDeleted?: (examId: string) => void
 }
 
@@ -142,18 +145,6 @@ function getHoursToSundayClose(now: Date = new Date()): number {
     nextClose.setDate(nextClose.getDate() + 7)
   }
   return Math.max(0, (nextClose.getTime() - now.getTime()) / 3_600_000)
-}
-
-function formatLiveClock(now: Date): string {
-  const timeStr = now.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-  const dateStr = now.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
-  return `${timeStr} · ${dateStr.toUpperCase()}`
 }
 
 function formatQuestCountdown(item: NextQuestItem): string {
@@ -291,8 +282,10 @@ export function SystemHub({
   learningProgress,
   totalCurriculumLessons = 0,
   typingProgress,
+  chessDojo,
   planningTasks,
   onExamCreated,
+  onExamUpdated,
   onExamDeleted,
 }: SystemHubProps) {
   const {
@@ -324,11 +317,11 @@ export function SystemHub({
     setMonthlyBossNode,
     updateSkillNodeMetricNote,
     createExam,
+    updateExam,
     deleteExam,
     logExamStudySession,
     settleExamGrade,
-    updateSubjectGrade,
-    toggleSubjectBoss,
+    updateSubjectDetails,
     addSkillNode,
     deleteSkillNode,
     logIoaiDeliverable,
@@ -357,12 +350,6 @@ export function SystemHub({
     },
     [onTabChange],
   )
-
-  const [nowClock, setNowClock] = useState<Date>(() => new Date())
-  useEffect(() => {
-    const id = window.setInterval(() => setNowClock(new Date()), 20_000)
-    return () => window.clearInterval(id)
-  }, [])
 
   const [modalOpen, setModalOpen] = useState<boolean>(
     initialQuickView === 'checkin' || initialQuickView === 'night',
@@ -587,7 +574,7 @@ export function SystemHub({
     [activeComebacks],
   )
 
-  const hoursToClose = getHoursToSundayClose(nowClock)
+  const hoursToClose = getHoursToSundayClose()
 
   const sleepRiskAlert =
     todayCheckin.sleepHours !== null && todayCheckin.sleepHours < 6
@@ -866,7 +853,19 @@ export function SystemHub({
     }
   }
 
-  const todayWeekdayName = WEEKDAY_NAMES[nowClock.getDay()] ?? 'Today'
+  const handleQuickAddSocial = async (delta: number): Promise<void> => {
+    const nextMinutes = Math.min(1440, Math.max(0, todayCheckin.socialMinutes + delta))
+    setSocialInput(String(nextMinutes))
+    const res = await logSocialMinutes(nextMinutes)
+    setQuotaPulseKey((prev) => prev + 1)
+    if (res.deltaBurned > 0) {
+      showToast(`+${delta}m social · -${res.deltaBurned} cr burned`, 'neg')
+    } else {
+      showToast(`+${delta}m social logged`, 'accent')
+    }
+  }
+
+  const todayWeekdayName = WEEKDAY_NAMES[new Date().getDay()] ?? 'Today'
   const todayLoadLine = useMemo(() => {
     if (fixedLoad.kind === 'high_load') {
       return `Saturday High-Load · Club GAM 10:00–13:30 + Volleyball Referee`
@@ -987,7 +986,6 @@ export function SystemHub({
           >
             EDIT
           </button>
-          <span className="stats-header-clock">{formatLiveClock(nowClock)}</span>
         </div>
       </header>
 
@@ -1050,19 +1048,21 @@ export function SystemHub({
           exams={exams}
           academicSummary={academicSummary}
           createExam={createExam}
+          updateExam={updateExam}
           deleteExam={deleteExam}
           logExamStudySession={logExamStudySession}
           settleExamGrade={settleExamGrade}
-          updateSubjectGrade={updateSubjectGrade}
-          toggleSubjectBoss={toggleSubjectBoss}
+          updateSubjectDetails={updateSubjectDetails}
           planningTasks={planningTasks}
           onExamCreated={onExamCreated}
+          onExamUpdated={onExamUpdated}
           onExamDeleted={onExamDeleted}
         />
       ) : currentTab === 'ioai' ? (
         <IoaiPanel
           skillNodes={skillNodes}
           ioaiDeliverables={ioaiDeliverables}
+          ledger={ledger}
           updateSkillNodeLevel={updateSkillNodeLevel}
           toggleSkillNodeWeakPoint={toggleSkillNodeWeakPoint}
           setMonthlyBossNode={setMonthlyBossNode}
@@ -1086,6 +1086,7 @@ export function SystemHub({
         <MentalAgilityPanel
           gamification={gamification}
           typingProgress={typingProgress}
+          chessDojo={chessDojo}
           onOpenPractice={onOpenPractice}
           onOpenOverview={() => selectTab('hub')}
         />
@@ -1314,6 +1315,33 @@ export function SystemHub({
                   minutes={todayCheckin.socialMinutes}
                   burnedCredits={todayCheckin.socialBurnedCredits}
                 />
+
+                <div
+                  className={`stats-social-status${
+                    todayCheckin.socialMinutes > 20 ? ' is-exceeded' : ''
+                  }`}
+                >
+                  {todayCheckin.socialMinutes <= 20
+                    ? `Daily buffer active · ${20 - todayCheckin.socialMinutes}m free left · 0.5 cr/min over 20m`
+                    : `Limit exceeded (+${todayCheckin.socialMinutes - 20}m) · 0.5 cr/min burned`}
+                </div>
+
+                <div
+                  className="stats-social-quick-row"
+                  role="group"
+                  aria-label="Quick add social media minutes"
+                >
+                  {([5, 10, 15] as const).map((delta) => (
+                    <button
+                      key={delta}
+                      type="button"
+                      className="stats-btn stats-social-quick-btn"
+                      onClick={() => void handleQuickAddSocial(delta)}
+                    >
+                      {`+${delta}m`}
+                    </button>
+                  ))}
+                </div>
 
                 <form
                   className="stats-leak-form"
