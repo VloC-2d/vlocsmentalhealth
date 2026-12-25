@@ -28,7 +28,7 @@ Se coordina por disco respetando su autoridad académica y sin pisar su trabajo:
 ### B. Subagentes Ejecutores Internos (`invoke_subagent`)
 1. `dailyos-storage-architect` — Persistencia dual (**Supabase Postgres + RLS** en `supabase/`, endpoints **Vercel** en `api/gamification/`, puente FS local `server/fsBridge.ts` hacia `/Users/angeld/DailyOS-Data/` y exportación estática `npm run sync:learning` hacia `public/learning/`). Cero `localStorage`.
 2. `dailyos-frontend-builder` — Construcción UI en `React 19 + TypeScript + Vite 8` (`src/design-lab/`, `src/gamification/`, `src/learning/`, `AuthGate`) siguiendo `DESIGN_SYSTEM.md` (**Tactical Violet** + `A1 — MONOLITH` + `2 — HOLO WIREFRAME`), Quiet Progressive Disclosure e interfaz 100% en inglés.
-3. `dailyos-dataviz-lab` — Visualizaciones matemáticas e interactivas (`src/learning/` con `visuals.json`/KaTeX, `src/gamification/HudVisuals.tsx`, y laboratorios `src/design-lab/chess/`, `physics-lab/`, `dihedral/`, `WhiteboardLab.tsx`) siguiendo `DESIGN_SYSTEM.md` y `AGENTS.md`.
+3. `dailyos-dataviz-lab` — Visualizaciones matemáticas e interactivas (`src/learning/` con `visuals.json`/KaTeX, `src/gamification/HudVisuals.tsx`, y laboratorios `src/design-lab/physics-lab/`, `dihedral/`, `WhiteboardLab.tsx`) siguiendo `DESIGN_SYSTEM.md` y `AGENTS.md`.
 4. `dailyos-qa-auditor` — Auditor independiente (solo lectura + `typecheck`/`build`/grep); verifica `AGENTS.md`, `DESIGN_SYSTEM.md`, `AuthGate`/RLS y nunca edita código de producción.
 5. `dailyos-ops-sync` — Gestión del Centro de Mando en `/Users/angeld/DailyOS-Data/_control/`, mantenimiento limpio de datos locales, sincronización de specs/contratos e integraciones externas (Notion, Gmail, etc.).
 

@@ -25,8 +25,8 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
     - `TaskBoard` (`TODAY` / `OVERDUE` / `WEEK` / `ALL`, subject/priority filters, inline editing, subtasks, `+Xf cr` badges) + switchable `WEEK` / `MONTH` Calendar (`WeeklyTimeline.tsx`) with 2º Bachillerato `Timetable` (`schedule.json`), automatic exam slotting (`findScheduleSlotForExam`), and bidirectional synchronization with `Stats → ACADEMIC`.
   - **`Personal`**:
     - `Notes`, `Habits`, `Finances`, `Workouts`, and `Projects` (`ProjectsBentoView.tsx`, persisted in `personal/projects.json`).
-  - **`Practice`** (5 live tabs):
-    - `Typing Lab` (`practice/typing.json`, `>= 96%` accuracy grants `+5 cr/day`), `Zetamac` Zen mode (`ZetamacPractice.tsx`, `>= 60s` sprint grants `+5 cr/day`), `Chess Dojo` (`ChessDojoView.tsx` + `ChessBoardSvg.tsx` + single-threaded `stockfish.js` WASM under `public/stockfish/`, Lichess daily live, 180 curated puzzles, 5 endgames, coordinates, `practice/chess-dojo.json`), `Timed Practice` (`TimedPracticeView.tsx` for IOAI/Algorithms + 2º Bach exam routing), and `Whiteboard Lab` (`WhiteboardLab.tsx` with Isometric, Dihedral `LT`/`PV`/`PH`, Inclined Plane `30°`, Cartesian axes, and Vector/Compass tools).
+  - **`Practice`** (4 live tabs):
+    - `Typing Lab` (`practice/typing.json`, `>= 96%` accuracy grants `+5 cr/day`), `Zetamac` Zen mode (`ZetamacPractice.tsx`, `>= 60s` sprint grants `+5 cr/day`), `Timed Practice` (`TimedPracticeView.tsx` for IOAI/Algorithms + 2º Bach exam routing), and `Whiteboard Lab` (`WhiteboardLab.tsx` with Isometric, Dihedral `LT`/`PV`/`PH`, Inclined Plane `30°`, Cartesian axes, and Vector/Compass tools). External `Chess.com` / `Lichess` telemetry continues to sync in `Stats → MENTAL AGILITY`.
   - **`Stats`** (`src/gamification/` — Phases 1–4 + **`A1 — MONOLITH`** & **`2 — HOLO WIREFRAME`**):
     - 3-band Bento HUD (`SystemHub.tsx`), 6-axis Player Hexagon (`HudVisuals.tsx`), `ENERGY & QUOTA` (`180 cr` base weekly quota), `NEXT QUEST` synced from `Planning`, `SOCIAL MEDIA LEAKS (iOS)`, `14-DAY PERFORMANCE TREND`, `INTERRAIL CAMPAIGN` (`850 €` vault + `20 €` free cap), `QuickCheckinModal` with `AnatomicalScannerSvg`, `ShopModal`, `EventStatusModal`, and dedicated sub-panels (`AcademicPanel`, `LiveGymLogger`, `ClubAndHomePanel`, `GamSkillTree`, `IoaiPanel`, `LibraryPanel`, `MentalAgilityPanel`).
   - **Persistent Global Topbar Timer (`GlobalTimerContext` + `TopbarTimerWidget`)**: Wall-clock anchored (`Date.now()` + `visibilitychange`) countdown/stopwatch timer always accessible in `.dlab-topbar__right`, unified across `Timed Practice` and `LiveGymLogger`.
@@ -84,7 +84,7 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
 
 ## 4. Technical Stack & Design Baseline
 
-- **Frontend**: React 19 + TypeScript + Vite 8 + KaTeX + `chess.js` + `stockfish.js` (WASM) + `three`.
+- **Frontend**: React 19 + TypeScript + Vite 8 + KaTeX + `three`.
 - **Cloud & API**: Vercel (`vercel.json`, `api/gamification/*.ts`) + Supabase (`@supabase/supabase-js`, `AuthGate.tsx`, `supabase/schema.sql`, `supabase/gamification.sql`).
 - **Local Persistence & Static Learning Sync**: `server/fsBridge.ts` (`DAILYOS_DATA_DIR=/Users/angeld/DailyOS-Data`) + `scripts/sync-learning.mjs` (`npm run sync:learning` -> `public/learning/`).
 - **Visual Baseline (Field-Guide Technical Minimalism — Tactical Violet over Obsidian)**:
@@ -102,7 +102,7 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
 - [x] **Phase 1 — App Shell, Local FS Bridge & Core Workspace Pillars**: Unified `DesignLab.tsx` platform with `Home`, `Planning` (`TaskBoard`, `WeeklyTimeline`, `Timetable`), `Personal` (`Notes`, `Habits`, `Finances`, `Workouts`, `Projects`), and `server/fsBridge.ts` backed by `/Users/angeld/DailyOS-Data/`.
 - [x] **Phase 2 — Cloud Persistence (`Supabase` + `Vercel`) & IOAI Monochrome Reader**: `AuthGate`, Postgres RLS (`supabase/schema.sql`), `npm run sync:learning` (`public/learning/`), KaTeX, 7 declarative `visuals.json` renderers, Colab `.ipynb` download, *reveal-after-attempt*, Mastery Check, 3-sentence reflection, and 1/3/7/14-day spaced review (`B1`, `A1`, `B2` live).
 - [x] **Phase 3 — `Stats` RPG Gamification (Phases 1–4) & `A1 — MONOLITH` Redesign**: Core quota/wallet/check-ins, Physical Gym/Club/GAM tree, Academic weighted categories + exam collateral sync, IOAI deliverables, Library synthesis, Mental Agility (`15 cr/day` cap), and `A1 — MONOLITH` + `2 — HOLO WIREFRAME` HUD.
-- [x] **Phase 4 — Global Timer, `Practice` Reformulation & `Study` Interactive Labs (`Specs 00–03`)**: Persistent `GlobalTimerContext` + `TopbarTimerWidget`, `Zetamac` Zen, `Chess Dojo` (Stockfish WASM + 180 curated puzzles + endgames + Lichess daily), `Timed Practice`, `Whiteboard Lab`, `PAU Exercises` (all 8 subjects), `Physics Lab` (Phase 1 Blocks 1 & 2), and `Dihedral Lab` (2D CAD + Three.js 3D viewer).
+- [x] **Phase 4 — Global Timer, `Practice` Reformulation & `Study` Interactive Labs (`Specs 00–03`)**: Persistent `GlobalTimerContext` + `TopbarTimerWidget`, `Zetamac` Zen, `Timed Practice`, `Whiteboard Lab`, `PAU Exercises` (all 8 subjects), `Physics Lab` (Phase 1 Blocks 1 & 2), and `Dihedral Lab` (2D CAD + Three.js 3D viewer), alongside `Chess.com` / `Lichess` telemetry in `Stats`.
 - [ ] **Ongoing — Spec-First Feature Delivery (`docs/specs/`) & IOAI Curriculum Expansion**: Every new module/feature is designed and closed under `/Users/angeld/WebProyect/docs/specs/<spec-id>-<slug>.md` before implementation on a dedicated Git branch, while the external IOAI Study Preparation Agent authors remaining curriculum lessons (`A2`, `A3`, `B3`+ in `/Users/angeld/DailyOS-Data/learning/lessons/`).
 
 ---

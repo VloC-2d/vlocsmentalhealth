@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   CalendarEvent,
-  ChessDojoFile,
   LearningProgressFile,
   Task,
   TypingProgressFile,
@@ -64,13 +63,12 @@ export interface SystemHubProps {
   onTabChange?: (tab: StatsTab) => void
   initialQuickView?: 'checkin' | 'night' | null
   onClearQuickView?: () => void
-  onOpenPractice?: (tab?: 'typing' | 'zetamac' | 'chess' | 'timed' | 'whiteboard') => void
+  onOpenPractice?: (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard') => void
   onOpenPlanning?: () => void
   calendarEvents?: CalendarEvent[]
   learningProgress?: LearningProgressFile
   totalCurriculumLessons?: number
   typingProgress?: TypingProgressFile
-  chessDojo?: ChessDojoFile
   planningTasks?: Task[]
   onExamCreated?: (exam: ExamRecord) => void
   onExamUpdated?: (exam: ExamRecord) => void
@@ -282,7 +280,6 @@ export function SystemHub({
   learningProgress,
   totalCurriculumLessons = 0,
   typingProgress,
-  chessDojo,
   planningTasks,
   onExamCreated,
   onExamUpdated,
@@ -1086,7 +1083,6 @@ export function SystemHub({
         <MentalAgilityPanel
           gamification={gamification}
           typingProgress={typingProgress}
-          chessDojo={chessDojo}
           onOpenPractice={onOpenPractice}
           onOpenOverview={() => selectTab('hub')}
         />

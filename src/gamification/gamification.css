@@ -2493,28 +2493,11 @@
   flex-wrap: wrap;
 }
 
-.stats-chess-dojo-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  background: #000000;
-  border: 1px solid rgba(168, 85, 247, 0.32);
-  border-radius: 2px;
-  flex-wrap: wrap;
-}
-
-.stats-chess-dojo-kpis {
+.stats-chess-logger {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  flex: 1 1 380px;
-  min-width: 0;
-}
-
-.stats-chess-dojo-btn {
-  flex-shrink: 0;
+  grid-template-columns: 145px 125px 96px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
 }
 
 .stats-ioai-activity-list {
@@ -2592,14 +2575,14 @@
   }
 
   .stats-mental-kpis-4,
-  .stats-chess-elo-cells,
-  .stats-chess-dojo-kpis {
+  .stats-chess-elo-cells {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .stats-gem-form,
   .stats-exam-create-grid-v2,
-  .stats-chess-handles {
+  .stats-chess-handles,
+  .stats-chess-logger {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2651,13 +2634,9 @@
   .stats-chess-handles,
   .stats-chess-elo-grid,
   .stats-chess-elo-cells,
-  .stats-chess-dojo-kpis,
+  .stats-chess-logger,
   .stats-shop-add-form {
     grid-template-columns: 1fr;
-  }
-
-  .stats-chess-dojo-btn {
-    width: 100%;
   }
 
   .stats-mental-sprint-row {

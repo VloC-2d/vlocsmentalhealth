@@ -75,7 +75,6 @@ const FILES: Record<string, { rel: string; kind: FileKind }> = {
   typing: { rel: 'practice/typing.json', kind: 'json' },
   'olympiad-drills': { rel: 'practice/olympiad-drills.json', kind: 'json' },
   whiteboard: { rel: 'practice/whiteboard.json', kind: 'json' },
-  'chess-dojo': { rel: 'practice/chess-dojo.json', kind: 'json' },
   gamification: { rel: 'gamification/state.json', kind: 'json' },
   'pau-exercises': { rel: 'study/pau-exercises.json', kind: 'json' },
   'dihedral-scenes': { rel: 'study/dihedral-scenes.json', kind: 'json' },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ChessDojoFile, TypingProgressFile } from '../types'
+import type { TypingProgressFile } from '../types'
 import { toLocalIsoDate } from './engine'
 import { computeMentalAgilityBreakdown } from './hudAnalytics'
 import {
@@ -7,17 +7,32 @@ import {
   computeMentalAgilityDailyCap,
   computeTypingStats30d,
 } from './mentalAgilityEngine'
-import type { ChessPlatform } from './types'
+import type {
+  ChessPlatform,
+  ChessTrainingKind,
+  ChessTrainingPlatform,
+} from './types'
 import type { UseGamificationReturn } from './useGamification'
 import { computeZetamacStats } from './zetamacEngine'
 
 export interface MentalAgilityPanelProps {
   gamification: UseGamificationReturn
   typingProgress?: TypingProgressFile
-  chessDojo?: ChessDojoFile
-  onOpenPractice?: (tab?: 'typing' | 'zetamac' | 'chess' | 'timed' | 'whiteboard') => void
+  onOpenPractice?: (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard') => void
   onOpenOverview?: () => void
 }
+
+const TRAINING_KIND_OPTIONS: ReadonlyArray<{ id: ChessTrainingKind; label: string }> = [
+  { id: 'puzzles', label: 'Puzzles' },
+  { id: 'analysis', label: 'Error Analysis' },
+  { id: 'rapid_study', label: 'Rapid Study' },
+]
+
+const TRAINING_PLATFORM_OPTIONS: ReadonlyArray<{ id: ChessTrainingPlatform; label: string }> = [
+  { id: 'chess_com', label: 'Chess.com' },
+  { id: 'lichess', label: 'Lichess' },
+  { id: 'both', label: 'Both' },
+]
 
 function formatSyncTimestamp(iso: string | undefined): string {
   if (!iso) return ''
@@ -53,7 +68,6 @@ function platformLabel(platform: ChessPlatform): string {
 export function MentalAgilityPanel({
   gamification,
   typingProgress,
-  chessDojo,
   onOpenPractice,
   onOpenOverview,
 }: MentalAgilityPanelProps) {
@@ -61,6 +75,7 @@ export function MentalAgilityPanel({
     state,
     updateChessUsernames,
     syncChessAccounts,
+    logChessTrainingSession,
   } = gamification
 
   const todayIso = toLocalIsoDate()
@@ -108,6 +123,13 @@ export function MentalAgilityPanel({
     setLichessInput(state.profile.lichessUsername ?? '')
   }, [state.profile.lichessUsername])
 
+  // External chess training logger state
+  const [trainingKind, setTrainingKind] = useState<ChessTrainingKind>('puzzles')
+  const [trainingPlatform, setTrainingPlatform] = useState<ChessTrainingPlatform>('chess_com')
+  const [puzzlesSolvedStr, setPuzzlesSolvedStr] = useState('10')
+  const [trainingNote, setTrainingNote] = useState('')
+  const [trainingBusy, setTrainingBusy] = useState(false)
+
   const chessSnapshot = state.profile.chessSnapshot ?? null
   const recentChessGames = useMemo(
     () => (chessSnapshot?.recentGames ?? []).slice(0, 10),
@@ -124,18 +146,6 @@ export function MentalAgilityPanel({
       }),
     [typingProgress, state.mentalMathSessions, chessSnapshot, state.chessSessions],
   )
-
-  const dojoSummary = useMemo(() => {
-    const solved = chessDojo?.totalPuzzlesSolved ?? 0
-    const mistakeQueue = chessDojo?.mistakeQueue?.length ?? 0
-    const coords30 = chessDojo?.coordsBest30 ?? 0
-    const coords60 = chessDojo?.coordsBest60 ?? 0
-    const endgamesWon = Object.values(chessDojo?.endgamesWon ?? {}).reduce(
-      (sum, count) => sum + (Number.isFinite(count) ? count : 0),
-      0,
-    )
-    return { solved, mistakeQueue, coords30, coords60, endgamesWon }
-  }, [chessDojo])
 
   const handleSaveHandles = async (): Promise<void> => {
     if (saveHandlesBusy) return
@@ -180,6 +190,40 @@ export function MentalAgilityPanel({
       setSyncBusy(false)
     }
   }
+
+  const handleLogTraining = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault()
+    if (trainingBusy || dailyCap.chessClaimed || dailyCap.remainingCr <= 0) return
+    setTrainingBusy(true)
+    setChessNotice(null)
+    try {
+      const parsedPuzzles = Number.parseInt(puzzlesSolvedStr, 10)
+      const puzzlesSolved = Number.isFinite(parsedPuzzles) && parsedPuzzles >= 0 ? parsedPuzzles : 0
+      const res = await logChessTrainingSession({
+        kind: trainingKind,
+        platform: trainingPlatform,
+        puzzlesSolved,
+        notes: trainingNote,
+      })
+      setTrainingNote('')
+      setChessNotice({
+        text:
+          res.creditsAwarded > 0
+            ? `+${res.creditsAwarded} CR · CHESS TRAINING`
+            : 'CHESS TRAINING LOGGED · 0 CR',
+        tone: res.creditsAwarded > 0 ? 'accent' : 'warn',
+      })
+    } catch (err) {
+      setChessNotice({
+        text: err instanceof Error ? err.message : 'LOG FAILED',
+        tone: 'neg',
+      })
+    } finally {
+      setTrainingBusy(false)
+    }
+  }
+
+  const chessCapDisabled = dailyCap.chessClaimed || dailyCap.remainingCr <= 0
 
   return (
     <div className="stats-bento-stack">
@@ -351,7 +395,7 @@ export function MentalAgilityPanel({
         </div>
       </article>
 
-      {/* ── Chess Telemetry & Dojo Summary ──────────────────────────────────────────────── */}
+      {/* ── Chess Telemetry ─────────────────────────────────────────────────────────────── */}
       <article className="stats-panel">
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
@@ -527,37 +571,64 @@ export function MentalAgilityPanel({
             </div>
           )}
 
-          {/* Chess Dojo Summary Strip */}
-          <div className="stats-chess-dojo-strip">
-            <div className="stats-chess-dojo-kpis">
-              <div className="stats-kv">
-                <span className="stats-label">Dojo Puzzles Solved</span>
-                <span className="stats-kv__val is-pos">{dojoSummary.solved}</span>
-              </div>
-              <div className="stats-kv">
-                <span className="stats-label">Mistake Queue</span>
-                <span className="stats-kv__val">{dojoSummary.mistakeQueue}</span>
-              </div>
-              <div className="stats-kv">
-                <span className="stats-label">Coords PR (30s / 60s)</span>
-                <span className="stats-kv__val">
-                  {dojoSummary.coords30} / {dojoSummary.coords60}
-                </span>
-              </div>
-              <div className="stats-kv">
-                <span className="stats-label">Endgames Won</span>
-                <span className="stats-kv__val is-pos">{dojoSummary.endgamesWon}</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="stats-btn stats-btn--primary-violet stats-chess-dojo-btn"
-              onClick={() => onOpenPractice?.('chess')}
+          {/* External Chess Training Logger */}
+          <form className="stats-chess-logger" onSubmit={(e) => void handleLogTraining(e)}>
+            <select
+              aria-label="Chess training kind"
+              className="stats-select"
+              value={trainingKind}
+              onChange={(e) => setTrainingKind(e.target.value as ChessTrainingKind)}
             >
-              Open Chess Dojo →
+              {TRAINING_KIND_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Chess training platform"
+              className="stats-select"
+              value={trainingPlatform}
+              onChange={(e) => setTrainingPlatform(e.target.value as ChessTrainingPlatform)}
+            >
+              {TRAINING_PLATFORM_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min={0}
+              max={9999}
+              className="stats-input"
+              aria-label="Puzzles solved"
+              placeholder="Puzzles"
+              value={puzzlesSolvedStr}
+              onChange={(e) => setPuzzlesSolvedStr(e.target.value)}
+            />
+            <input
+              type="text"
+              className="stats-input"
+              aria-label="Training note"
+              placeholder="Note (optional)"
+              value={trainingNote}
+              onChange={(e) => setTrainingNote(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="stats-btn stats-btn--accent"
+              disabled={trainingBusy || chessCapDisabled}
+            >
+              {trainingBusy
+                ? 'Logging…'
+                : dailyCap.chessClaimed
+                  ? 'CLAIMED TODAY (+5 CR)'
+                  : dailyCap.remainingCr <= 0
+                    ? 'CAP 15/15 REACHED'
+                    : 'Log Training (+5 cr)'}
             </button>
-          </div>
+          </form>
 
           {/* Recent Games Feed */}
           {recentChessGames.length === 0 ? (

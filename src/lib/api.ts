@@ -20,7 +20,6 @@ export type FileKey =
   | 'typing'
   | 'olympiad-drills'
   | 'whiteboard'
-  | 'chess-dojo'
   | 'gamification'
   | 'pau-exercises'
   | 'dihedral-scenes'

@@ -15,13 +15,11 @@ import {
   weekdayIndex,
 } from '../lib/dates'
 import { getSupabaseClient, isCloudMode } from '../lib/supabase'
-import { getInitialDocument } from '../lib/defaultSeed'
 import { GlobalTimerProvider } from '../lib/GlobalTimerContext'
 import { useDiskFile } from '../lib/useDiskFile'
 import type {
   CalendarEvent,
   CalendarFile,
-  ChessDojoFile,
   CurriculumLessonRow,
   CurriculumResponse,
   EventKind,
@@ -74,7 +72,6 @@ import type { StatsSubView } from '../routes'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
 import { TypingPractice } from './typing/TypingPractice'
 import { ZetamacPractice } from './ZetamacPractice'
-import { ChessDojoView } from './chess/ChessDojoView'
 import { TimedPracticeView } from './TimedPracticeView'
 import { ProjectsBentoView } from './ProjectsBentoView'
 import { TopbarTimerWidget } from './TopbarTimerWidget'
@@ -96,7 +93,6 @@ const EMPTY_FINANCES: FinancesFile = { currency: 'EUR', transactions: [] }
 const EMPTY_WISHLIST: WishlistFile = { items: [] }
 const EMPTY_WORKOUTS: WorkoutsFile = { splits: [], sessions: [] }
 const EMPTY_PROJECTS: ProjectsFile = { projects: [] }
-const EMPTY_CHESS_DOJO: ChessDojoFile = getInitialDocument<ChessDojoFile>('chess-dojo')
 const EMPTY_TYPING: TypingProgressFile = {
   keyStats: {},
   sessions: [],
@@ -615,7 +611,7 @@ function DesignLabInner({
   const cloudMode = isCloudMode()
   const [section, setSection] = useState<SectionId>(initialSection)
   const [practiceTab, setPracticeTab] = useState<
-    'typing' | 'zetamac' | 'chess' | 'timed' | 'whiteboard'
+    'typing' | 'zetamac' | 'timed' | 'whiteboard'
   >('typing')
   const [personalView, setPersonalView] = useState<PersonalView>('root')
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
@@ -665,7 +661,6 @@ function DesignLabInner({
   const financesFile = useDiskFile<FinancesFile>('finances', 'json', EMPTY_FINANCES)
   const workoutsFile = useDiskFile<WorkoutsFile>('workouts', 'json', EMPTY_WORKOUTS)
   const projectsFile = useDiskFile<ProjectsFile>('projects', 'json', EMPTY_PROJECTS)
-  const chessDojoFile = useDiskFile<ChessDojoFile>('chess-dojo', 'json', EMPTY_CHESS_DOJO)
   const typingFile = useDiskFile<TypingProgressFile>('typing', 'json', EMPTY_TYPING)
   const [sessionTypingUpdates, setSessionTypingUpdates] = useState<TypingSessionRecord[]>([])
   const liveTypingProgress = useMemo<TypingProgressFile>(() => {
@@ -2033,7 +2028,6 @@ function DesignLabInner({
           learningProgress={learningProgress.data}
           totalCurriculumLessons={curriculum?.totalLessons ?? 0}
           typingProgress={liveTypingProgress}
-          chessDojo={chessDojoFile.data}
           planningTasks={tasksFile.data.tasks}
           onExamCreated={handleExamCreatedFromStats}
           onExamUpdated={handleExamUpdatedFromStats}
@@ -2921,7 +2915,7 @@ function DesignLabInner({
             <h1 className="dlab-page-title">Practice</h1>
           </div>
           <span className="dlab-mono-label">
-            Typing · Zetamac · Chess Dojo · Timed Practice · Whiteboard
+            Typing · Zetamac · Timed Practice · Whiteboard
           </span>
         </header>
 
@@ -2943,15 +2937,6 @@ function DesignLabInner({
             onClick={() => setPracticeTab('zetamac')}
           >
             Zetamac
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={practiceTab === 'chess'}
-            className={`dlab-filter-btn${practiceTab === 'chess' ? ' is-active' : ''}`}
-            onClick={() => setPracticeTab('chess')}
-          >
-            Chess Dojo
           </button>
           <span className="dlab-practice-divider" aria-hidden="true" />
           <button
@@ -3029,16 +3014,6 @@ function DesignLabInner({
                 showSyncToast(`Zetamac sprint saved · ${res.score} pts`)
               }
             }}
-          />
-        )}
-
-        {practiceTab === 'chess' && (
-          <ChessDojoView
-            gamification={gamification}
-            dojoFile={chessDojoFile}
-            onSessionReward={(msg) =>
-              showSyncToast(msg, 'Stats →', () => openStatsSubView('mental'))
-            }
           />
         )}
 

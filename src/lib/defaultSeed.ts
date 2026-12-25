@@ -1,7 +1,6 @@
 import { createInitialGamificationState } from '../gamification/seed'
 import type {
   CalendarFile,
-  ChessDojoFile,
   DihedralScenesFile,
   FinancesFile,
   HabitsFile,
@@ -96,18 +95,6 @@ function createInitialValue(key: FileKey): unknown {
       } satisfies TypingProgressFile
     case 'olympiad-drills':
       return { drills: [] } satisfies OlympiadDrillsFile
-    case 'chess-dojo':
-      return {
-        solvedPuzzleIds: [],
-        dailyPuzzleSolvedDate: null,
-        mistakeQueue: [],
-        coordsBest30: 0,
-        coordsBest60: 0,
-        coordsHistory: [],
-        endgamesWon: {},
-        totalPuzzlesSolved: 0,
-        totalPuzzlesAttempted: 0,
-      } satisfies ChessDojoFile
     case 'whiteboard':
       return {
         activeBoardId: 'board-1',

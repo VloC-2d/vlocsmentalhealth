@@ -62,17 +62,6 @@ export const SEED_FILES: Record<string, string> = {
     streak: { lastDate: null, count: 0 },
   }),
   'practice/olympiad-drills.json': json({ drills: [] }),
-  'practice/chess-dojo.json': json({
-    solvedPuzzleIds: [],
-    dailyPuzzleSolvedDate: null,
-    mistakeQueue: [],
-    coordsBest30: 0,
-    coordsBest60: 0,
-    coordsHistory: [],
-    endgamesWon: {},
-    totalPuzzlesSolved: 0,
-    totalPuzzlesAttempted: 0,
-  }),
   'practice/whiteboard.json': json({
     activeBoardId: 'board-1',
     boards: [

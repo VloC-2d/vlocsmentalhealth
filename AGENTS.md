@@ -6,7 +6,7 @@
 
 ## 1. Tech Stack & Exact Commands
 
-- **Frontend**: `React 19`, `TypeScript`, `Vite 8`, `@supabase/supabase-js`, `katex` (plus `chess.js`, `stockfish.js` single-threaded WASM under `public/stockfish/`, and `three` for Dihedral 3D).
+- **Frontend**: `React 19`, `TypeScript`, `Vite 8`, `@supabase/supabase-js`, `katex`, and `three` (for Dihedral 3D).
 - **Production & Cloud Persistence**: Hosted on **Vercel** (`https://vlocsmentalhealth.vercel.app`) backed by **Supabase** (`AuthGate` + Postgres RLS `auth.uid() = user_id` on `user_documents` and all `rpg_*` tables) and Vercel serverless endpoints in `api/gamification/`.
 - **Local Filesystem Bridge**: `server/fsBridge.ts` reads and writes real JSON/Markdown/`.ipynb` files in `/Users/angeld/DailyOS-Data/` (`DAILYOS_DATA_DIR`) during local dev/preview.
 - **Exact Commands** (run from `/Users/angeld/WebProyect`):
@@ -22,7 +22,7 @@
 | Path | Ownership & Responsibility |
 | :--- | :--- |
 | `src/gamification/` | `Stats` RPG engine (`engine.ts`, `academicEngine.ts`, `physicalEngine.ts`, `knowledgeEngine.ts`, `mentalAgilityEngine.ts`, `zetamacEngine.ts`), `hudAnalytics.ts`, `HudVisuals.tsx`, `AcademicPanel`, `LiveGymLogger`, `ClubAndHomePanel`, `GamSkillTree`, `IoaiPanel`, `LibraryPanel`, `MentalAgilityPanel`, `SystemHub`, `planningBridge.ts`, `supabaseMapper.ts`, `useGamification.ts`. |
-| `src/design-lab/` | Main app shell (`DesignLab.tsx`, `TopbarTimerWidget.tsx`), Home, Planning (`BentoWidgets.tsx`, `WeeklyTimeline.tsx` — Tasks/Calendar/Timetable), Personal (`Notes`, `Habits`, `Finances`, `Workouts`, `ProjectsBentoView.tsx`), Practice (`typing/`, `ZetamacPractice.tsx`, `chess/` Chess Dojo, `TimedPracticeView.tsx`, `WhiteboardLab.tsx`), and Study Hub (`LessonReaderView.tsx`, `StudyHubViews.tsx`, `pau/` PAU Exercises, `physics-lab/` Physics Lab, `dihedral/` Dihedral Lab). |
+| `src/design-lab/` | Main app shell (`DesignLab.tsx`, `TopbarTimerWidget.tsx`), Home, Planning (`BentoWidgets.tsx`, `WeeklyTimeline.tsx` — Tasks/Calendar/Timetable), Personal (`Notes`, `Habits`, `Finances`, `Workouts`, `ProjectsBentoView.tsx`), Practice (`typing/`, `ZetamacPractice.tsx`, `TimedPracticeView.tsx`, `WhiteboardLab.tsx`), and Study Hub (`LessonReaderView.tsx`, `StudyHubViews.tsx`, `pau/` PAU Exercises, `physics-lab/` Physics Lab, `dihedral/` Dihedral Lab). |
 | `src/learning/` | Declarative IOAI lesson Markdown, KaTeX, and `visuals.json` renderers (`src/learning/renderers/*`). |
 | `src/lib/` & `src/components/` | Dual storage client (`api.ts`, `supabase.ts`, `defaultSeed.ts`), `GlobalTimerContext.tsx`, `AuthGate.tsx`, and shared UI primitives. |
 | `api/gamification/` | Protected Vercel serverless endpoints (`chess-sync.ts`, `ioai-deliverable.ts`, `social-leak.ts`, `weekly-close.ts`). |
@@ -60,4 +60,4 @@
 2. **Honest Rest is Neutral**: Resting honestly yields **`0 cr`** (never rewarded as recovery).
 3. **Weekly *Lethal Company* Quota & Exam Collateral**: Base weekly quota is **`180 cr`** (closes Sunday `23:59`, max **`15%`** rollover). Academic study credits are **`100%` frozen** and usable as exam collateral (Academic target **`9.0`**).
 4. **Interrail Vault & Free Cap**: Interrail Vault target is **`850 €`** with automatic overflow above the **`20 €`** free-balance cap (`freeCap`).
-5. **Mental Agility Daily Cap**: Shared daily cap of **`+15 cr/day`** (`+5 cr` per discipline: Typing `>= 96%` accuracy, Zetamac `>= 60s` sprint, Chess Dojo/training; blitz/bullet games = **`0 cr`** leisure).
+5. **Mental Agility Daily Cap**: Shared daily cap of **`+15 cr/day`** (`+5 cr` per discipline: Typing `>= 96%` accuracy, Zetamac `>= 60s` sprint, Chess training (Chess.com / Lichess); blitz/bullet games = **`0 cr`** leisure).

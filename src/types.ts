@@ -469,36 +469,6 @@ export interface OlympiadDrillsFile {
   drills: OlympiadDrillItem[]
 }
 
-export interface ChessDojoCoordsRecord {
-  id: string
-  date: string
-  createdAt: string
-  durationSec: 30 | 60
-  score: number
-  mistakes: number
-  accuracy: number
-  creditsAwarded: number
-}
-
-export interface ChessDojoMistakeItem {
-  puzzleId: string
-  failedAt: string
-  attempts: number
-}
-
-/** Chess Dojo tactical & endgame persistence stored in `practice/chess-dojo.json`. */
-export interface ChessDojoFile {
-  solvedPuzzleIds: string[]
-  dailyPuzzleSolvedDate: string | null
-  mistakeQueue: ChessDojoMistakeItem[]
-  coordsBest30: number
-  coordsBest60: number
-  coordsHistory: ChessDojoCoordsRecord[]
-  endgamesWon: Record<string, number>
-  totalPuzzlesSolved: number
-  totalPuzzlesAttempted: number
-}
-
 export type WhiteboardTool = 'pen' | 'line' | 'vector' | 'circle' | 'rect' | 'eraser'
 export type WhiteboardGridMode = 'blank' | 'square' | 'isometric'
 export type WhiteboardTemplate = 'clean' | 'cartesian' | 'inclined-plane' | 'dihedral'

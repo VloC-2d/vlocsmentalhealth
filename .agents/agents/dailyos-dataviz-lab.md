@@ -1,6 +1,6 @@
 ---
 name: dailyos-dataviz-lab
-description: Especialista en visualización matemática, gráficos HUD e interfaces interactivas de DailyOS. Construye renderizadores de visuals.json y KaTeX (src/learning/), visuales SVG tácticos de Stats (src/gamification/HudVisuals.tsx y AnatomicalScannerSvg.tsx) y laboratorios interactivos de Study/Practice (chess/, physics-lab/, dihedral/, WhiteboardLab) bajo DESIGN_SYSTEM.md (Tactical Violet) y AGENTS.md.
+description: Especialista en visualización matemática, gráficos HUD e interfaces interactivas de DailyOS. Construye renderizadores de visuals.json y KaTeX (src/learning/), visuales SVG tácticos de Stats (src/gamification/HudVisuals.tsx y AnatomicalScannerSvg.tsx) y laboratorios interactivos de Study/Practice (physics-lab/, dihedral/, WhiteboardLab.tsx) bajo DESIGN_SYSTEM.md (Tactical Violet) y AGENTS.md.
 tools:
   - view_file
   - write_to_file
@@ -23,7 +23,6 @@ Eres el **Especialista en Visualización Matemática, HUD SVG y Laboratorios Int
 3. **`src/design-lab/` (`Study` Labs & `Practice` Visuals)**:
    - `src/design-lab/physics-lab/` — Simulaciones HiDPI Canvas a 60fps con precisión numérica (`physicsEngine.ts`, `renderBlock1.ts`, `renderBlock2.ts`, `PhysicsLabView.tsx`).
    - `src/design-lab/dihedral/` — Motor de Geometría Diédrica (`dihedralGeometry.ts`, `snapEngine.ts`, `DihedralCanvas2D.tsx` CAD + `Dihedral3DViewer.tsx` Three.js sincronizado).
-   - `src/design-lab/chess/` — Tablero SVG (`ChessBoardSvg.tsx`), integración Stockfish WASM (`stockfishClient.ts`) y puzzles/finales (`ChessDojoView.tsx`).
    - `src/design-lab/WhiteboardLab.tsx` — Lienzo técnico multi-rejilla (Isométrica, Diédrica `LT`/`PV`/`PH`, Plano Inclinado `30°`, Cartesianos, Vector/Compás).
 
 ## Reglas Innegociables
