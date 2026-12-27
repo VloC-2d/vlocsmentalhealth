@@ -1,0 +1,1703 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { addDays, fromISODate, minutesOf, monthKey, toISODate, weekdayIndex } from '../lib/dates'
+import { useGlobalTimer } from '../lib/GlobalTimerContext'
+import type {
+  CalendarEvent,
+  CalendarFile,
+  CurriculumLessonRow,
+  CurriculumResponse,
+  EventKind,
+  FinancesFile,
+  HabitsFile,
+  LearningProgressFile,
+  Priority,
+  ScheduleFile,
+  TaskDraft,
+  TasksFile,
+  TransactionType,
+  TypingProgressFile,
+  WorkoutSession,
+  WorkoutsFile,
+} from '../types'
+import { getSubjectAccentColor } from '../gamification/academicEngine'
+import { createEmptyCheckin, toLocalIsoDate } from '../gamification/engine'
+import {
+  computeDailyStreak,
+  computeLiveRank,
+  computeRadarAxes,
+  type RadarTargetView,
+} from '../gamification/hudAnalytics'
+import {
+  PlayerHexagonRadar,
+  QuotaRingGauge,
+  SegmentedBatteryBar,
+} from '../gamification/HudVisuals'
+import { computeMentalAgilityDailyCap } from '../gamification/mentalAgilityEngine'
+import type { StatsTab } from '../gamification/SystemHub'
+import type { GemCategory } from '../gamification/types'
+import type { UseGamificationReturn } from '../gamification/useGamification'
+import { normalizeHabitDays } from './BentoWidgets'
+import heroHandsUrl from './assets/hero-hands.jpg'
+import heroOrbUrl from './assets/hero-orb.jpg'
+import { pickRandomPhrase } from './phrases'
+import './dashboard.css'
+
+export interface DashboardViewProps {
+  gamification: UseGamificationReturn
+  tasksFile: { data: TasksFile }
+  scheduleFile: { data: ScheduleFile }
+  calendarFile: { data: CalendarFile }
+  habitsFile: { data: HabitsFile }
+  financesFile: { data: FinancesFile }
+  workoutsFile: { data: WorkoutsFile }
+  quickNotes: {
+    data: string
+    update: (next: string | ((prev: string) => string)) => void
+  }
+  learningProgress: { data: LearningProgressFile }
+  liveTypingProgress: TypingProgressFile
+  curriculum: CurriculumResponse | null
+  nextLesson: CurriculumLessonRow | null
+  now: Date
+  today: string
+  weekKey: string
+  todayWeekday: number
+  taskSubjectOptions: string[]
+  heroVariant: 'hands' | 'orb'
+  setHeroVariant: (variant: 'hands' | 'orb') => void
+  phrase: string
+  setPhrase: (updater: (prev: string) => string) => void
+  openSection: (next: 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats') => void
+  openStatsSubView: (tab: StatsTab) => void
+  onOpenPersonalSubView: (view: 'habits' | 'finances' | 'workouts' | 'notes') => void
+  onOpenPractice: (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard') => void
+  onOpenCheckin: () => void
+  onAddTask: (draft: TaskDraft) => void
+  onToggleTask: (id: string) => void
+  onAddEvent: (title: string, date: string, kind: EventKind, time?: string) => void
+  onAddFinance: (label: string, amount: number, type: TransactionType, date?: string) => void
+  onAddSession: (draft: Omit<WorkoutSession, 'id'>) => void
+  onToggleHabit: (habitId: string, dayIdx: number) => void
+  showSyncToast: (message: string, actionLabel?: string, onAction?: () => void) => void
+}
+
+type AgendaMode = 'list' | 'timeline' | 'week'
+type CaptureModalKind = 'note' | 'task' | 'finance' | 'workout' | null
+
+const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
+const SHORT_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+const PRIORITY_WEIGHT: Record<Priority, number> = { high: 0, mid: 1, low: 2 }
+
+const EXPENSE_CATEGORIES: ReadonlyArray<{ id: GemCategory; label: string }> = [
+  { id: 'expense', label: 'Expense' },
+  { id: 'outing', label: 'Outing' },
+  { id: 'other', label: 'Other' },
+]
+
+const INCOME_CATEGORIES: ReadonlyArray<{ id: GemCategory; label: string }> = [
+  { id: 'referee', label: 'Referee' },
+  { id: 'allowance', label: 'Allowance' },
+  { id: 'gift', label: 'Gift' },
+  { id: 'other', label: 'Other' },
+]
+
+function getHoursToSundayClose(now: Date = new Date()): number {
+  const dayOfWeek = now.getDay()
+  const daysUntilSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek
+  const nextClose = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + daysUntilSunday,
+    23,
+    59,
+    0,
+    0,
+  )
+  if (nextClose.getTime() <= now.getTime()) {
+    nextClose.setDate(nextClose.getDate() + 7)
+  }
+  return Math.max(0, (nextClose.getTime() - now.getTime()) / 3_600_000)
+}
+
+function daysBetweenIso(fromIso: string, toIso: string): number {
+  const a = fromISODate(fromIso)
+  const b = fromISODate(toIso)
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000)
+}
+
+function formatEur(value: number): string {
+  return `${value.toFixed(2)} €`
+}
+
+function formatCountdown(days: number, targetIso: string): string {
+  if (days <= 0) return 'Today'
+  if (days === 1) return '1d'
+  if (days <= 6) {
+    const idx = weekdayIndex(fromISODate(targetIso))
+    return SHORT_WEEKDAYS[idx] ?? `${days}d`
+  }
+  return `${days}d`
+}
+
+function resolveColorDot(
+  label: string | undefined,
+  subjects: UseGamificationReturn['state']['subjects'],
+  schedule: ScheduleFile,
+): string {
+  if (!label) return 'var(--accent)'
+  const normalized = label.trim().toLowerCase()
+  const scheduleColor = schedule.subjects[label]?.color
+  if (scheduleColor) return scheduleColor
+  const matchedSubject = subjects.find(
+    (s) =>
+      s.slug.toLowerCase() === normalized ||
+      s.name.toLowerCase() === normalized ||
+      normalized.includes(s.name.toLowerCase()) ||
+      s.name.toLowerCase().includes(normalized),
+  )
+  if (matchedSubject) {
+    return getSubjectAccentColor(matchedSubject.slug)
+  }
+  if (normalized.includes('ioai')) return '#A78BFA'
+  if (normalized.includes('exam')) return '#F59E0B'
+  return 'var(--text-secondary)'
+}
+
+function getMondayOfIsoWeek(date: Date): Date {
+  const idx = weekdayIndex(date) // 0 = Mon .. 6 = Sun
+  return addDays(date, -idx)
+}
+
+export function DashboardView({
+  gamification,
+  tasksFile,
+  scheduleFile,
+  calendarFile,
+  habitsFile,
+  financesFile,
+  workoutsFile,
+  quickNotes,
+  learningProgress,
+  liveTypingProgress,
+  curriculum,
+  nextLesson,
+  now,
+  today,
+  weekKey,
+  todayWeekday,
+  taskSubjectOptions,
+  heroVariant,
+  setHeroVariant,
+  phrase,
+  setPhrase,
+  openSection,
+  openStatsSubView,
+  onOpenPersonalSubView,
+  onOpenPractice,
+  onOpenCheckin,
+  onAddTask,
+  onToggleTask,
+  onAddEvent,
+  onAddFinance,
+  onAddSession,
+  onToggleHabit,
+  showSyncToast,
+}: DashboardViewProps) {
+  const { sessionTimer } = useGlobalTimer()
+  const [agendaMode, setAgendaMode] = useState<AgendaMode>('list')
+  const [selectedWeekIso, setSelectedWeekIso] = useState<string>(today)
+  const [modalKind, setModalKind] = useState<CaptureModalKind>(null)
+
+  // Modal form states (never open inline)
+  const [noteMode, setNoteMode] = useState<'append' | 'edit'>('append')
+  const [noteDraft, setNoteDraft] = useState('')
+  const [taskTitle, setTaskTitle] = useState('')
+  const [taskDate, setTaskDate] = useState(today)
+  const [taskTime, setTaskTime] = useState('')
+  const [taskType, setTaskType] = useState<'personal' | 'class' | 'exam'>('personal')
+  const [taskSubject, setTaskSubject] = useState(taskSubjectOptions[0] ?? 'IOAI')
+  const [taskPriority, setTaskPriority] = useState<Priority>('mid')
+
+  const [finType, setFinType] = useState<TransactionType>('expense')
+  const [finAmount, setFinAmount] = useState('')
+  const [finLabel, setFinLabel] = useState('')
+  const [finCategory, setFinCategory] = useState<GemCategory>('expense')
+  const [finDate, setFinDate] = useState(today)
+  const [finBusy, setFinBusy] = useState(false)
+
+  const [workoutTitle, setWorkoutTitle] = useState('')
+  const [workoutDuration, setWorkoutDuration] = useState('45')
+  const [workoutNotes, setWorkoutNotes] = useState('')
+
+  const primaryInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
+
+  useEffect(() => {
+    setSelectedWeekIso(today)
+  }, [today])
+
+  useEffect(() => {
+    if (!modalKind) return
+    const timer = window.setTimeout(() => {
+      primaryInputRef.current?.focus()
+    }, 30)
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setModalKind(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [modalKind])
+
+  const openCaptureModal = (kind: Exclude<CaptureModalKind, null>): void => {
+    if (kind === 'note') {
+      setNoteMode('append')
+      setNoteDraft('')
+    } else if (kind === 'task') {
+      setTaskTitle('')
+      setTaskDate(today)
+      setTaskTime('')
+      setTaskType('personal')
+      setTaskSubject(taskSubjectOptions[0] ?? 'IOAI')
+      setTaskPriority('mid')
+    } else if (kind === 'finance') {
+      setFinType('expense')
+      setFinAmount('')
+      setFinLabel('')
+      setFinCategory('expense')
+      setFinDate(today)
+    } else if (kind === 'workout') {
+      setWorkoutTitle('')
+      setWorkoutDuration('45')
+      setWorkoutNotes('')
+    }
+    setModalKind(kind)
+  }
+
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const todayIsoLocal = toLocalIsoDate(now)
+  const { profile, checkins, subjects, exams, comebacks, ledger, gymSessions, clubSessions } =
+    gamification.state
+
+  // ── Stage A: Right Now Focus Computation ─────────────────────────────
+  const todayClassSlots = useMemo(() => {
+    if (todayWeekday > 4) return []
+    return scheduleFile.data.slots
+      .map((slot, idx) => {
+        const subjectName = slot.label ?? scheduleFile.data.grid[idx]?.[todayWeekday] ?? null
+        if (!subjectName) return null
+        return {
+          id: `slot-${idx}`,
+          subjectName,
+          start: slot.start,
+          end: slot.end,
+          startMin: minutesOf(slot.start),
+          endMin: minutesOf(slot.end),
+        }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+  }, [scheduleFile.data, todayWeekday])
+
+  const activeClassSlot = useMemo(
+    () => todayClassSlots.find((s) => nowMinutes >= s.startMin && nowMinutes < s.endMin) ?? null,
+    [todayClassSlots, nowMinutes],
+  )
+
+  const upcomingClassSlots = useMemo(
+    () => todayClassSlots.filter((s) => s.endMin > nowMinutes),
+    [todayClassSlots, nowMinutes],
+  )
+
+  const todayOpenTasks = useMemo(() => {
+    return tasksFile.data.tasks
+      .filter((t) => t.date === today && !t.done)
+      .sort((a, b) => {
+        const aTimed = a.time ? 0 : 1
+        const bTimed = b.time ? 0 : 1
+        if (aTimed !== bTimed) return aTimed - bTimed
+        if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time)
+        const pDiff = PRIORITY_WEIGHT[a.priority ?? 'mid'] - PRIORITY_WEIGHT[b.priority ?? 'mid']
+        if (pDiff !== 0) return pDiff
+        return a.createdAt.localeCompare(b.createdAt)
+      })
+  }, [tasksFile.data.tasks, today])
+
+  const upcomingEvents7d = useMemo(() => {
+    return calendarFile.data.events
+      .filter((ev) => {
+        const d = daysBetweenIso(today, ev.date)
+        return d >= 0 && d <= 7
+      })
+      .sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date)
+        return (a.time ?? '23:59').localeCompare(b.time ?? '23:59')
+      })
+  }, [calendarFile.data.events, today])
+
+  const upcomingExam7d = useMemo(
+    () => upcomingEvents7d.find((ev) => ev.kind === 'exam') ?? null,
+    [upcomingEvents7d],
+  )
+
+  const rightNow = useMemo(() => {
+    if (activeClassSlot) {
+      const nextSlot = upcomingClassSlots.find((s) => s.startMin > activeClassSlot.startMin)
+      const nextTask = todayOpenTasks[0]
+      return {
+        kicker: 'In session',
+        title: `${activeClassSlot.subjectName} · ${activeClassSlot.start}–${activeClassSlot.end}`,
+        next: nextSlot
+          ? `${nextSlot.subjectName} at ${nextSlot.start}`
+          : nextTask
+            ? nextTask.title
+            : nextLesson
+              ? `${nextLesson.id} · ${nextLesson.title}`
+              : 'Free block ahead',
+        target: 'study' as const,
+      }
+    }
+    if (todayOpenTasks[0]) {
+      const primary = todayOpenTasks[0]
+      const secondary = todayOpenTasks[1]
+      const nextSlot = upcomingClassSlots[0]
+      return {
+        kicker: 'Up next',
+        title: primary.time ? `${primary.title} · ${primary.time}` : primary.title,
+        next: secondary
+          ? secondary.title
+          : nextSlot
+            ? `${nextSlot.subjectName} at ${nextSlot.start}`
+            : nextLesson
+              ? `${nextLesson.id} · ${nextLesson.title}`
+              : 'Clear schedule after this',
+        target: 'planning' as const,
+      }
+    }
+    if (upcomingExam7d) {
+      const d = daysBetweenIso(today, upcomingExam7d.date)
+      return {
+        kicker: 'Exam prep',
+        title: `${upcomingExam7d.title} · ${formatCountdown(d, upcomingExam7d.date)}`,
+        next: nextLesson ? `${nextLesson.id} · ${nextLesson.title}` : 'Review key mistakes',
+        target: 'study' as const,
+      }
+    }
+    if (nextLesson) {
+      return {
+        kicker: 'IOAI track',
+        title: `${nextLesson.id} · ${nextLesson.title}`,
+        next: upcomingClassSlots[0]
+          ? `${upcomingClassSlots[0].subjectName} at ${upcomingClassSlots[0].start}`
+          : 'Stay consistent',
+        target: 'study' as const,
+      }
+    }
+    return {
+      kicker: 'Focus',
+      title: 'Open focus block',
+      next: 'Pick a priority or review notes',
+      target: 'planning' as const,
+    }
+  }, [activeClassSlot, upcomingClassSlots, todayOpenTasks, upcomingExam7d, nextLesson, today])
+
+  const handleStartNow = (): void => {
+    if (!sessionTimer.running) {
+      sessionTimer.selectPreset('25m')
+      sessionTimer.toggle()
+    }
+    showSyncToast(`Focus started · ${rightNow.title}`)
+    openSection(rightNow.target)
+  }
+
+  // ── Stage B: Conditional Alert Banner ────────────────────────────────
+  const activeComebacks = useMemo(
+    () => comebacks.filter((c) => !c.resolvedAt),
+    [comebacks],
+  )
+  const showAlertBanner = profile.isDebtor || activeComebacks.length > 0
+
+  // ── Stage B: Agenda Data ─────────────────────────────────────────────
+  const todayAllTasks = useMemo(
+    () => tasksFile.data.tasks.filter((t) => t.date === today),
+    [tasksFile.data.tasks, today],
+  )
+
+  const timelineDays = useMemo(() => {
+    const start = fromISODate(today)
+    return Array.from({ length: 7 }, (_, idx) => {
+      const d = addDays(start, idx)
+      const iso = toISODate(d)
+      const wd = weekdayIndex(d)
+      const dayEvents = calendarFile.data.events.filter((ev) => ev.date === iso)
+      const dayTasks = tasksFile.data.tasks.filter((t) => t.date === iso)
+      return {
+        iso,
+        label: idx === 0 ? 'Today' : SHORT_WEEKDAYS[wd] ?? '',
+        dateNum: d.getDate(),
+        isToday: idx === 0,
+        events: dayEvents,
+        tasks: dayTasks,
+      }
+    })
+  }, [today, calendarFile.data.events, tasksFile.data.tasks])
+
+  const isoWeekDays = useMemo(() => {
+    const monday = getMondayOfIsoWeek(fromISODate(today))
+    return Array.from({ length: 7 }, (_, idx) => {
+      const d = addDays(monday, idx)
+      const iso = toISODate(d)
+      const dayTasks = tasksFile.data.tasks.filter((t) => t.date === iso)
+      const dayEvents = calendarFile.data.events.filter((ev) => ev.date === iso)
+      const hasExam = dayEvents.some((ev) => ev.kind === 'exam')
+      const hasEvent = dayEvents.length > 0
+      const hasTask = dayTasks.length > 0
+      const slots =
+        idx <= 4
+          ? scheduleFile.data.slots
+              .map((slot, sIdx) => {
+                const name = slot.label ?? scheduleFile.data.grid[sIdx]?.[idx] ?? null
+                if (!name) return null
+                return { id: `wk-${idx}-${sIdx}`, name, start: slot.start, end: slot.end }
+              })
+              .filter((item): item is NonNullable<typeof item> => item !== null)
+          : []
+      return {
+        iso,
+        letter: WEEK_LETTERS[idx] ?? '',
+        num: d.getDate(),
+        isToday: iso === today,
+        hasExam,
+        hasEvent,
+        hasTask,
+        tasks: dayTasks,
+        events: dayEvents,
+        slots,
+      }
+    })
+  }, [today, tasksFile.data.tasks, calendarFile.data.events, scheduleFile.data])
+
+  const selectedWeekDayData = useMemo(
+    () => isoWeekDays.find((d) => d.iso === selectedWeekIso) ?? isoWeekDays[0] ?? null,
+    [isoWeekDays, selectedWeekIso],
+  )
+
+  // ── Stage B: Finances Summary ────────────────────────────────────────
+  const totalEur = profile.freeBalance + profile.interrailVault
+  const interrailTarget = profile.interrailGoal > 0 ? profile.interrailGoal : 850
+  const interrailPct = Math.min(
+    100,
+    Math.max(0, Math.round((profile.interrailVault / interrailTarget) * 100)),
+  )
+
+  const currentMonthKey = monthKey(now)
+  const monthNetEur = useMemo(() => {
+    let net = 0
+    for (const tx of financesFile.data.transactions) {
+      if (!tx.date.startsWith(currentMonthKey)) continue
+      net += tx.type === 'income' ? tx.amount : -tx.amount
+    }
+    return Math.round(net * 100) / 100
+  }, [financesFile.data.transactions, currentMonthKey])
+
+  // ── Stage B: Habits · Today ──────────────────────────────────────────
+  const todayCheckin = useMemo(
+    () => checkins[todayIsoLocal] ?? createEmptyCheckin(todayIsoLocal, profile, profile.updatedAt),
+    [checkins, todayIsoLocal, profile],
+  )
+  const mentalCap = useMemo(
+    () => computeMentalAgilityDailyCap(ledger, todayIsoLocal),
+    [ledger, todayIsoLocal],
+  )
+  const workoutDoneToday = useMemo(() => {
+    return (
+      workoutsFile.data.sessions.some((s) => s.date === today) ||
+      gymSessions.some((s) => s.date === todayIsoLocal) ||
+      clubSessions.some((s) => s.date === todayIsoLocal)
+    )
+  }, [workoutsFile.data.sessions, gymSessions, clubSessions, today, todayIsoLocal])
+  const checkinDoneToday =
+    todayCheckin.sleepHours !== null && todayCheckin.bodyState !== null
+
+  const customHabitsToday = useMemo(() => {
+    const weekMap = habitsFile.data.log[weekKey] ?? {}
+    return habitsFile.data.habits
+      .filter((h) => normalizeHabitDays(h).includes(todayWeekday))
+      .slice(0, 3)
+      .map((h) => ({
+        id: h.id,
+        name: h.name,
+        done: Boolean(weekMap[h.id]?.[todayWeekday]),
+      }))
+  }, [habitsFile.data, weekKey, todayWeekday])
+
+  // ── Stage B: Live Stats Mini-View (Exact same helpers as SystemHub) ─
+  const curriculumTotal = curriculum?.lessons.length ? curriculum.lessons.length : 81
+  const radarAxes = useMemo(
+    () =>
+      computeRadarAxes({
+        subjects,
+        skillNodes: gamification.state.skillNodes,
+        gymExercises: gamification.state.gymExercises,
+        gymSessions,
+        clubSessions,
+        checkins,
+        ledger,
+        ioaiDeliverables: gamification.state.ioaiDeliverables,
+        ebooks: gamification.state.ebooks,
+        readingNotes: gamification.state.readingNotes,
+        learningProgress: learningProgress.data,
+        totalCurriculumLessons: curriculumTotal,
+        typingProgress: liveTypingProgress,
+        mentalMathSessions: gamification.state.mentalMathSessions,
+        chessSnapshot: profile.chessSnapshot ?? null,
+        chessSessions: gamification.state.chessSessions,
+        discipline14d: gamification.discipline14d,
+      }),
+    [
+      subjects,
+      gamification.state.skillNodes,
+      gamification.state.gymExercises,
+      gymSessions,
+      clubSessions,
+      checkins,
+      ledger,
+      gamification.state.ioaiDeliverables,
+      gamification.state.ebooks,
+      gamification.state.readingNotes,
+      learningProgress.data,
+      curriculumTotal,
+      liveTypingProgress,
+      gamification.state.mentalMathSessions,
+      profile.chessSnapshot,
+      gamification.state.chessSessions,
+      gamification.discipline14d,
+    ],
+  )
+
+  const liveRank = useMemo(
+    () =>
+      computeLiveRank({
+        axes: radarAxes,
+        isDebtor: profile.isDebtor,
+        discipline14d: gamification.discipline14d,
+      }),
+    [radarAxes, profile.isDebtor, gamification.discipline14d],
+  )
+
+  const dailyStreak = useMemo(
+    () =>
+      computeDailyStreak({
+        checkins,
+        ledger,
+        gymSessions,
+        chessSessions: gamification.state.chessSessions,
+        mentalMathSessions: gamification.state.mentalMathSessions,
+        readingNotes: gamification.state.readingNotes,
+        isDebtor: profile.isDebtor,
+        today: todayIsoLocal,
+      }),
+    [
+      checkins,
+      ledger,
+      gymSessions,
+      gamification.state.chessSessions,
+      gamification.state.mentalMathSessions,
+      gamification.state.readingNotes,
+      profile.isDebtor,
+      todayIsoLocal,
+    ],
+  )
+
+  const frozenCollateral = useMemo(
+    () =>
+      exams
+        .filter((ex) => !ex.settledAt)
+        .reduce(
+          (sum, ex) => sum + Math.max(0, ex.frozenCredits - ex.usedAsQuotaCollateral),
+          0,
+        ),
+    [exams],
+  )
+
+  const rolloverCap = Math.floor(profile.weeklyQuota * 0.15)
+  const hoursToClose = getHoursToSundayClose(now)
+
+  const handleRadarNavigate = (target: RadarTargetView): void => {
+    if (target === 'practice') {
+      onOpenPractice()
+      return
+    }
+    if (target === 'checkin' || target === 'night') {
+      onOpenCheckin()
+      return
+    }
+    openStatsSubView(target)
+  }
+
+  // ── Modal Submit Handlers ────────────────────────────────────────────
+  const handleNoteSubmit = (e: React.FormEvent): void => {
+    e.preventDefault()
+    if (noteMode === 'edit') {
+      quickNotes.update(noteDraft)
+      showSyncToast('Quick note updated')
+    } else {
+      const trimmed = noteDraft.trim()
+      if (!trimmed) return
+      const timeTag = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+      quickNotes.update((prev) =>
+        prev.trim().length > 0 ? `${prev.trimEnd()}\n[${timeTag}] ${trimmed}` : `[${timeTag}] ${trimmed}`,
+      )
+      showSyncToast('Note appended')
+    }
+    setModalKind(null)
+  }
+
+  const handleTaskSubmit = (e: React.FormEvent): void => {
+    e.preventDefault()
+    const title = taskTitle.trim()
+    if (!title) return
+    const dateVal = taskDate || today
+    if (taskType === 'exam') {
+      onAddEvent(title, dateVal, 'exam', taskTime || undefined)
+      onAddTask({
+        title,
+        date: dateVal,
+        time: taskTime || undefined,
+        type: 'class',
+        subject: taskSubject,
+        priority: taskPriority,
+      })
+      showSyncToast('Exam scheduled', 'Academic →', () => openStatsSubView('academic'))
+    } else {
+      onAddTask({
+        title,
+        date: dateVal,
+        time: taskTime || undefined,
+        type: taskType,
+        subject: taskType === 'class' ? taskSubject : undefined,
+        priority: taskPriority,
+      })
+      showSyncToast('Task added')
+    }
+    setModalKind(null)
+  }
+
+  const handleFinanceSubmit = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault()
+    const parsed = Number.parseFloat(finAmount.replace(',', '.'))
+    if (!Number.isFinite(parsed) || parsed <= 0 || finBusy) return
+    const cleanAmount = Math.round(parsed * 100) / 100
+    const cleanLabel = finLabel.trim() || finCategory
+    const txDate = finDate || today
+
+    setFinBusy(true)
+    try {
+      await gamification.logGemTransaction({
+        amount: cleanAmount,
+        category: finCategory,
+        note: cleanLabel,
+        date: txDate,
+      })
+      onAddFinance(cleanLabel, cleanAmount, finType, txDate)
+      showSyncToast(
+        `${finType === 'income' ? '+' : '−'}${cleanAmount.toFixed(2)} € logged`,
+      )
+      setModalKind(null)
+    } finally {
+      setFinBusy(false)
+    }
+  }
+
+  const handleWorkoutSubmit = (e: React.FormEvent): void => {
+    e.preventDefault()
+    const title = workoutTitle.trim()
+    if (!title) return
+    const mins = Math.max(1, Number.parseInt(workoutDuration, 10) || 45)
+    const composedNote = workoutNotes.trim()
+      ? `${mins} min · ${workoutNotes.trim()}`
+      : `${mins} min`
+    onAddSession({
+      date: today,
+      title,
+      exercises: [],
+      note: composedNote,
+    })
+    showSyncToast('Workout logged')
+    setModalKind(null)
+  }
+
+  const financeCategories = finType === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES
+
+  const renderAgendaRowEvent = (ev: CalendarEvent) => {
+    const d = daysBetweenIso(today, ev.date)
+    const dotColor = resolveColorDot(ev.subjectSlug ?? ev.title, subjects, scheduleFile.data)
+    return (
+      <div key={ev.id} className="dash-agenda-row">
+        <span className="dash-dot" style={{ background: dotColor }} aria-hidden="true" />
+        <span className="dash-agenda-row__title">{ev.title}</span>
+        {ev.time && <span className="dash-agenda-row__meta">{ev.time}</span>}
+        <span className={`dash-badge${ev.kind === 'exam' ? ' dash-badge--warn' : ''}`}>
+          {formatCountdown(d, ev.date)}
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="dash-root">
+      {/* ── Stage A: Full-Viewport Cover (100vh) ───────────────────────── */}
+      <section className="dash-cover" aria-label="Dashboard cover">
+        <div className="dash-cover__hero">
+          <div className="dash-cover__copy">
+            <h1 className="dash-cover__phrase">{phrase}</h1>
+          </div>
+          <div className="dash-cover__art" aria-hidden="true">
+            <img
+              src={heroVariant === 'hands' ? heroHandsUrl : heroOrbUrl}
+              alt=""
+              className={`dash-cover__img${heroVariant === 'orb' ? ' is-orb' : ' is-hands'}`}
+            />
+          </div>
+          <div className="dash-cover__art-switch" role="group" aria-label="Quote and artwork">
+            <button
+              type="button"
+              className="dash-art-btn"
+              onClick={() => setPhrase((prev) => pickRandomPhrase(prev))}
+              aria-label="Cycle quote"
+              title="New quote"
+            >
+              ↻
+            </button>
+            <span className="dash-art-sep" aria-hidden="true">
+              |
+            </span>
+            <button
+              type="button"
+              className={`dash-art-btn${heroVariant === 'hands' ? ' is-active' : ''}`}
+              onClick={() => setHeroVariant('hands')}
+              aria-label="Artwork I"
+            >
+              I
+            </button>
+            <span className="dash-art-sep" aria-hidden="true">
+              |
+            </span>
+            <button
+              type="button"
+              className={`dash-art-btn${heroVariant === 'orb' ? ' is-active' : ''}`}
+              onClick={() => setHeroVariant('orb')}
+              aria-label="Artwork II"
+            >
+              II
+            </button>
+          </div>
+        </div>
+
+        <div className="dash-now" aria-label="Right now focus">
+          <div className="dash-now__meta">
+            <span className="dash-now__kicker">{rightNow.kicker}</span>
+            <p className="dash-now__title">{rightNow.title}</p>
+            <p className="dash-now__next">{`Next: ${rightNow.next}`}</p>
+          </div>
+          <button type="button" className="dash-now__cta" onClick={handleStartNow}>
+            <span>Start</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="dash-scroll-cue"
+          onClick={() =>
+            document
+              .getElementById('dashboard-workspace')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        >
+          <span>Scroll</span>
+          <span aria-hidden="true">↓</span>
+        </button>
+      </section>
+
+      {/* ── Stage B: Workspace (strictly below the 100vh fold) ─────────── */}
+      <section id="dashboard-workspace" className="dash-workspace" aria-label="Dashboard workspace">
+        {/* Conditional Alert Banner (hidden when on track) */}
+        {showAlertBanner && (
+          <div className="dash-alert-banner" role="alert">
+            <div className="dash-alert-banner__text">
+              <span className="dash-alert-banner__dot" aria-hidden="true" />
+              <span>
+                {profile.isDebtor
+                  ? 'Debtor status active — resolve your comeback contract to unlock normal gaming rates.'
+                  : `${activeComebacks.length} active comeback contract${activeComebacks.length > 1 ? 's' : ''} require attention.`}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="dash-alert-banner__btn"
+              onClick={() => openStatsSubView('hub')}
+            >
+              Open Stats →
+            </button>
+          </div>
+        )}
+
+        {/* Quick Capture Bar */}
+        <div className="dash-capture-bar" role="toolbar" aria-label="Quick capture">
+          <button
+            type="button"
+            className="dash-capture-pill"
+            onClick={() => openCaptureModal('note')}
+          >
+            <span className="dash-capture-pill__plus" aria-hidden="true">
+              +
+            </span>
+            <span>Quick Note</span>
+          </button>
+          <button
+            type="button"
+            className="dash-capture-pill"
+            onClick={() => openCaptureModal('task')}
+          >
+            <span className="dash-capture-pill__plus" aria-hidden="true">
+              +
+            </span>
+            <span>Task</span>
+          </button>
+          <button
+            type="button"
+            className="dash-capture-pill"
+            onClick={() => openCaptureModal('finance')}
+          >
+            <span className="dash-capture-pill__plus" aria-hidden="true">
+              +
+            </span>
+            <span>Expense / Income</span>
+          </button>
+          <button
+            type="button"
+            className="dash-capture-pill"
+            onClick={() => openCaptureModal('workout')}
+          >
+            <span className="dash-capture-pill__plus" aria-hidden="true">
+              +
+            </span>
+            <span>Workout</span>
+          </button>
+        </div>
+
+        {/* Main Semi-Independent Grid */}
+        <div className="dash-grid">
+          {/* Agenda Card */}
+          <article className="dash-card">
+            <header className="dash-card__head">
+              <h2 className="dash-card__title">Agenda</h2>
+              <div className="dash-card__head-actions">
+                <div className="dash-segmented" role="tablist" aria-label="Agenda view mode">
+                  {(['list', 'timeline', 'week'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={agendaMode === mode}
+                      className={`dash-seg-btn${agendaMode === mode ? ' is-active' : ''}`}
+                      onClick={() => setAgendaMode(mode)}
+                    >
+                      {mode === 'list' ? 'List' : mode === 'timeline' ? 'Timeline' : 'Week'}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="dash-link-btn"
+                  onClick={() => openSection('planning')}
+                >
+                  Planning →
+                </button>
+              </div>
+            </header>
+
+            {agendaMode === 'list' && (
+              <div className="dash-agenda-list">
+                {upcomingClassSlots.map((slot) => (
+                  <div key={slot.id} className="dash-agenda-row">
+                    <span
+                      className="dash-dot"
+                      style={{
+                        background: resolveColorDot(slot.subjectName, subjects, scheduleFile.data),
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="dash-agenda-row__title">{slot.subjectName}</span>
+                    <span className="dash-agenda-row__meta">{`${slot.start}–${slot.end}`}</span>
+                  </div>
+                ))}
+
+                {todayAllTasks.map((task) => (
+                  <div key={task.id} className={`dash-agenda-row${task.done ? ' is-done' : ''}`}>
+                    <button
+                      type="button"
+                      className={`dash-check${task.done ? ' is-checked' : ''}`}
+                      aria-label={task.done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
+                      aria-pressed={task.done}
+                      onClick={() => onToggleTask(task.id)}
+                    >
+                      {task.done ? '✓' : ''}
+                    </button>
+                    {task.subject && (
+                      <span
+                        className="dash-dot"
+                        style={{
+                          background: resolveColorDot(task.subject, subjects, scheduleFile.data),
+                        }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="dash-agenda-row__title">{task.title}</span>
+                    {task.time && <span className="dash-agenda-row__meta">{task.time}</span>}
+                  </div>
+                ))}
+
+                {upcomingEvents7d
+                  .filter((ev) => ev.date > today || ev.kind === 'exam')
+                  .map((ev) => renderAgendaRowEvent(ev))}
+
+                {upcomingClassSlots.length === 0 &&
+                  todayAllTasks.length === 0 &&
+                  upcomingEvents7d.length === 0 && (
+                    <div className="dash-empty">Nothing else scheduled.</div>
+                  )}
+              </div>
+            )}
+
+            {agendaMode === 'timeline' && (
+              <div className="dash-timeline">
+                {timelineDays.map((day) => {
+                  const hasItems = day.events.length > 0 || day.tasks.length > 0
+                  return (
+                    <div
+                      key={day.iso}
+                      className={`dash-tl-day${day.isToday ? ' is-today' : ''}`}
+                    >
+                      <div className="dash-tl-day__label">
+                        <span className="dash-tl-day__name">{day.label}</span>
+                        <span className="dash-tl-day__date">{day.dateNum}</span>
+                      </div>
+                      <div className="dash-tl-day__bar">
+                        {day.events.map((ev) => (
+                          <div key={ev.id} className="dash-tl-chip">
+                            <span
+                              className="dash-dot"
+                              style={{
+                                background: resolveColorDot(
+                                  ev.subjectSlug ?? ev.title,
+                                  subjects,
+                                  scheduleFile.data,
+                                ),
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span className="dash-tl-chip__text">{ev.title}</span>
+                            {ev.time && <span className="dash-tl-chip__time">{ev.time}</span>}
+                          </div>
+                        ))}
+                        {day.tasks.map((t) => (
+                          <div key={t.id} className="dash-tl-chip">
+                            <span
+                              className="dash-dot"
+                              style={{
+                                background: t.done
+                                  ? 'var(--color-success)'
+                                  : resolveColorDot(t.subject, subjects, scheduleFile.data),
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className="dash-tl-chip__text"
+                              style={t.done ? { textDecoration: 'line-through', opacity: 0.65 } : undefined}
+                            >
+                              {t.title}
+                            </span>
+                            {t.time && <span className="dash-tl-chip__time">{t.time}</span>}
+                          </div>
+                        ))}
+                        {!hasItems && (
+                          <span className="dash-agenda-row__meta" style={{ paddingTop: '2px' }}>
+                            —
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {agendaMode === 'week' && (
+              <>
+                <div className="dash-week-strip" role="tablist" aria-label="Current week">
+                  {isoWeekDays.map((day) => {
+                    const isSelected = selectedWeekDayData?.iso === day.iso
+                    return (
+                      <button
+                        key={day.iso}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        className={`dash-week-day${isSelected ? ' is-selected' : ''}${day.isToday ? ' is-today' : ''}`}
+                        onClick={() => setSelectedWeekIso(day.iso)}
+                      >
+                        <span className="dash-week-day__letter">{day.letter}</span>
+                        <span className="dash-week-day__num">{day.num}</span>
+                        <span className="dash-week-day__dots" aria-hidden="true">
+                          {day.hasExam && (
+                            <span className="dash-week-day__dot" style={{ background: '#F59E0B' }} />
+                          )}
+                          {day.hasTask && (
+                            <span
+                              className="dash-week-day__dot"
+                              style={{ background: 'var(--accent)' }}
+                            />
+                          )}
+                          {day.hasEvent && !day.hasExam && (
+                            <span
+                              className="dash-week-day__dot"
+                              style={{ background: 'var(--text-secondary)' }}
+                            />
+                          )}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {selectedWeekDayData && (
+                  <div className="dash-week-detail dash-agenda-list">
+                    {selectedWeekDayData.slots.map((slot) => (
+                      <div key={slot.id} className="dash-agenda-row">
+                        <span
+                          className="dash-dot"
+                          style={{
+                            background: resolveColorDot(slot.name, subjects, scheduleFile.data),
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="dash-agenda-row__title">{slot.name}</span>
+                        <span className="dash-agenda-row__meta">{`${slot.start}–${slot.end}`}</span>
+                      </div>
+                    ))}
+                    {selectedWeekDayData.tasks.map((task) => (
+                      <div
+                        key={task.id}
+                        className={`dash-agenda-row${task.done ? ' is-done' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          className={`dash-check${task.done ? ' is-checked' : ''}`}
+                          aria-label={task.done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
+                          aria-pressed={task.done}
+                          onClick={() => onToggleTask(task.id)}
+                        >
+                          {task.done ? '✓' : ''}
+                        </button>
+                        <span className="dash-agenda-row__title">{task.title}</span>
+                        {task.time && <span className="dash-agenda-row__meta">{task.time}</span>}
+                      </div>
+                    ))}
+                    {selectedWeekDayData.events.map((ev) => (
+                      <div key={ev.id} className="dash-agenda-row">
+                        <span
+                          className="dash-dot"
+                          style={{
+                            background: resolveColorDot(
+                              ev.subjectSlug ?? ev.title,
+                              subjects,
+                              scheduleFile.data,
+                            ),
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="dash-agenda-row__title">{ev.title}</span>
+                        {ev.kind === 'exam' && (
+                          <span className="dash-badge dash-badge--warn">Exam</span>
+                        )}
+                      </div>
+                    ))}
+                    {selectedWeekDayData.slots.length === 0 &&
+                      selectedWeekDayData.tasks.length === 0 &&
+                      selectedWeekDayData.events.length === 0 && (
+                        <div className="dash-empty">No items for this day.</div>
+                      )}
+                  </div>
+                )}
+              </>
+            )}
+          </article>
+
+          {/* Right Column Stack: Finances + Habits · Today */}
+          <div className="dash-stack">
+            {/* Finances Card */}
+            <article className="dash-card">
+              <header className="dash-card__head">
+                <h2 className="dash-card__title">Finances</h2>
+                <div className="dash-card__head-actions">
+                  <button
+                    type="button"
+                    className="dash-btn-soft"
+                    onClick={() => openCaptureModal('finance')}
+                  >
+                    + Log
+                  </button>
+                  <button
+                    type="button"
+                    className="dash-link-btn"
+                    onClick={() => onOpenPersonalSubView('finances')}
+                  >
+                    View finances →
+                  </button>
+                </div>
+              </header>
+
+              <div className="dash-fin-figures">
+                <div className="dash-fin-stat">
+                  <span className="dash-fin-stat__label">Total</span>
+                  <span className="dash-fin-stat__value">{formatEur(totalEur)}</span>
+                </div>
+                <div className="dash-fin-stat">
+                  <span className="dash-fin-stat__label">To spend</span>
+                  <span className="dash-fin-stat__value">{formatEur(profile.freeBalance)}</span>
+                </div>
+              </div>
+
+              <div className="dash-fin-month">
+                <span>This month</span>
+                <span
+                  className={`dash-fin-month__val${monthNetEur > 0 ? ' is-pos' : monthNetEur < 0 ? ' is-neg' : ''}`}
+                >
+                  {monthNetEur > 0
+                    ? `+${monthNetEur.toFixed(2)} €`
+                    : monthNetEur < 0
+                      ? `−${Math.abs(monthNetEur).toFixed(2)} €`
+                      : '0.00 €'}
+                </span>
+              </div>
+
+              <div className="dash-vault">
+                <div className="dash-vault__head">
+                  <span>{`Interrail · ${formatEur(profile.interrailVault)} / ${interrailTarget} €`}</span>
+                  <span>{`${interrailPct}%`}</span>
+                </div>
+                <div
+                  className="dash-vault__track"
+                  role="progressbar"
+                  aria-label="Interrail savings progress"
+                  aria-valuemin={0}
+                  aria-valuemax={interrailTarget}
+                  aria-valuenow={Math.round(profile.interrailVault)}
+                >
+                  <div className="dash-vault__fill" style={{ width: `${interrailPct}%` }} />
+                </div>
+              </div>
+            </article>
+
+            {/* Habits · Today Card */}
+            <article className="dash-card">
+              <header className="dash-card__head">
+                <h2 className="dash-card__title">Habits · Today</h2>
+                <button
+                  type="button"
+                  className="dash-link-btn"
+                  onClick={() => onOpenPersonalSubView('habits')}
+                >
+                  Habits →
+                </button>
+              </header>
+
+              <div className="dash-habits-grid">
+                <button
+                  type="button"
+                  className={`dash-habit-tile${todayCheckin.readingDone ? ' is-done' : ''}`}
+                  aria-pressed={todayCheckin.readingDone}
+                  onClick={() => {
+                    void gamification.toggleDailyReading().then((done) => {
+                      showSyncToast(done ? 'Reading checked' : 'Reading unchecked')
+                    })
+                  }}
+                >
+                  <span className="dash-habit-tile__check" aria-hidden="true">
+                    {todayCheckin.readingDone ? '✓' : ''}
+                  </span>
+                  <span className="dash-habit-tile__copy">
+                    <span>Reading</span>
+                    <span className="dash-habit-tile__sub">
+                      {todayCheckin.readingDone ? 'Done' : 'Tap to check'}
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`dash-habit-tile${mentalCap.totalCr > 0 ? ' is-done' : ''}`}
+                  onClick={() => openSection('practice')}
+                >
+                  <span className="dash-habit-tile__check" aria-hidden="true">
+                    {mentalCap.totalCr > 0 ? '✓' : ''}
+                  </span>
+                  <span className="dash-habit-tile__copy">
+                    <span>Mental</span>
+                    <span className="dash-habit-tile__sub">{`${mentalCap.totalCr} / ${mentalCap.cap} cr`}</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`dash-habit-tile${workoutDoneToday ? ' is-done' : ''}`}
+                  onClick={() => openCaptureModal('workout')}
+                >
+                  <span className="dash-habit-tile__check" aria-hidden="true">
+                    {workoutDoneToday ? '✓' : ''}
+                  </span>
+                  <span className="dash-habit-tile__copy">
+                    <span>Workout</span>
+                    <span className="dash-habit-tile__sub">
+                      {workoutDoneToday ? 'Logged' : 'Log session'}
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`dash-habit-tile${checkinDoneToday ? ' is-done' : ''}`}
+                  onClick={onOpenCheckin}
+                >
+                  <span className="dash-habit-tile__check" aria-hidden="true">
+                    {checkinDoneToday ? '✓' : ''}
+                  </span>
+                  <span className="dash-habit-tile__copy">
+                    <span>Check-in</span>
+                    <span className="dash-habit-tile__sub">
+                      {checkinDoneToday ? 'Recorded' : 'Open 5S'}
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              {customHabitsToday.length > 0 && (
+                <div className="dash-custom-habits">
+                  {customHabitsToday.map((habit) => (
+                    <button
+                      key={habit.id}
+                      type="button"
+                      className={`dash-custom-habit-row${habit.done ? ' is-done' : ''}`}
+                      onClick={() => onToggleHabit(habit.id, todayWeekday)}
+                    >
+                      <span
+                        className={`dash-check${habit.done ? ' is-checked' : ''}`}
+                        aria-hidden="true"
+                      >
+                        {habit.done ? '✓' : ''}
+                      </span>
+                      <span>{habit.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
+        </div>
+
+        {/* Bottom Block: Live Mini-View of Stats */}
+        <article className="dash-card" aria-label="Live stats overview">
+          <header className="dash-card__head">
+            <h2 className="dash-card__title">Stats</h2>
+            <button
+              type="button"
+              className="dash-link-btn"
+              onClick={() => openStatsSubView('hub')}
+            >
+              Open Stats →
+            </button>
+          </header>
+
+          <div className="dash-stats-mini">
+            <PlayerHexagonRadar
+              compact
+              axes={radarAxes}
+              rank={liveRank.rank}
+              index={liveRank.index}
+              streak={dailyStreak.days}
+              locked={profile.isDebtor}
+              onNavigate={handleRadarNavigate}
+            />
+
+            <QuotaRingGauge
+              compact
+              creditsBalance={profile.creditsBalance}
+              frozenCredits={frozenCollateral}
+              weeklyQuota={profile.weeklyQuota}
+              rolloverCap={rolloverCap}
+              hoursToClose={hoursToClose}
+              isDebtor={profile.isDebtor}
+            />
+
+            <div className="dash-stats-batteries">
+              <SegmentedBatteryBar label="Physical" value={profile.physicalBattery} />
+              <SegmentedBatteryBar label="Mental" value={profile.mentalBattery} />
+            </div>
+          </div>
+        </article>
+      </section>
+
+      {/* ── Quick Capture Modals ───────────────────────────────────────── */}
+      {modalKind && (
+        <div
+          className="dash-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setModalKind(null)
+          }}
+        >
+          <div className="dash-modal" role="dialog" aria-modal="true" aria-label={modalKind}>
+            <div className="dash-modal__head">
+              <h3 className="dash-modal__title">
+                {modalKind === 'note'
+                  ? 'Quick Note'
+                  : modalKind === 'task'
+                    ? 'New Task'
+                    : modalKind === 'finance'
+                      ? 'Log Transaction'
+                      : 'Log Workout'}
+              </h3>
+              <button
+                type="button"
+                className="dash-modal__close"
+                onClick={() => setModalKind(null)}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            {modalKind === 'note' && (
+              <form className="dash-stack" style={{ gap: '12px' }} onSubmit={handleNoteSubmit}>
+                <div className="dash-segmented" style={{ alignSelf: 'flex-start' }}>
+                  <button
+                    type="button"
+                    className={`dash-seg-btn${noteMode === 'append' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setNoteMode('append')
+                      setNoteDraft('')
+                    }}
+                  >
+                    Append
+                  </button>
+                  <button
+                    type="button"
+                    className={`dash-seg-btn${noteMode === 'edit' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setNoteMode('edit')
+                      setNoteDraft(quickNotes.data)
+                    }}
+                  >
+                    Edit all
+                  </button>
+                </div>
+                <textarea
+                  ref={(el) => {
+                    primaryInputRef.current = el
+                  }}
+                  className="dash-textarea"
+                  placeholder={noteMode === 'append' ? 'Write a thought…' : 'Edit quick notes…'}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                />
+                <div className="dash-modal__actions">
+                  <button
+                    type="button"
+                    className="dash-btn-ghost"
+                    onClick={() => setModalKind(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="dash-btn-primary"
+                    disabled={noteMode === 'append' && !noteDraft.trim()}
+                  >
+                    Save
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalKind === 'task' && (
+              <form className="dash-stack" style={{ gap: '12px' }} onSubmit={handleTaskSubmit}>
+                <label className="dash-field">
+                  <span className="dash-field__label">Title</span>
+                  <input
+                    ref={(el) => {
+                      primaryInputRef.current = el
+                    }}
+                    type="text"
+                    className="dash-input"
+                    placeholder="What needs to be done?"
+                    value={taskTitle}
+                    onChange={(e) => setTaskTitle(e.target.value)}
+                  />
+                </label>
+
+                <div className="dash-form-row">
+                  <label className="dash-field">
+                    <span className="dash-field__label">Date</span>
+                    <input
+                      type="date"
+                      className="dash-input"
+                      value={taskDate}
+                      onChange={(e) => setTaskDate(e.target.value)}
+                    />
+                  </label>
+                  <label className="dash-field">
+                    <span className="dash-field__label">Start time (optional)</span>
+                    <input
+                      type="time"
+                      className="dash-input"
+                      value={taskTime}
+                      onChange={(e) => setTaskTime(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <div className="dash-form-row">
+                  <label className="dash-field">
+                    <span className="dash-field__label">Type</span>
+                    <select
+                      className="dash-select"
+                      value={taskType}
+                      onChange={(e) => setTaskType(e.target.value as 'personal' | 'class' | 'exam')}
+                    >
+                      <option value="personal">Personal</option>
+                      <option value="class">Class</option>
+                      <option value="exam">Exam</option>
+                    </select>
+                  </label>
+                  <label className="dash-field">
+                    <span className="dash-field__label">Priority</span>
+                    <select
+                      className="dash-select"
+                      value={taskPriority}
+                      onChange={(e) => setTaskPriority(e.target.value as Priority)}
+                    >
+                      <option value="high">High</option>
+                      <option value="mid">Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </label>
+                </div>
+
+                {(taskType === 'class' || taskType === 'exam') && (
+                  <label className="dash-field">
+                    <span className="dash-field__label">Subject</span>
+                    <select
+                      className="dash-select"
+                      value={taskSubject}
+                      onChange={(e) => setTaskSubject(e.target.value)}
+                    >
+                      {taskSubjectOptions.map((sub) => (
+                        <option key={sub} value={sub}>
+                          {sub}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                <div className="dash-modal__actions">
+                  <button
+                    type="button"
+                    className="dash-btn-ghost"
+                    onClick={() => setModalKind(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="dash-btn-primary" disabled={!taskTitle.trim()}>
+                    Add
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalKind === 'finance' && (
+              <form className="dash-stack" style={{ gap: '12px' }} onSubmit={handleFinanceSubmit}>
+                <div className="dash-segmented" style={{ alignSelf: 'flex-start' }}>
+                  <button
+                    type="button"
+                    className={`dash-seg-btn${finType === 'expense' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setFinType('expense')
+                      setFinCategory('expense')
+                    }}
+                  >
+                    Expense
+                  </button>
+                  <button
+                    type="button"
+                    className={`dash-seg-btn${finType === 'income' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setFinType('income')
+                      setFinCategory('referee')
+                    }}
+                  >
+                    Income
+                  </button>
+                </div>
+
+                <div className="dash-form-row">
+                  <label className="dash-field">
+                    <span className="dash-field__label">Amount (€)</span>
+                    <input
+                      ref={(el) => {
+                        primaryInputRef.current = el
+                      }}
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      className="dash-input"
+                      placeholder="0.00"
+                      value={finAmount}
+                      onChange={(e) => setFinAmount(e.target.value)}
+                    />
+                  </label>
+                  <label className="dash-field">
+                    <span className="dash-field__label">Date</span>
+                    <input
+                      type="date"
+                      className="dash-input"
+                      value={finDate}
+                      onChange={(e) => setFinDate(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <label className="dash-field">
+                  <span className="dash-field__label">Label</span>
+                  <input
+                    type="text"
+                    className="dash-input"
+                    placeholder="e.g. Saturday match or lunch"
+                    value={finLabel}
+                    onChange={(e) => setFinLabel(e.target.value)}
+                  />
+                </label>
+
+                <label className="dash-field">
+                  <span className="dash-field__label">Category</span>
+                  <select
+                    className="dash-select"
+                    value={finCategory}
+                    onChange={(e) => setFinCategory(e.target.value as GemCategory)}
+                  >
+                    {financeCategories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="dash-modal__actions">
+                  <button
+                    type="button"
+                    className="dash-btn-ghost"
+                    onClick={() => setModalKind(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="dash-btn-primary"
+                    disabled={finBusy || !(Number.parseFloat(finAmount.replace(',', '.')) > 0)}
+                  >
+                    {finBusy ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalKind === 'workout' && (
+              <form className="dash-stack" style={{ gap: '12px' }} onSubmit={handleWorkoutSubmit}>
+                <div className="dash-form-row">
+                  <label className="dash-field">
+                    <span className="dash-field__label">Session title</span>
+                    <input
+                      ref={(el) => {
+                        primaryInputRef.current = el
+                      }}
+                      type="text"
+                      className="dash-input"
+                      placeholder="e.g. Push / Rings"
+                      value={workoutTitle}
+                      onChange={(e) => setWorkoutTitle(e.target.value)}
+                    />
+                  </label>
+                  <label className="dash-field">
+                    <span className="dash-field__label">Duration (min)</span>
+                    <input
+                      type="number"
+                      min="1"
+                      className="dash-input"
+                      value={workoutDuration}
+                      onChange={(e) => setWorkoutDuration(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <label className="dash-field">
+                  <span className="dash-field__label">Notes (optional)</span>
+                  <textarea
+                    className="dash-textarea"
+                    style={{ minHeight: '76px' }}
+                    placeholder="Key sets or how it felt…"
+                    value={workoutNotes}
+                    onChange={(e) => setWorkoutNotes(e.target.value)}
+                  />
+                </label>
+
+                <div className="dash-modal__actions dash-modal__actions--split">
+                  <button
+                    type="button"
+                    className="dash-link-btn"
+                    onClick={() => {
+                      setModalKind(null)
+                      openStatsSubView('gym')
+                    }}
+                  >
+                    Open Live Gym Logger →
+                  </button>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="dash-btn-ghost"
+                      onClick={() => setModalKind(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="dash-btn-primary"
+                      disabled={!workoutTitle.trim()}
+                    >
+                      Log
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

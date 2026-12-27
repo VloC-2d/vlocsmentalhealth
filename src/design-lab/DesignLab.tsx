@@ -87,13 +87,10 @@ import { ProjectsBentoView } from './ProjectsBentoView'
 import { AppSidebar } from './AppSidebar'
 import { WhiteboardLab } from './WhiteboardLab'
 import { WeeklyTimeline } from './WeeklyTimeline'
-import heroHandsUrl from './assets/hero-hands.jpg'
-import heroOrbUrl from './assets/hero-orb.jpg'
-import { pickRandomPhrase } from './phrases'
+import { DashboardView } from './DashboardView'
 import './design-lab.css'
 
 export type SectionId = 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats'
-type ModuleId = Exclude<SectionId, 'home'>
 type PersonalView = 'root' | 'notes' | 'habits' | 'finances' | 'workouts' | 'projects'
 
 const EMPTY_TASKS: TasksFile = { tasks: [] }
@@ -129,14 +126,6 @@ const FALLBACK_SCHEDULE: ScheduleFile = {
 
 const WEEK_DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
 const CAL_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
-
-const DOCK_MODULES: ReadonlyArray<{ id: ModuleId; label: string }> = [
-  { id: 'study', label: 'Study' },
-  { id: 'planning', label: 'Planning' },
-  { id: 'personal', label: 'Personal' },
-  { id: 'practice', label: 'Practice' },
-  { id: 'stats', label: 'Stats' },
-]
 
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 }
 
@@ -467,7 +456,7 @@ function DesignLabInner({
   const [statsQuickView, setStatsQuickView] = useState<'checkin' | 'night' | null>(
     initialStatsView === 'checkin' || initialStatsView === 'night' ? initialStatsView : null,
   )
-  const [phrase, setPhrase] = useState<string>(() => pickRandomPhrase())
+  const [phrase, setPhrase] = useState<string>('Quiet rooms build louder futures.')
   const [heroVariant, setHeroVariant] = useState<'hands' | 'orb'>('hands')
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(true)
 
@@ -808,6 +797,7 @@ function DesignLabInner({
 
       if (section === 'home') {
         if (isInput) return
+        if (document.querySelector('[role="dialog"]')) return
         if (e.key === '1') openSection('study')
         else if (e.key === '2') openSection('planning')
         else if (e.key === '3') openSection('personal')
@@ -1973,8 +1963,6 @@ function DesignLabInner({
     })
   }
 
-  const dayProgressPct = Math.min(100, Math.max(0, (nowMinutes / 1440) * 100))
-
   /* ── Module Views (Study, Planning, Personal, Practice) ─────────────────────────────────── */
 
   const renderModuleContent = () => {
@@ -2998,6 +2986,32 @@ function DesignLabInner({
     )
   }
 
+  const handleOpenManualCheckin = useCallback((): void => {
+    setGlobalReminderMode('checkin')
+    setGlobalReminderOpen(true)
+  }, [])
+
+  const handleOpenPersonalSubView = useCallback(
+    (view: 'habits' | 'finances' | 'workouts' | 'notes'): void => {
+      setStudyInSubview(false)
+      setSection('personal')
+      setPersonalView(view)
+      const targetHash = '#/personal'
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash
+      }
+    },
+    [],
+  )
+
+  const handleOpenPractice = useCallback(
+    (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard'): void => {
+      if (tab) setPracticeTab(tab)
+      openSection('practice')
+    },
+    [openSection],
+  )
+
   return (
     <div className="dlab-root">
       <div
@@ -3019,75 +3033,41 @@ function DesignLabInner({
 
         <main className="dlab-main">
           {section === 'home' ? (
-            <div className="dlab-home">
-              <section className="dlab-hero">
-                <div className="dlab-hero__copy">
-                  <h1 className="dlab-hero-phrase">{phrase}</h1>
-                </div>
-                <div className="dlab-hero__art" aria-hidden="true">
-                  <img
-                    src={heroVariant === 'hands' ? heroHandsUrl : heroOrbUrl}
-                    alt=""
-                    className={`dlab-hero-img${heroVariant === 'orb' ? ' is-orb' : ' is-hands'}`}
-                  />
-                </div>
-                <div className="dlab-hero-art-switch" role="group" aria-label="Quote and artwork">
-                  <button
-                    type="button"
-                    className="dlab-art-toggle"
-                    onClick={() => setPhrase((prev) => pickRandomPhrase(prev))}
-                    aria-label="Cycle quote"
-                    title="New phrase"
-                  >
-                    ↻
-                  </button>
-                  <span className="dlab-art-sep" aria-hidden="true">
-                    |
-                  </span>
-                  <button
-                    type="button"
-                    className={`dlab-art-toggle${heroVariant === 'hands' ? ' is-active' : ''}`}
-                    onClick={() => setHeroVariant('hands')}
-                  >
-                    I
-                  </button>
-                  <span className="dlab-art-sep" aria-hidden="true">
-                    |
-                  </span>
-                  <button
-                    type="button"
-                    className={`dlab-art-toggle${heroVariant === 'orb' ? ' is-active' : ''}`}
-                    onClick={() => setHeroVariant('orb')}
-                  >
-                    II
-                  </button>
-                </div>
-              </section>
-
-              <div className="dlab-day-hairline" aria-hidden="true">
-                <div
-                  className="dlab-day-hairline__fill"
-                  style={{ width: `${dayProgressPct.toFixed(2)}%` }}
-                />
-              </div>
-
-              <nav className="dlab-home-pillars" aria-label="Modules">
-                {DOCK_MODULES.map((mod) => (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    className="dlab-pillar-link"
-                    onClick={() => openSection(mod.id)}
-                  >
-                    <span className="dlab-pillar-label">{mod.label}</span>
-                  </button>
-                ))}
-              </nav>
-
-              <p className="dlab-home-whisper">1–5 to open · esc to return</p>
-
-              <div className="dlab-home-breath" aria-hidden="true" />
-            </div>
+            <DashboardView
+              gamification={gamification}
+              tasksFile={tasksFile}
+              scheduleFile={scheduleFile}
+              calendarFile={calendarFile}
+              habitsFile={habitsFile}
+              financesFile={financesFile}
+              workoutsFile={workoutsFile}
+              quickNotes={quickNotes}
+              learningProgress={learningProgress}
+              liveTypingProgress={liveTypingProgress}
+              curriculum={curriculum}
+              nextLesson={nextLesson}
+              now={now}
+              today={today}
+              weekKey={weekKey}
+              todayWeekday={todayWeekday}
+              taskSubjectOptions={taskSubjectOptions}
+              heroVariant={heroVariant}
+              setHeroVariant={setHeroVariant}
+              phrase={phrase}
+              setPhrase={setPhrase}
+              openSection={openSection}
+              openStatsSubView={openStatsSubView}
+              onOpenPersonalSubView={handleOpenPersonalSubView}
+              onOpenPractice={handleOpenPractice}
+              onOpenCheckin={handleOpenManualCheckin}
+              onAddTask={handleAddTask}
+              onToggleTask={handleToggleTask}
+              onAddEvent={handleAddEvent}
+              onAddFinance={handleAddFinance}
+              onAddSession={handleAddSession}
+              onToggleHabit={handleToggleHabit}
+              showSyncToast={showSyncToast}
+            />
           ) : (
             <div className="dlab-module-shell">
               {!(

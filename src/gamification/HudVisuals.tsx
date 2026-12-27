@@ -74,9 +74,18 @@ const HUD_ANIMATION_CSS = `
   display: grid;
   grid-template-columns: minmax(0, 62%) minmax(0, 38%);
   width: 100%;
-  background: #0A0A0E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 2px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card, 18px);
+}
+
+.hud-monolith-hero.is-compact {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  align-items: center;
+  gap: 16px;
 }
 
 .hud-monolith-rank {
@@ -85,8 +94,15 @@ const HUD_ANIMATION_CSS = `
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 1px solid var(--border-subtle);
   gap: 12px;
+}
+
+.hud-monolith-rank.is-compact {
+  border-left: none;
+  padding: 8px 4px;
+  gap: 8px;
+  min-width: 104px;
 }
 
 .hud-radar-pane {
@@ -220,6 +236,8 @@ export interface PlayerHexagonRadarProps {
   rank?: PlayerRank
   index?: number
   locked?: boolean
+  compact?: boolean
+  streak?: number
 }
 
 const RADAR_AXIS_DISPLAY_LABELS: Record<RadarAxisKey, string> = {
@@ -372,6 +390,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
   rank: rankProp,
   index: indexProp,
   locked = false,
+  compact = false,
+  streak,
 }) => {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const radarGradId = `hud-radar-grad-${uid}`
@@ -505,9 +525,9 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
         style={{
           position: 'absolute',
           zIndex: 14,
-          background: '#0A0A0E',
-          border: '1px solid rgba(168, 85, 247, 0.55)',
-          borderRadius: '2px',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--accent)',
+          borderRadius: 'var(--radius-control, 10px)',
           padding: '7px 10px',
           minWidth: '144px',
           maxWidth: '204px',
@@ -526,7 +546,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
         >
           <span
             style={{
-              color: '#F4F4F6',
+              color: 'var(--text-primary)',
               fontSize: '11px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
@@ -536,7 +556,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
           </span>
           <span
             style={{
-              color: '#C084FC',
+              color: 'var(--accent)',
               fontSize: '11px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
@@ -558,7 +578,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
         >
           <span
             style={{
-              color: '#9CA3AF',
+              color: 'var(--text-secondary)',
               fontSize: '10px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -578,9 +598,10 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#A855F7',
-              fontFamily: HUD_MONO,
+              color: 'var(--accent)',
+              fontFamily: 'var(--font-sans)',
               fontSize: '10px',
+              fontWeight: 600,
               padding: 0,
               cursor: 'pointer',
               whiteSpace: 'nowrap',
@@ -595,12 +616,16 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
   }
 
   return (
-    <div className="hud-monolith-hero" style={{ fontFamily: HUD_MONO }}>
+    <div
+      className={`hud-monolith-hero${compact ? ' is-compact' : ''}`}
+      style={{ fontFamily: 'var(--font-sans)' }}
+    >
       <HudAnimationsStyle />
 
       {/* Left (~62%): 6-Axis Hexagon Radar */}
       <div
         className="hud-radar-pane"
+        style={compact ? { padding: 0 } : undefined}
         onMouseLeave={() => setHoveredKey(null)}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -608,26 +633,32 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
           }
         }}
       >
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: '10px',
-            right: '12px',
-            pointerEvents: 'none',
-            fontSize: '9px',
-            fontFamily: HUD_MONO,
-            color: '#9CA3AF',
-            letterSpacing: '0.07em',
-            lineHeight: 1,
-          }}
-        >
-          ┄ 30D · ■ LIVE
-        </div>
+        {!compact && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: '10px',
+              right: '12px',
+              pointerEvents: 'none',
+              fontSize: '9px',
+              fontFamily: 'var(--font-sans)',
+              color: 'var(--text-secondary)',
+              letterSpacing: '0.07em',
+              lineHeight: 1,
+            }}
+          >
+            ┄ 30D · ■ LIVE
+          </div>
+        )}
 
-        <div className="hud-radar-canvas-wrap">
+        <div
+          className="hud-radar-canvas-wrap"
+          style={compact ? { maxWidth: '216px' } : undefined}
+        >
           <svg
             className="hud-radar-svg"
+            style={compact ? { maxHeight: '198px' } : undefined}
             viewBox={`0 0 ${RADAR_VIEW_W} ${RADAR_VIEW_H}`}
             role="img"
             aria-label="Six-axis player performance radar comparing live status against 30-day ghost baseline"
@@ -635,8 +666,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
             <title>Player 6-Axis Performance Radar</title>
             <defs>
               <linearGradient id={radarGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#A855F7" stopOpacity="0.28" />
-                <stop offset="100%" stopColor="#A855F7" stopOpacity="0.07" />
+                <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.06" />
               </linearGradient>
             </defs>
 
@@ -651,8 +682,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
                   key={ringRatio}
                   points={ringPts}
                   fill="none"
-                  stroke="rgba(255, 255, 255, 0.08)"
-                  strokeWidth="1"
+                  stroke="var(--border-subtle)"
+                  strokeWidth="1.15"
                 />
               )
             })}
@@ -667,8 +698,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
                   y1={RADAR_CENTER_Y}
                   x2={outer.x.toFixed(1)}
                   y2={outer.y.toFixed(1)}
-                  stroke="rgba(255, 255, 255, 0.08)"
-                  strokeWidth="1"
+                  stroke="var(--border-subtle)"
+                  strokeWidth="1.1"
                 />
               )
             })}
@@ -677,8 +708,9 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
             {ghostPoints.length === 6 && (
               <polygon
                 points={ghostPolygonStr}
-                fill="rgba(255, 255, 255, 0.03)"
-                stroke="#9CA3AF"
+                fill="var(--bg-subtle)"
+                fillOpacity="0.35"
+                stroke="var(--text-secondary)"
                 strokeOpacity="0.45"
                 strokeWidth="1.2"
                 strokeDasharray="4 4"
@@ -693,8 +725,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
                 className="hud-radar-live-poly"
                 points={livePolygonStr}
                 fill={`url(#${radarGradId})`}
-                stroke="#A855F7"
-                strokeWidth="1.75"
+                stroke="var(--accent)"
+                strokeWidth="1.8"
                 strokeLinejoin="round"
                 style={{ transition: 'points 260ms ease' }}
               />
@@ -709,7 +741,11 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
               const isHovered = hoveredKey === axis.key
               const isActive = isHovered || activeAxis?.key === axis.key
               const displayLabel = RADAR_AXIS_DISPLAY_LABELS[axis.key] ?? axis.label
-              const iconColor = isHovered ? '#F4F4F6' : isActive ? '#C084FC' : '#9CA3AF'
+              const iconColor = isHovered
+                ? 'var(--text-primary)'
+                : isActive
+                  ? 'var(--accent)'
+                  : 'var(--text-secondary)'
 
               return (
                 <g
@@ -740,7 +776,7 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
                       cy={pt.y}
                       r="8.5"
                       fill="none"
-                      stroke="#A855F7"
+                      stroke="var(--accent)"
                       className="hud-vertex-pulse"
                       style={{ transition: 'cx 260ms ease, cy 260ms ease' }}
                     />
@@ -751,16 +787,17 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
                     cx={pt.x}
                     cy={pt.y}
                     r={isHovered ? 6 : 4.5}
-                    fill="rgba(168, 85, 247, 0.24)"
+                    fill="var(--accent)"
+                    fillOpacity="0.22"
                     style={{ transition: 'all 220ms ease' }}
                   />
                   <circle
                     cx={pt.x}
                     cy={pt.y}
                     r={isHovered ? 3.8 : 3}
-                    fill={isHovered ? '#C084FC' : '#A855F7'}
-                    stroke="#0A0A0E"
-                    strokeWidth="1"
+                    fill="var(--accent)"
+                    stroke="var(--bg-surface)"
+                    strokeWidth="1.2"
                     style={{ transition: 'all 220ms ease' }}
                   />
                   <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
@@ -771,8 +808,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
                       cx="0"
                       cy="0"
                       r="14"
-                      fill={isHovered ? 'rgba(168, 85, 247, 0.14)' : 'transparent'}
-                      stroke={isHovered ? 'rgba(192, 132, 252, 0.5)' : 'transparent'}
+                      fill={isHovered ? 'var(--bg-subtle)' : 'transparent'}
+                      stroke={isHovered ? 'var(--accent)' : 'transparent'}
                       strokeWidth="1"
                     />
                     <AxisVertexIcon axisKey={axis.key} color={iconColor} />
@@ -787,19 +824,19 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
         </div>
       </div>
 
-      {/* Right (~38%): A1 — MONOLITH Rank Block */}
-      <div className="hud-monolith-rank">
+      {/* Right (~38%): Rank Block */}
+      <div className={`hud-monolith-rank${compact ? ' is-compact' : ''}`}>
         <div
           style={{
             position: 'relative',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: '108px',
-            height: '108px',
+            width: compact ? '84px' : '108px',
+            height: compact ? '84px' : '108px',
           }}
         >
-          {/* Thin #A855F7 violet corner brackets */}
+          {/* Thin accent corner brackets */}
           <svg
             aria-hidden="true"
             viewBox="0 0 108 108"
@@ -814,8 +851,8 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
             <path
               d="M 1 18 L 1 1 L 18 1 M 90 1 L 107 1 L 107 18 M 1 90 L 1 107 L 18 107 M 90 107 L 107 107 L 107 90"
               fill="none"
-              stroke="#A855F7"
-              strokeWidth="1.35"
+              stroke="var(--accent)"
+              strokeWidth="1.4"
             />
           </svg>
 
@@ -823,9 +860,9 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
             aria-label={`Player Rank ${resolvedRank}`}
             style={{
               fontFamily: HUD_SERIF,
-              fontSize: '86px',
+              fontSize: compact ? '68px' : '86px',
               lineHeight: 0.88,
-              color: '#F4F4F6',
+              color: 'var(--text-primary)',
               fontWeight: 400,
               userSelect: 'none',
             }}
@@ -839,31 +876,59 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: '3px',
+            gap: '4px',
           }}
         >
           <span
             style={{
-              fontSize: '24px',
+              fontSize: compact ? '21px' : '24px',
               fontWeight: 600,
               lineHeight: 1.1,
               letterSpacing: '-0.02em',
-              color: '#F4F4F6',
+              color: 'var(--text-primary)',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
             {animatedIndex.toFixed(1)}
           </span>
-          <span
-            style={{
-              fontSize: '10px',
-              letterSpacing: '0.16em',
-              textTransform: 'uppercase',
-              color: '#9CA3AF',
-            }}
-          >
-            INDEX
-          </span>
+          {!compact && (
+            <span
+              style={{
+                fontSize: '10px',
+                letterSpacing: '0.14em',
+                textTransform: 'uppercase',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              INDEX
+            </span>
+          )}
+          {compact && typeof streak === 'number' && (
+            <span
+              aria-label={`Daily streak: ${streak} days`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 8px',
+                borderRadius: '999px',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+                color: streak > 0 ? 'var(--accent)' : 'var(--text-secondary)',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              <svg viewBox="0 0 20 22" width="12" height="13" aria-hidden="true">
+                <path
+                  d="M10.4 1.5C10.4 1.5 14.8 5.2 14.8 9.4C14.8 10.6 14.3 11.7 13.5 12.4C14.2 11.4 14.3 10.1 13.7 9.1C15.9 10.5 17 12.7 17 14.9C17 18.4 13.9 20.8 10 20.8C6.1 20.8 3 18.4 3 14.8C3 11.6 5.2 9.1 7.2 7.2C8.8 5.6 10 3.7 10.4 1.5Z"
+                  fill={streak > 0 ? 'var(--accent)' : 'var(--text-secondary)'}
+                />
+              </svg>
+              <span>{`${streak}d`}</span>
+            </span>
+          )}
         </div>
 
         {locked && (
@@ -872,12 +937,12 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
               marginTop: '2px',
               padding: '3px 9px',
               background: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.45)',
-              borderRadius: '2px',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              borderRadius: 'var(--radius-sm, 6px)',
               color: '#EF4444',
               fontSize: '10px',
               fontWeight: 600,
-              letterSpacing: '0.1em',
+              letterSpacing: '0.08em',
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
             }}
@@ -905,6 +970,7 @@ export interface QuotaRingGaugeProps {
   sundayCountdown?: string
   isDebtor?: boolean
   pulseKey?: number
+  compact?: boolean
 }
 
 const RING_RADIUS = 60
@@ -918,6 +984,7 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
   rolloverCap,
   hoursToClose = 48,
   isDebtor = false,
+  compact = false,
 }) => {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const ringGradId = `hud-quota-ring-grad-${uid}`
@@ -951,75 +1018,80 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '12px',
-        background: '#0A0A0E',
-        border: `1px solid ${isDangerPulse ? 'rgba(239, 68, 68, 0.45)' : 'rgba(255, 255, 255, 0.08)'}`,
-        borderRadius: '2px',
-        fontFamily: HUD_MONO,
+        padding: compact ? '0' : '12px',
+        background: compact ? 'transparent' : 'var(--bg-surface)',
+        border: compact
+          ? 'none'
+          : `1px solid ${isDangerPulse ? 'rgba(239, 68, 68, 0.45)' : 'var(--border-subtle)'}`,
+        borderRadius: compact ? '0' : 'var(--radius-card, 18px)',
+        fontFamily: 'var(--font-sans)',
       }}
     >
       <HudAnimationsStyle />
 
-      {/* Top-right (i) Rollover Cap accessible tooltip */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '8px',
-          right: '8px',
-          zIndex: 8,
-        }}
-      >
-        <button
-          type="button"
-          className="hud-info-btn"
-          title={rolloverText}
-          aria-label={rolloverText}
-          aria-expanded={showRolloverInfo}
-          onClick={() => setShowRolloverInfo((prev) => !prev)}
-          onMouseEnter={() => setShowRolloverInfo(true)}
-          onMouseLeave={() => setShowRolloverInfo(false)}
-          onFocus={() => setShowRolloverInfo(true)}
-          onBlur={() => setShowRolloverInfo(false)}
+      {/* Top-right (i) Rollover Cap accessible tooltip (omitted in compact mode) */}
+      {!compact && (
+        <div
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '22px',
-            height: '22px',
-            padding: 0,
-            background: '#000000',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '2px',
-            color: showRolloverInfo ? '#C084FC' : '#9CA3AF',
-            fontFamily: HUD_MONO,
-            fontSize: '11px',
-            cursor: 'pointer',
+            position: 'absolute',
+            top: '8px',
+            right: '8px',
+            zIndex: 8,
           }}
         >
-          i
-        </button>
-
-        {showRolloverInfo && (
-          <div
-            role="tooltip"
+          <button
+            type="button"
+            className="hud-info-btn"
+            title={rolloverText}
+            aria-label={rolloverText}
+            aria-expanded={showRolloverInfo}
+            onClick={() => setShowRolloverInfo((prev) => !prev)}
+            onMouseEnter={() => setShowRolloverInfo(true)}
+            onMouseLeave={() => setShowRolloverInfo(false)}
+            onFocus={() => setShowRolloverInfo(true)}
+            onBlur={() => setShowRolloverInfo(false)}
             style={{
-              position: 'absolute',
-              right: 0,
-              top: 'calc(100% + 4px)',
-              whiteSpace: 'nowrap',
-              padding: '5px 8px',
-              background: '#0A0A0E',
-              border: '1px solid rgba(168, 85, 247, 0.5)',
-              borderRadius: '2px',
-              color: '#F4F4F6',
-              fontSize: '10.5px',
-              letterSpacing: '0.04em',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '22px',
+              height: '22px',
+              padding: 0,
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-sm, 6px)',
+              color: showRolloverInfo ? 'var(--accent)' : 'var(--text-secondary)',
+              fontFamily: 'var(--font-sans)',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
             }}
           >
-            {rolloverText}
-          </div>
-        )}
-      </div>
+            i
+          </button>
+
+          {showRolloverInfo && (
+            <div
+              role="tooltip"
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 'calc(100% + 4px)',
+                whiteSpace: 'nowrap',
+                padding: '5px 8px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--accent)',
+                borderRadius: 'var(--radius-sm, 6px)',
+                color: 'var(--text-primary)',
+                fontSize: '10.5px',
+                letterSpacing: '0.02em',
+              }}
+            >
+              {rolloverText}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Circular SVG Ring */}
       <svg
@@ -1028,15 +1100,15 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
         aria-label={`Weekly quota ring: ${creditsBalance} liquid credits and ${collateral} frozen credits out of ${weeklyQuota} credits`}
         style={{
           display: 'block',
-          width: '154px',
-          height: '154px',
+          width: compact ? '132px' : '154px',
+          height: compact ? '132px' : '154px',
         }}
       >
-        <title>{`Quota: ${creditsBalance} / ${weeklyQuota} CR`}</title>
+        <title>{`${creditsBalance} / ${weeklyQuota} cr`}</title>
         <defs>
           <linearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#A855F7" />
-            <stop offset="100%" stopColor="#C084FC" />
+            <stop offset="0%" stopColor="var(--accent)" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.82" />
           </linearGradient>
         </defs>
 
@@ -1046,8 +1118,16 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
           cy="80"
           r={RING_RADIUS}
           fill="none"
-          stroke="rgba(255, 255, 255, 0.08)"
+          stroke="var(--bg-subtle)"
           strokeWidth="10"
+        />
+        <circle
+          cx="80"
+          cy="80"
+          r={RING_RADIUS}
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeWidth="1"
         />
 
         {/* Danger pulse ring when <24h & uncovered or debtor */}
@@ -1073,7 +1153,7 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
               fill="none"
               stroke={`url(#${ringGradId})`}
               strokeWidth="10"
-              strokeLinecap="butt"
+              strokeLinecap="round"
               strokeDasharray={`${liquidArcLen.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`}
               strokeDashoffset="0"
               style={{ transition: 'stroke-dasharray 300ms ease' }}
@@ -1102,10 +1182,10 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
           x="80"
           y="78"
           textAnchor="middle"
-          fill={creditsBalance < 0 ? '#EF4444' : '#F4F4F6'}
-          fontSize="26"
+          fill={creditsBalance < 0 ? '#EF4444' : 'var(--text-primary)'}
+          fontSize={compact ? '25' : '26'}
           fontWeight="600"
-          fontFamily={HUD_MONO}
+          fontFamily="var(--font-sans)"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
           {creditsBalance}
@@ -1114,12 +1194,12 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
           x="80"
           y="98"
           textAnchor="middle"
-          fill="#9CA3AF"
-          fontSize="10.5"
-          fontFamily={HUD_MONO}
-          letterSpacing="0.08em"
+          fill="var(--text-secondary)"
+          fontSize="11"
+          fontFamily="var(--font-sans)"
+          style={{ fontVariantNumeric: 'tabular-nums' }}
         >
-          {`/ ${weeklyQuota} CR`}
+          {`/ ${weeklyQuota} cr`}
         </text>
       </svg>
     </div>
@@ -1174,7 +1254,7 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
 
   const tone =
     clampedValue >= 70
-      ? { fill: '#A855F7', stroke: '#C084FC', text: '#C084FC' }
+      ? { fill: 'var(--accent)', stroke: 'var(--accent)', text: 'var(--accent)' }
       : clampedValue >= 40
         ? { fill: '#F59E0B', stroke: '#F59E0B', text: '#F59E0B' }
         : { fill: '#EF4444', stroke: '#EF4444', text: '#EF4444' }
@@ -1191,7 +1271,7 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
         flexDirection: 'column',
         gap: '6px',
         width: '100%',
-        fontFamily: HUD_MONO,
+        fontFamily: 'var(--font-sans)',
       }}
     >
       <HudAnimationsStyle />
@@ -1202,12 +1282,11 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
-          fontSize: '11px',
-          letterSpacing: '0.07em',
-          textTransform: 'uppercase',
+          fontSize: '12.5px',
+          fontWeight: 500,
         }}
       >
-        <span style={{ color: '#9CA3AF' }}>{label}</span>
+        <span style={{ color: 'var(--text-primary)' }}>{label}</span>
         <span style={{ color: tone.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
           {`${clampedValue}%`}
         </span>
@@ -1217,11 +1296,11 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: `repeat(${totalSegments}, minmax(0, 1fr))`,
-          gap: '2px',
-          padding: '3px',
-          background: '#0A0A0E',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '2px',
+          gap: '3px',
+          padding: '4px',
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-sm, 8px)',
         }}
       >
         {Array.from({ length: totalSegments }, (_, idx) => {
@@ -1235,10 +1314,10 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
                 isLeading ? 'hud-seg-enter hud-seg-lead' : isLit ? 'hud-seg-enter' : undefined
               }
               style={{
-                height: '12px',
+                height: '10px',
                 borderRadius: '2px',
-                background: isLit ? tone.fill : 'rgba(255, 255, 255, 0.04)',
-                border: `1px solid ${isLit ? tone.stroke : 'rgba(255, 255, 255, 0.05)'}`,
+                background: isLit ? tone.fill : 'transparent',
+                border: `1px solid ${isLit ? tone.stroke : 'var(--border-subtle)'}`,
                 animationDelay: isLit ? `${idx * 18}ms` : undefined,
                 transition: 'background-color 180ms ease, border-color 180ms ease',
               }}
