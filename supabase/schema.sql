@@ -23,7 +23,8 @@ create table if not exists public.user_documents (
       'pau-exercises',
       'dihedral-scenes',
       'study-notes',
-      'custom-olympiads'
+      'custom-olympiads',
+      'electronics-course'
     )
   ),
   kind text not null check (kind in ('json', 'text')),
@@ -56,7 +57,8 @@ alter table public.user_documents
       'pau-exercises',
       'dihedral-scenes',
       'study-notes',
-      'custom-olympiads'
+      'custom-olympiads',
+      'electronics-course'
     )
   );
 

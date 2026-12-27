@@ -70,6 +70,7 @@ import { useGamification } from '../gamification/useGamification'
 import { SystemHub, type StatsTab } from '../gamification/SystemHub'
 import type { StatsSubView } from '../routes'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
+import type { ElectronicsCourseFile } from './electronics/types'
 import { TypingPractice } from './typing/TypingPractice'
 import { ZetamacPractice } from './ZetamacPractice'
 import { TimedPracticeView } from './TimedPracticeView'
@@ -92,6 +93,16 @@ const EMPTY_FINANCES: FinancesFile = { currency: 'EUR', transactions: [] }
 const EMPTY_WISHLIST: WishlistFile = { items: [] }
 const EMPTY_WORKOUTS: WorkoutsFile = { splits: [], sessions: [] }
 const EMPTY_PROJECTS: ProjectsFile = { projects: [] }
+const EMPTY_ELECTRONICS_COURSE: ElectronicsCourseFile = {
+  completedLessonIds: [],
+  completedBenchIds: [],
+  streak: { count: 0, lastDate: null },
+  ownedItemIds: [],
+  customBoxItems: [],
+  journalEntries: [],
+  importedUnits: [],
+  safetyCheckedByBench: {},
+}
 const EMPTY_TYPING: TypingProgressFile = {
   keyStats: {},
   sessions: [],
@@ -349,6 +360,11 @@ function DesignLabInner({
   const customOlympiadsFile = useDiskFile<CustomOlympiadsFile>('custom-olympiads', 'json', {
     olympiads: [],
   })
+  const electronicsCourseFile = useDiskFile<ElectronicsCourseFile>(
+    'electronics-course',
+    'json',
+    EMPTY_ELECTRONICS_COURSE,
+  )
   const [sessionTypingUpdates, setSessionTypingUpdates] = useState<TypingSessionRecord[]>([])
   const liveTypingProgress = useMemo<TypingProgressFile>(() => {
     if (sessionTypingUpdates.length === 0) return typingFile.data
@@ -1832,6 +1848,8 @@ function DesignLabInner({
           customOlympiadsFile={customOlympiadsFile.data}
           onUpdateCustomOlympiads={customOlympiadsFile.update}
           classSubjectsList={scheduleSubjectOptions}
+          electronicsCourseFile={electronicsCourseFile.data}
+          onUpdateElectronicsCourse={electronicsCourseFile.update}
         />
       )
     }

@@ -28,14 +28,27 @@ import { PauExercisesPanel } from './pau/PauExercisesPanel'
 import { hasLabTab, pauSubjectToAcademicSlug, resolvePauSubjectKey } from './pau/pauHelpers'
 import { DihedralLabView } from './dihedral/DihedralLabView'
 import { PhysicsLabView } from './physics-lab/PhysicsLabView'
+import { BASE_ELECTRONICS_UNITS } from './electronics/curriculum'
+import { ElectronicsCourseView } from './electronics/ElectronicsCourseView'
+import type { ElectronicsCourseFile } from './electronics/types'
 import './study-hub.css'
 
 const EMPTY_PAU_EXERCISES: PauExercisesFile = { exercises: [] }
 const EMPTY_STUDY_NOTES: StudyNotesFile = { notes: [] }
+const EMPTY_ELECTRONICS_COURSE: ElectronicsCourseFile = {
+  completedLessonIds: [],
+  completedBenchIds: [],
+  streak: { count: 0, lastDate: null },
+  ownedItemIds: [],
+  customBoxItems: [],
+  journalEntries: [],
+  importedUnits: [],
+  safetyCheckedByBench: {},
+}
 
 export type StudyView = 'root' | 'ioai' | 'class' | 'notes' | 'independent'
 type IoaiViewMode = 'order' | 'track' | 'reviews' | 'errors'
-type IndependentSpaceId = 'reading' | 'languages' | 'custom'
+type IndependentSpaceId = 'electronics' | 'reading' | 'languages' | 'custom'
 
 export interface ClassSubjectInfo {
   name: string
@@ -66,6 +79,8 @@ interface StudyHubViewsProps {
   customOlympiadsFile?: CustomOlympiadsFile
   onUpdateCustomOlympiads?: (updater: (prev: CustomOlympiadsFile) => CustomOlympiadsFile) => void
   classSubjectsList?: string[]
+  electronicsCourseFile?: ElectronicsCourseFile
+  onUpdateElectronicsCourse?: (updater: (prev: ElectronicsCourseFile) => ElectronicsCourseFile) => void
 }
 
 interface IoaiPhaseDef {
@@ -705,9 +720,49 @@ function ClassSubjectDetail({
   )
 }
 
-function IndependentSpacesGrid() {
+function IndependentSpacesGrid({
+  electronicsCourse,
+  onOpenElectronics,
+}: {
+  electronicsCourse: ElectronicsCourseFile
+  onOpenElectronics: () => void
+}) {
+  const world1Lessons = useMemo(() => {
+    const allUnits = [...BASE_ELECTRONICS_UNITS, ...(electronicsCourse.importedUnits ?? [])]
+    return allUnits.filter((u) => u.world === 1).flatMap((u) => u.lessons)
+  }, [electronicsCourse.importedUnits])
+  const completedSet = useMemo(
+    () => new Set(electronicsCourse.completedLessonIds ?? []),
+    [electronicsCourse.completedLessonIds],
+  )
+  const w1Done = world1Lessons.filter((l) => completedSet.has(l.id)).length
+  const w1Total = Math.max(12, world1Lessons.length)
+  const streakCount = electronicsCourse.streak?.count ?? 0
+
   return (
     <div className="study-independent-grid">
+      <button
+        type="button"
+        className="study-independent-card study-independent-card--clickable"
+        onClick={onOpenElectronics}
+        style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}
+      >
+        <div className="study-independent-card__head">
+          <h2 className="study-independent-card__title">Electronics</h2>
+          <span className="study-pillar-card__badge">Interactive course</span>
+        </div>
+        <p className="study-independent-card__desc">
+          Learn circuits from scratch with live breadboard widgets, color-code challenges,
+          glossaries, and real bench practices.
+        </p>
+        <div className="study-independent-card__meta">
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {w1Done} / {w1Total} lessons
+          </span>
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>⚡ {streakCount}d streak</span>
+        </div>
+      </button>
+
       {INDEPENDENT_SPACES.map((space) => (
         <article key={space.id} className="study-independent-card">
           <div className="study-independent-card__head">
@@ -750,6 +805,8 @@ export function StudyHubViews({
   customOlympiadsFile,
   onUpdateCustomOlympiads,
   classSubjectsList,
+  electronicsCourseFile,
+  onUpdateElectronicsCourse,
 }: StudyHubViewsProps) {
   const [view, setView] = useState<StudyView>(() => (initialLessonId ? 'ioai' : initialView))
   const [openLessonId, setOpenLessonId] = useState<string | null>(initialLessonId)
@@ -758,6 +815,8 @@ export function StudyHubViews({
   const [ioaiSearch, setIoaiSearch] = useState('')
   const [selectedClassSubject, setSelectedClassSubject] = useState<string | null>(null)
   const [selectedClassSubTab, setSelectedClassSubTab] = useState<'lab' | 'pau' | 'notes'>('pau')
+  const [selectedIndependentSpace, setSelectedIndependentSpace] =
+    useState<IndependentSpaceId | null>(null)
 
   // Per-subject notes (dual local file / cloud document).
   const subjectNotesFile = useDiskFile<SubjectNotesFile>('subject-notes', 'json', { notes: {} })
@@ -1766,14 +1825,31 @@ export function StudyHubViews({
   /* ── Drill View: Independent (3 Self-Study Spaces) ──────────────────────────────────────── */
 
   if (view === 'independent') {
+    if (selectedIndependentSpace === 'electronics') {
+      return (
+        <section className="dlab-module-page study-hub">
+          <ElectronicsCourseView
+            courseFile={electronicsCourseFile ?? EMPTY_ELECTRONICS_COURSE}
+            onUpdateCourse={onUpdateElectronicsCourse ?? (() => {})}
+            onBack={() => setSelectedIndependentSpace(null)}
+          />
+        </section>
+      )
+    }
     return (
       <section className="dlab-module-page study-hub">
         <StudyHeader
           activeView="independent"
           subtitle={studyHeaderSubtitle}
-          onSelectView={handleSelectStudyTab}
+          onSelectView={(nextView) => {
+            setSelectedIndependentSpace(null)
+            handleSelectStudyTab(nextView)
+          }}
         />
-        <IndependentSpacesGrid />
+        <IndependentSpacesGrid
+          electronicsCourse={electronicsCourseFile ?? EMPTY_ELECTRONICS_COURSE}
+          onOpenElectronics={() => setSelectedIndependentSpace('electronics')}
+        />
       </section>
     )
   }

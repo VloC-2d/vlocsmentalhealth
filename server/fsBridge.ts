@@ -80,6 +80,7 @@ const FILES: Record<string, { rel: string; kind: FileKind }> = {
   'dihedral-scenes': { rel: 'study/dihedral-scenes.json', kind: 'json' },
   'study-notes': { rel: 'study/notes.json', kind: 'json' },
   'custom-olympiads': { rel: 'study/custom-olympiads.json', kind: 'json' },
+  'electronics-course': { rel: 'study/electronics-course.json', kind: 'json' },
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024

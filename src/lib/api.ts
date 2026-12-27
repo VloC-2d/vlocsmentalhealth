@@ -25,6 +25,7 @@ export type FileKey =
   | 'dihedral-scenes'
   | 'study-notes'
   | 'custom-olympiads'
+  | 'electronics-course'
 
 export type FileKind = 'json' | 'text'
 

@@ -547,6 +547,8 @@ export interface PauExercisesFile {
 
 export type { DihedralScene, DihedralScenesFile } from './design-lab/dihedral/types'
 
+export type { ElectronicsCourseFile } from './design-lab/electronics/types'
+
 export type StudyNoteStatus = 'pending' | 'completed' | 'archived'
 export type StudyNoteOutputType = 'content' | 'ideas' | 'resources'
 export type StudyNoteIdeaType = 'thesis' | 'synthesis' | 'explanation'

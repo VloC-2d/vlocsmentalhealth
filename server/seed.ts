@@ -85,6 +85,16 @@ export const SEED_FILES: Record<string, string> = {
   }),
   'study/notes.json': json({ notes: [] }),
   'study/custom-olympiads.json': json({ olympiads: [] }),
+  'study/electronics-course.json': json({
+    completedLessonIds: [],
+    completedBenchIds: [],
+    streak: { count: 0, lastDate: null },
+    ownedItemIds: [],
+    customBoxItems: [],
+    journalEntries: [],
+    importedUnits: [],
+    safetyCheckedByBench: {},
+  }),
 }
 
 export const SEED_DIRS = [

@@ -3,6 +3,7 @@ import type {
   CalendarFile,
   CustomOlympiadsFile,
   DihedralScenesFile,
+  ElectronicsCourseFile,
   FinancesFile,
   HabitsFile,
   LearningProgressFile,
@@ -126,6 +127,17 @@ function createInitialValue(key: FileKey): unknown {
       return { notes: [] } satisfies StudyNotesFile
     case 'custom-olympiads':
       return { olympiads: [] } satisfies CustomOlympiadsFile
+    case 'electronics-course':
+      return {
+        completedLessonIds: [],
+        completedBenchIds: [],
+        streak: { count: 0, lastDate: null },
+        ownedItemIds: [],
+        customBoxItems: [],
+        journalEntries: [],
+        importedUnits: [],
+        safetyCheckedByBench: {},
+      } satisfies ElectronicsCourseFile
   }
 }
 
