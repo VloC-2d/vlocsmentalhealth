@@ -10,6 +10,7 @@ import type { AcademicSubject, ExamRecord } from '../gamification/types'
 import { addDays, fromISODate, minutesOf, startOfWeek, toISODate } from '../lib/dates'
 import type { CalendarEvent, Task, TaskDraft, TaskType } from '../types'
 import { TaskComposer } from './BentoWidgets'
+import './planning.css'
 
 const HOUR_START = 8
 const HOUR_END = 22 // exclusive
@@ -233,7 +234,7 @@ export function WeeklyTimeline({
   const rangeLabel = `${RANGE_FMT.format(weekCursor)} – ${RANGE_FMT.format(days[6] ?? weekCursor)}`
 
   return (
-    <div className="dlab-week">
+    <div className="dlab-week dlab-week--dual">
       <div className="dlab-week__head">
         <div className="dlab-week__title">
           <h2 className="dlab-surface-card__title">Week</h2>
@@ -581,7 +582,7 @@ export function WeeklyTimeline({
         <>
           <div className="dlab-popup-backdrop" onPointerDown={() => setEditTask(null)} />
           <div
-            className="dlab-popup"
+            className="dlab-popup dlab-popup--dual"
             style={{ left: editAnchor.left, top: editAnchor.top }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setEditTask(null)

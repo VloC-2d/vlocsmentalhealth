@@ -503,7 +503,7 @@ export function AcademicPanel({
                       {subject.name}
                     </span>
                     {subject.isBoss && (
-                      <span className="stats-pill stats-pill--warn">BOSS</span>
+                      <span className="stats-pill stats-pill--warn">Boss</span>
                     )}
                   </div>
 
@@ -540,7 +540,7 @@ export function AcademicPanel({
                             ? GRADE_TRAFFIC_HEX.emerald
                             : deltaVal < 0
                               ? GRADE_TRAFFIC_HEX.crimson
-                              : '#9CA3AF',
+                              : 'var(--text-secondary)',
                       }}
                     >
                       {deltaVal > 0
@@ -590,7 +590,7 @@ export function AcademicPanel({
                 setScheduleError('')
               }}
             >
-              {scheduleOpen ? '[ × ]' : '+ Schedule Exam'}
+              {scheduleOpen ? 'Cancel' : '+ Schedule Exam'}
             </button>
           </div>
         </div>
@@ -703,7 +703,7 @@ export function AcademicPanel({
           )}
 
           {openExams.length === 0 ? (
-            <div className="stats-label">NO OPEN EXAMS SCHEDULED</div>
+            <div className="stats-label">No open exams scheduled</div>
           ) : (
             <div className="stats-exam-rows">
               {openExams.map((exam) => {
@@ -911,7 +911,7 @@ export function AcademicPanel({
 
         <div className="stats-panel__body">
           {settledExams.length === 0 ? (
-            <div className="stats-label">NO SETTLED EXAMS RECORDED</div>
+            <div className="stats-label">No settled exams recorded</div>
           ) : (
             <div className="stats-exam-rows">
               {settledExams.map((exam) => {

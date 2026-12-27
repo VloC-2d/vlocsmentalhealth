@@ -6030,7 +6030,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 4px 9px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #9CA3AF;
   font-family: var(--dlab-mono);
   font-size: 11px;
@@ -6059,7 +6059,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 7px 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #F4F4F6;
   font-family: var(--dlab-mono);
   font-size: 11px;
@@ -6100,7 +6100,7 @@ button.dlab-streak-cell.is-scheduled:hover {
 .dlab-zetamac-btn.is-primary-violet {
   border-color: #A855F7;
   background: #A855F7;
-  color: #000000;
+  color: #FFFFFF;
   font-weight: 600;
 }
 
@@ -6156,7 +6156,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 7px 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #F4F4F6;
   font-family: var(--dlab-mono);
   font-size: 12px;
@@ -6335,7 +6335,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  background: #000000;
+  background: var(--bg-canvas);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 2px;
 }
@@ -6492,7 +6492,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 14px;
-  background: #000000;
+  background: var(--bg-canvas);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-wrap: wrap;
 }
@@ -6539,7 +6539,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 4px 9px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #9CA3AF;
   font-family: var(--dlab-mono);
   font-variant-numeric: tabular-nums;
@@ -6562,7 +6562,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   justify-content: space-between;
   gap: 14px;
   padding: 14px;
-  background: #000000;
+  background: var(--bg-canvas);
   flex-wrap: wrap;
 }
 
@@ -6635,7 +6635,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 14px;
-  background: #000000;
+  background: var(--bg-canvas);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-wrap: wrap;
 }
@@ -6650,7 +6650,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 6px 11px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #F4F4F6;
   font-family: var(--dlab-mono);
   font-size: 11px;
@@ -6697,7 +6697,7 @@ button.dlab-streak-cell.is-scheduled:hover {
 .dlab-proj-btn.is-sage-solid {
   border-color: #A855F7;
   background: #A855F7;
-  color: #000000;
+  color: #FFFFFF;
   font-weight: 600;
 }
 
@@ -6768,7 +6768,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 6px 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #F4F4F6;
   font-family: var(--dlab-mono);
   font-size: 12px;
@@ -6874,7 +6874,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 4px 9px;
   border-radius: 2px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #000000;
+  background: var(--bg-canvas);
   color: #9CA3AF;
   font-family: var(--dlab-mono);
   font-size: 10.5px;
@@ -6889,7 +6889,7 @@ button.dlab-streak-cell.is-scheduled:hover {
 .dlab-drills-status.is-planned,
 .dlab-proj-status.is-idea {
   border-color: rgba(255, 255, 255, 0.12);
-  background: #000000;
+  background: var(--bg-canvas);
   color: #9CA3AF;
 }
 
@@ -6920,7 +6920,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   padding: 2px 7px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 2px;
-  background: #000000;
+  background: var(--bg-canvas);
   color: #9CA3AF;
   font-family: var(--dlab-mono);
   font-size: 10px;

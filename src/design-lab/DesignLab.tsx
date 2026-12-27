@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { fetchCurriculum, fetchLessons } from '../lib/api'
 import {
-  addDays,
-  fromISODate,
   isoWeekKey,
-  longDate,
   minutesOf,
   monthKey,
-  monthTitle,
   shortDate,
-  toISODate,
   todayISO,
   uid,
   weekdayIndex,
@@ -47,18 +42,10 @@ import {
   FinancesBentoView,
   HabitsBentoView,
   InlineDraftInput,
-  PlanningBentoLeft,
-  TaskComposer,
-  TaskRow,
   WorkoutsBentoView,
   normalizeHabitDays,
 } from './BentoWidgets'
-import {
-  GRADE_TRAFFIC_HEX,
-  getGradeTrafficTone,
-  getSubjectAccentColor,
-} from '../gamification/academicEngine'
-import { GradeExamModal, hexToRgba } from '../gamification/GradeExamModal'
+import { GradeExamModal } from '../gamification/GradeExamModal'
 import {
   buildStatsCalendarBadges,
   computeTaskDurationMinutes,
@@ -86,7 +73,7 @@ import { TimedPracticeView } from './TimedPracticeView'
 import { ProjectsBentoView } from './ProjectsBentoView'
 import { AppSidebar } from './AppSidebar'
 import { WhiteboardLab } from './WhiteboardLab'
-import { WeeklyTimeline } from './WeeklyTimeline'
+import { PlanningView } from './PlanningView'
 import { DashboardView } from './DashboardView'
 import './design-lab.css'
 
@@ -124,9 +111,6 @@ const FALLBACK_SCHEDULE: ScheduleFile = {
   grid: [],
 }
 
-const WEEK_DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
-const CAL_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
-
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 }
 
 function nextPriority(current: Priority): Priority {
@@ -160,137 +144,7 @@ function formatClock(now: Date): string {
   return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
-function monthGridCells(
-  year: number,
-  month: number,
-): Array<{ iso: string; day: number; inMonth: boolean }> {
-  const first = new Date(year, month, 1)
-  const leading = (first.getDay() + 6) % 7
-  const start = addDays(first, -leading)
-  const cells: Array<{ iso: string; day: number; inMonth: boolean }> = []
-  for (let i = 0; i < 42; i++) {
-    const d = addDays(start, i)
-    cells.push({
-      iso: toISODate(d),
-      day: d.getDate(),
-      inMonth: d.getMonth() === month,
-    })
-  }
-  return cells
-}
-
 /* ── Quiet Progressive Disclosure Composers ─────────────────────────────────────────────── */
-
-function QuietEventAdder({
-  selectedDate,
-  onAdd,
-}: {
-  selectedDate: string
-  onAdd: (title: string, date: string, kind: EventKind, time?: string, endDate?: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [title, setTitle] = useState('')
-  const [kind, setKind] = useState<EventKind>('event')
-  const [time, setTime] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const [error, setError] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open])
-
-  const resetAndClose = (): void => {
-    setTitle('')
-    setKind('event')
-    setTime('')
-    setEndDate('')
-    setError('')
-    setOpen(false)
-  }
-
-  if (!open) {
-    return (
-      <button type="button" className="dlab-inline-trigger" onClick={() => setOpen(true)}>
-        + Add event on {selectedDate}
-      </button>
-    )
-  }
-
-  return (
-    <form
-      className="dlab-inline-composer"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const trimmed = title.trim()
-        if (!trimmed) {
-          setError('Enter an event title.')
-          inputRef.current?.focus()
-          return
-        }
-        onAdd(trimmed, selectedDate, kind, time || undefined, endDate || undefined)
-        resetAndClose()
-      }}
-    >
-      <div className="dlab-inline-form dlab-inline-form--wrap">
-        <input
-          ref={inputRef}
-          type="text"
-          className="dlab-inline-input"
-          placeholder={`Event on ${selectedDate}…`}
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value)
-            if (error) setError('')
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') resetAndClose()
-          }}
-        />
-        <span className="dlab-chip">
-          <span className="dlab-chip-l">FROM</span>
-          <input
-            type="date"
-            className="dlab-inline-input dlab-chip-input dlab-chip-date"
-            value={selectedDate}
-            readOnly
-            aria-label="Event start date"
-          />
-        </span>
-        <span className="dlab-chip">
-          <span className="dlab-chip-l">TO</span>
-          <input
-            type="date"
-            className="dlab-inline-input dlab-chip-input dlab-chip-date"
-            value={endDate}
-            min={selectedDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            aria-label="Event end date (multi-day)"
-          />
-        </span>
-        <button
-          type="button"
-          className="dlab-pill-toggle"
-          onClick={() => setKind((k) => (k === 'event' ? 'exam' : 'event'))}
-        >
-          {kind === 'exam' ? 'Exam' : 'Event'}
-        </button>
-        <button type="submit" className="dlab-white-btn dlab-inline-submit">
-          Add
-        </button>
-        <button
-          type="button"
-          className="dlab-inline-cancel"
-          onClick={resetAndClose}
-          aria-label="Cancel event input"
-        >
-          ×
-        </button>
-      </div>
-      {error && <p className="dlab-inline-error">{error}</p>}
-    </form>
-  )
-}
 
 function QuietWishlistAdder({
   currency,
@@ -443,7 +297,8 @@ function DesignLabInner({
     Boolean(initialLessonId) || initialStudyView !== 'root',
   )
   const [statsTab, setStatsTab] = useState<StatsTab>(
-    initialStatsView === 'gym' ||
+    initialStatsView === 'physical' ||
+      initialStatsView === 'gym' ||
       initialStatsView === 'club' ||
       initialStatsView === 'gam-tree' ||
       initialStatsView === 'academic' ||
@@ -469,17 +324,10 @@ function DesignLabInner({
   const dismissedCheckinRef = useRef<string | null>(null)
   const dismissedNightRef = useRef<string | null>(null)
 
-  // Calendar cursor & selected day
+  // Selected day in Planning
   const [selectedDay, setSelectedDay] = useState<string>(() => todayISO())
-  const [calCursor, setCalCursor] = useState<{ year: number; month: number }>(() => {
-    const d = new Date()
-    return { year: d.getFullYear(), month: d.getMonth() }
-  })
 
   // Section edit mode toggles (always initialized to false)
-  const [timetableEditMode, setTimetableEditMode] = useState(false)
-  const [calendarEditMode, setCalendarEditMode] = useState(false)
-  const [calView, setCalView] = useState<'week' | 'month'>('week')
   const [wishlistEditMode, setWishlistEditMode] = useState(false)
 
   // Real disk/cloud files via useDiskFile
@@ -564,6 +412,7 @@ function DesignLabInner({
     if (initialStatsView === 'checkin' || initialStatsView === 'night') {
       setStatsQuickView(initialStatsView)
     } else if (
+      initialStatsView === 'physical' ||
       initialStatsView === 'gym' ||
       initialStatsView === 'club' ||
       initialStatsView === 'gam-tree' ||
@@ -945,15 +794,6 @@ function DesignLabInner({
 
   // Real derived data
   const today = todayISO()
-  const todayTasks = useMemo(
-    () => tasksFile.data.tasks.filter((t) => t.date === today),
-    [tasksFile.data.tasks, today],
-  )
-  const openTasksCount = useMemo(
-    () => todayTasks.filter((t) => !t.done).length,
-    [todayTasks],
-  )
-
   const completedIds = useMemo(
     () => new Set(learningProgress.data.completedLessons ?? []),
     [learningProgress.data.completedLessons],
@@ -1083,66 +923,9 @@ function DesignLabInner({
     [wishlistFile.data.items],
   )
 
-  const calendarGrid = useMemo(
-    () => monthGridCells(calCursor.year, calCursor.month),
-    [calCursor.year, calCursor.month],
-  )
-
-  const eventsByDay = useMemo(() => {
-    const map = new Map<string, CalendarEvent[]>()
-    for (const ev of calendarFile.data.events) {
-      const list = map.get(ev.date) ?? []
-      list.push(ev)
-      map.set(ev.date, list)
-    }
-    return map
-  }, [calendarFile.data.events])
-
-  const tasksByDay = useMemo(() => {
-    const map = new Map<string, Task[]>()
-    for (const t of tasksFile.data.tasks) {
-      const list = map.get(t.date) ?? []
-      list.push(t)
-      map.set(t.date, list)
-    }
-    return map
-  }, [tasksFile.data.tasks])
-
-  // Days covered by multi-day events (vacations, trips, long day-offs).
-  const eventSpanDays = useMemo(() => {
-    const map = new Map<string, CalendarEvent[]>()
-    for (const ev of calendarFile.data.events) {
-      if (!ev.endDate || ev.endDate <= ev.date) continue
-      let cursor = fromISODate(ev.date)
-      const end = fromISODate(ev.endDate)
-      let guard = 0
-      while (cursor <= end && guard < 180) {
-        const iso = toISODate(cursor)
-        const list = map.get(iso) ?? []
-        list.push(ev)
-        map.set(iso, list)
-        cursor = addDays(cursor, 1)
-        guard += 1
-      }
-    }
-    return map
-  }, [calendarFile.data.events])
-
-  const selectedDayEvents = useMemo(
-    () => eventsByDay.get(selectedDay) ?? [],
-    [eventsByDay, selectedDay],
-  )
-  const selectedDayTasks = useMemo(
-    () => tasksByDay.get(selectedDay) ?? [],
-    [tasksByDay, selectedDay],
-  )
   const statsBadgesByDay = useMemo(
     () => buildStatsCalendarBadges(gamification.state),
     [gamification.state],
-  )
-  const selectedDayStatsBadges = useMemo(
-    () => statsBadgesByDay.get(selectedDay) ?? [],
-    [statsBadgesByDay, selectedDay],
   )
   const examsById = useMemo(
     () => new Map(gamification.state.exams.map((ex) => [ex.id, ex])),
@@ -1952,16 +1735,7 @@ function DesignLabInner({
   }
 
   const clockStr = formatClock(now)
-  const dateLongStr = longDate.format(now)
   const dateShortStr = shortDate.format(now)
-  const monthLabel = monthTitle.format(new Date(calCursor.year, calCursor.month, 1))
-
-  const stepMonth = (delta: number): void => {
-    setCalCursor((prev) => {
-      const d = new Date(prev.year, prev.month + delta, 1)
-      return { year: d.getFullYear(), month: d.getMonth() }
-    })
-  }
 
   /* ── Module Views (Study, Planning, Personal, Practice) ─────────────────────────────────── */
 
@@ -2021,465 +1795,37 @@ function DesignLabInner({
     }
 
     if (section === 'planning') {
-      const renderSelectedDayDetail = () => (
-        <div className="dlab-day-detail">
-          <div className="dlab-day-detail__head">
-            <span>Selected · {selectedDay}</span>
-            <div className="dlab-day-detail__head-right">
-              <span>
-                {selectedDayEvents.length} events · {selectedDayTasks.length} tasks
-              </span>
-              {(selectedDayEvents.length > 0 || calendarEditMode) && (
-                <button
-                  type="button"
-                  className={`dlab-edit-toggle${calendarEditMode ? ' is-active' : ''}`}
-                  onClick={() => setCalendarEditMode((v) => !v)}
-                  aria-pressed={calendarEditMode}
-                >
-                  {calendarEditMode ? 'Done' : 'Edit'}
-                </button>
-              )}
-            </div>
-          </div>
-          {selectedDayEvents.map((ev) => {
-            if (calendarEditMode) {
-              return (
-                <div key={ev.id} className="dlab-slot-row is-editing">
-                  <button
-                    type="button"
-                    className={`dlab-pill-toggle${ev.kind === 'exam' ? ' is-exam' : ''}`}
-                    onClick={() =>
-                      handleUpdateEvent(ev.id, {
-                        kind: ev.kind === 'exam' ? 'event' : 'exam',
-                      })
-                    }
-                    title="Toggle event kind"
-                  >
-                    {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
-                  </button>
-                  <InlineDraftInput
-                    value={ev.title}
-                    className="dlab-inline-input"
-                    ariaLabel={`Edit event ${ev.title}`}
-                    placeholder="Event title…"
-                    onCommit={(title) => handleUpdateEvent(ev.id, { title })}
-                  />
-                  <button
-                    type="button"
-                    className="dlab-habit-del-btn"
-                    onClick={() => handleDeleteEvent(ev.id)}
-                    aria-label={`Delete ${ev.title}`}
-                    title={`Delete ${ev.title}`}
-                  >
-                    ×
-                  </button>
-                </div>
-              )
-            }
-
-            const linkedExam =
-              ev.kind === 'exam' && ev.linkedExamId ? examsById.get(ev.linkedExamId) : undefined
-            const subjSlug = linkedExam?.subjectSlug ?? ev.subjectSlug ?? ''
-            const accent = ev.kind === 'exam' && subjSlug ? getSubjectAccentColor(subjSlug) : undefined
-            const isSettled = Boolean(
-              linkedExam?.settledAt &&
-                linkedExam.grade !== null &&
-                linkedExam.grade !== undefined,
-            )
-            const subjIsBoss = subjSlug
-              ? (subjectsBySlug.get(subjSlug)?.isBoss ?? false)
-              : false
-            const toneHex =
-              isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
-                ? GRADE_TRAFFIC_HEX[getGradeTrafficTone(linkedExam.grade, subjIsBoss)]
-                : undefined
-
-            return (
-              <div key={ev.id} className="dlab-slot-row">
-                <span
-                  className="dlab-slot-row__time"
-                  style={accent ? { color: accent } : undefined}
-                >
-                  {ev.kind === 'exam' ? 'EXAM' : 'EVENT'}
-                  {ev.time ? ` · ${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}` : ''}
-                </span>
-                <span className="dlab-slot-row__name">{ev.title}</span>
-                {ev.kind === 'exam' && (
-                  <button
-                    type="button"
-                    className={`dlab-grade-btn${isSettled ? ' is-graded' : ''}`}
-                    style={
-                      isSettled && toneHex
-                        ? {
-                            borderColor: hexToRgba(toneHex, 0.55),
-                            backgroundColor: hexToRgba(toneHex, 0.14),
-                            color: toneHex,
-                          }
-                        : undefined
-                    }
-                    onClick={() => void handleOpenGradeModalFromPlanning(ev)}
-                  >
-                    {isSettled && linkedExam?.grade !== null && linkedExam?.grade !== undefined
-                      ? `Graded · ${linkedExam.grade.toFixed(1)}`
-                      : 'Grade'}
-                  </button>
-                )}
-              </div>
-            )
-          })}
-
-          {selectedDayTasks.length > 0 && (
-            <div className="dlab-day-tasks">
-              <span className="dlab-mono-label">TASKS · {selectedDay}</span>
-              {selectedDayTasks.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  task={t}
-                  today={today}
-                  subjects={taskSubjectOptions}
-                  onToggle={handleToggleTask}
-                  onDelete={handleDeleteTask}
-                  onUpdate={handleUpdateTask}
-                />
-              ))}
-            </div>
-          )}
-
-          {selectedDayStatsBadges.length > 0 && (
-            <div className="dlab-stats-day-strip">
-              <span className="dlab-mono-label">STATS · {selectedDay}</span>
-              <div className="dlab-stats-day-strip__list">
-                {selectedDayStatsBadges.map((badge) => (
-                  <span key={badge.id} className="dlab-stats-badge">
-                    <span className="dlab-stats-badge__label">{badge.label}</span>
-                    <span className="dlab-stats-badge__cr">{badge.creditsLabel}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <TaskComposer
-            subjects={taskSubjectOptions}
-            defaultDate={selectedDay}
-            onAdd={handleAddTask}
-            label={`+ Add task on ${selectedDay}`}
-          />
-          <QuietEventAdder selectedDate={selectedDay} onAdd={handleAddEvent} />
-        </div>
-      )
-
       return (
-        <section className="dlab-module-page">
-          <header className="dlab-page-head">
-            <div>
-              <h1 className="dlab-page-title">Planning</h1>
-              <p className="dlab-page-sub">
-                {dateLongStr} · {clockStr}
-                {activeClassLabel ? ` · Now: ${activeClassLabel}` : ''}
-              </p>
-            </div>
-
-            <span className="dlab-mono-label">
-              {openTasksCount} open · {scheduleFile.data.title}
-            </span>
-          </header>
-
-          <div className="dlab-planning-stack">
-            <div className="dlab-planning-top">
-              {/* Left Column: Today Progress Pulse + Today Tasks Checklist */}
-              <PlanningBentoLeft
-                tasks={tasksFile.data.tasks}
-                today={today}
-                subjects={taskSubjectOptions}
-                onAddTask={handleAddTask}
-                onToggleTask={handleToggleTask}
-                onDeleteTask={handleDeleteTask}
-                onUpdateTask={handleUpdateTask}
-              />
-
-              {/* Calendar area: Week / Month toggle */}
-              <div className="dlab-planning-col">
-                <div className="dlab-cal-viewbar" role="tablist" aria-label="Calendar view">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={calView === 'week'}
-                    className={`dlab-filter-btn${calView === 'week' ? ' is-active' : ''}`}
-                    onClick={() => setCalView('week')}
-                  >
-                    Week
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={calView === 'month'}
-                    className={`dlab-filter-btn${calView === 'month' ? ' is-active' : ''}`}
-                    onClick={() => setCalView('month')}
-                  >
-                    Month
-                  </button>
-                </div>
-
-                {calView === 'week' ? (
-                  <article className="dlab-surface-card">
-                    <WeeklyTimeline
-                      tasks={tasksFile.data.tasks}
-                      events={calendarFile.data.events}
-                      today={today}
-                      subjects={taskSubjectOptions}
-                      statsBadgesByDay={statsBadgesByDay}
-                      examsById={examsById}
-                      subjectsBySlug={subjectsBySlug}
-                      selectedDay={selectedDay}
-                      onSelectDay={setSelectedDay}
-                      onGradeExam={(ev) => void handleOpenGradeModalFromPlanning(ev)}
-                      onAddTask={handleAddTask}
-                      onUpdateTask={handleUpdateTask}
-                    />
-                    {renderSelectedDayDetail()}
-                  </article>
-                ) : (
-                <article className="dlab-surface-card">
-                  <div className="dlab-surface-card__head">
-                    <h2 className="dlab-surface-card__title">{monthLabel}</h2>
-                    <div className="dlab-cal-nav">
-                      <button type="button" className="dlab-dark-btn" onClick={() => stepMonth(-1)}>
-                        ‹
-                      </button>
-                      <button
-                        type="button"
-                        className="dlab-dark-btn"
-                        onClick={() => {
-                          const d = new Date()
-                          setCalCursor({ year: d.getFullYear(), month: d.getMonth() })
-                          setSelectedDay(today)
-                        }}
-                      >
-                        Today
-                      </button>
-                      <button type="button" className="dlab-dark-btn" onClick={() => stepMonth(1)}>
-                        ›
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="dlab-cal-grid">
-                    {CAL_WEEKDAYS.map((wd) => (
-                      <div key={wd} className="dlab-cal-wd">
-                        {wd}
-                      </div>
-                    ))}
-                    {calendarGrid.map((cell) => {
-                      const isSelected = cell.iso === selectedDay
-                      const isToday = cell.iso === today
-                      const dayEvents = eventsByDay.get(cell.iso) ?? []
-                      const spans = eventSpanDays.get(cell.iso) ?? []
-                      const dayTasks = tasksByDay.get(cell.iso) ?? []
-                      const openDayTasks = dayTasks.filter((t) => !t.done).length
-                      const dayStatsBadges = statsBadgesByDay.get(cell.iso) ?? []
-                      const spanStart = spans.find((ev) => ev.date === cell.iso)
-                      const inSpan = spans.length > 0
-                      const indicator =
-                        spanStart?.title ??
-                        dayEvents[0]?.title ??
-                        (dayTasks.length > 0 ? `${dayTasks.length} task${dayTasks.length === 1 ? '' : 's'}` : null)
-                      return (
-                        <button
-                          key={cell.iso}
-                          type="button"
-                          onClick={() => setSelectedDay(cell.iso)}
-                          className={`dlab-cal-cell${cell.inMonth ? '' : ' is-out'}${
-                            isSelected ? ' is-selected' : ''
-                          }${isToday ? ' is-today' : ''}${inSpan ? ' is-span' : ''}${
-                            spanStart ? ' is-span-start' : ''
-                          }`}
-                        >
-                          <span className="dlab-cal-num">{cell.day}</span>
-                          {openDayTasks > 0 && (
-                            <span className="dlab-cal-taskdot" aria-hidden="true" />
-                          )}
-                          {dayStatsBadges.length > 0 && (
-                            <span
-                              className="dlab-cal-statsdot"
-                              aria-hidden="true"
-                              title={`${dayStatsBadges.length} Stats`}
-                            />
-                          )}
-                          {indicator && <span className="dlab-cal-ev">{indicator}</span>}
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {renderSelectedDayDetail()}
-                </article>
-                )}
-              </div>
-            </div>
-
-            {/* Full-Width Below: Weekly Timetable from schedule.json */}
-            <article className="dlab-surface-card dlab-timetable-card">
-              <div className="dlab-surface-card__head">
-                <div>
-                  <h2 className="dlab-surface-card__title">Timetable</h2>
-                  {timetableEditMode ? (
-                    <InlineDraftInput
-                      value={scheduleFile.data.title}
-                      className="dlab-tt-title-input"
-                      ariaLabel="Schedule title"
-                      placeholder="Schedule title…"
-                      onCommit={handleUpdateScheduleTitle}
-                    />
-                  ) : (
-                    <p className="dlab-muted-line">{scheduleFile.data.title}</p>
-                  )}
-                </div>
-                <div className="dlab-card-head-right">
-                  <span className="dlab-mono-label">
-                    {todayWeekday <= 4
-                      ? `Today · ${scheduleFile.data.days[todayWeekday] ?? WEEK_DAYS_SHORT[todayWeekday]}`
-                      : 'Weekend'}
-                    {activeClassLabel ? ` · In class: ${activeClassLabel}` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    className={`dlab-edit-toggle${timetableEditMode ? ' is-active' : ''}`}
-                    onClick={() => setTimetableEditMode((v) => !v)}
-                    aria-pressed={timetableEditMode}
-                  >
-                    {timetableEditMode ? 'Done' : 'Edit'}
-                  </button>
-                </div>
-              </div>
-
-              {timetableEditMode && (
-                <datalist id="dlab-schedule-subjects">
-                  {scheduleSubjectOptions.map((subjectName) => (
-                    <option key={subjectName} value={subjectName} />
-                  ))}
-                </datalist>
-              )}
-
-              <div className="dlab-timetable">
-                <div
-                  className={`dlab-tt-row dlab-tt-row--head${
-                    timetableEditMode ? ' is-editing' : ''
-                  }`}
-                >
-                  <div className="dlab-tt-time">Time</div>
-                  {scheduleFile.data.days.map((d, dIdx) => (
-                    <div
-                      key={d}
-                      className={`dlab-tt-cell${dIdx === todayWeekday ? ' is-today' : ''}`}
-                    >
-                      <span>{d}</span>
-                      {dIdx === todayWeekday && <span className="dlab-tt-badge">TODAY</span>}
-                    </div>
-                  ))}
-                </div>
-                {scheduleFile.data.slots.map((slot, sIdx) => (
-                  <div
-                    key={`${slot.start}-${sIdx}`}
-                    className={`dlab-tt-row${timetableEditMode ? ' is-editing' : ''}`}
-                  >
-                    {timetableEditMode ? (
-                      <div className="dlab-tt-time is-editing">
-                        <div className="dlab-tt-time-range">
-                          <InlineDraftInput
-                            value={slot.start}
-                            className="dlab-tt-time-input"
-                            ariaLabel={`Slot ${sIdx + 1} start time`}
-                            placeholder="08:30"
-                            validate={(raw) => normalizeScheduleTime(raw) !== null}
-                            onCommit={(val) => handleUpdateSlotTime(sIdx, 'start', val)}
-                          />
-                          <span className="dlab-mono-label">–</span>
-                          <InlineDraftInput
-                            value={slot.end}
-                            className="dlab-tt-time-input"
-                            ariaLabel={`Slot ${sIdx + 1} end time`}
-                            placeholder="09:25"
-                            validate={(raw) => normalizeScheduleTime(raw) !== null}
-                            onCommit={(val) => handleUpdateSlotTime(sIdx, 'end', val)}
-                          />
-                        </div>
-                        <div className="dlab-tt-time-actions">
-                          <button
-                            type="button"
-                            className={`dlab-tt-break-btn${slot.label ? ' is-active' : ''}`}
-                            onClick={() => handleToggleSlotBreak(sIdx)}
-                            aria-pressed={Boolean(slot.label)}
-                          >
-                            Break
-                          </button>
-                          <button
-                            type="button"
-                            className="dlab-habit-del-btn"
-                            onClick={() => handleDeleteSlot(sIdx)}
-                            aria-label={`Delete slot ${slot.start} to ${slot.end}`}
-                            title="Delete slot"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="dlab-tt-time">
-                        {slot.start}–{slot.end}
-                      </div>
-                    )}
-                    {scheduleFile.data.days.map((d, dIdx) => {
-                      const rawSubj = scheduleFile.data.grid[sIdx]?.[dIdx] ?? ''
-                      const subj = slot.label ?? (rawSubj || '—')
-                      const isTodayCol = dIdx === todayWeekday
-                      const isNowCell = !timetableEditMode && isTodayCol && sIdx === activeScheduleSlotIdx
-                      return (
-                        <div
-                          key={`${d}-${sIdx}`}
-                          className={`dlab-tt-cell${isTodayCol ? ' is-today' : ''}${
-                            isNowCell ? ' is-now' : ''
-                          }${slot.label ? ' is-break' : ''}${
-                            timetableEditMode ? ' is-editing' : ''
-                          }`}
-                        >
-                          {timetableEditMode ? (
-                            slot.label ? (
-                              <span className="dlab-tt-break-label">{slot.label}</span>
-                            ) : (
-                              <InlineDraftInput
-                                value={rawSubj}
-                                allowEmpty={true}
-                                className="dlab-tt-cell-input"
-                                list="dlab-schedule-subjects"
-                                placeholder="—"
-                                ariaLabel={`${d} ${slot.start} to ${slot.end}`}
-                                onCommit={(val) => handleUpdateScheduleCell(sIdx, dIdx, val)}
-                              />
-                            )
-                          ) : (
-                            <>
-                              <span>{subj}</span>
-                              {isNowCell && <span className="dlab-tt-now-tag">NOW</span>}
-                            </>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                ))}
-              </div>
-
-              {timetableEditMode && (
-                <div className="dlab-card-foot-action">
-                  <button type="button" className="dlab-inline-trigger" onClick={handleAddSlot}>
-                    + Add time slot
-                  </button>
-                </div>
-              )}
-            </article>
-          </div>
-        </section>
+        <PlanningView
+          tasks={tasksFile.data.tasks}
+          events={calendarFile.data.events}
+          today={today}
+          selectedDay={selectedDay}
+          onSelectDay={setSelectedDay}
+          subjects={taskSubjectOptions}
+          scheduleSubjectOptions={scheduleSubjectOptions}
+          statsBadgesByDay={statsBadgesByDay}
+          examsById={examsById}
+          subjectsBySlug={subjectsBySlug}
+          schedule={scheduleFile.data}
+          todayWeekday={todayWeekday}
+          activeScheduleSlotIdx={activeScheduleSlotIdx}
+          activeClassLabel={activeClassLabel}
+          onAddTask={handleAddTask}
+          onToggleTask={handleToggleTask}
+          onDeleteTask={handleDeleteTask}
+          onUpdateTask={handleUpdateTask}
+          onAddEvent={handleAddEvent}
+          onUpdateEvent={handleUpdateEvent}
+          onDeleteEvent={handleDeleteEvent}
+          onGradeExam={(ev) => void handleOpenGradeModalFromPlanning(ev)}
+          onUpdateScheduleTitle={handleUpdateScheduleTitle}
+          onUpdateSlotTime={handleUpdateSlotTime}
+          onToggleSlotBreak={handleToggleSlotBreak}
+          onDeleteSlot={handleDeleteSlot}
+          onAddSlot={handleAddSlot}
+          onUpdateScheduleCell={handleUpdateScheduleCell}
+        />
       )
     }
 

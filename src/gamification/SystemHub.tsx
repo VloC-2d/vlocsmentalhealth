@@ -49,6 +49,7 @@ import './gamification.css'
 
 export type StatsTab =
   | 'hub'
+  | 'physical'
   | 'gym'
   | 'club'
   | 'gam-tree'
@@ -56,6 +57,8 @@ export type StatsTab =
   | 'ioai'
   | 'library'
   | 'mental'
+
+type PhysicalSubTab = 'gym' | 'club' | 'gam-tree'
 
 export interface SystemHubProps {
   gamification: UseGamificationReturn
@@ -155,16 +158,16 @@ function formatQuestCountdown(item: NextQuestItem): string {
 function StreakFlameSvg({ intensity }: { intensity: 'dim' | 'lit' | 'blazing' }) {
   const outerFill =
     intensity === 'blazing'
-      ? '#C084FC'
+      ? 'var(--accent)'
       : intensity === 'lit'
-        ? '#A855F7'
-        : '#52525B'
+        ? 'var(--accent)'
+        : 'var(--text-secondary)'
   const innerFill =
     intensity === 'blazing'
-      ? '#F4F4F6'
+      ? 'var(--bg-surface)'
       : intensity === 'lit'
-        ? '#C084FC'
-        : '#0A0A0E'
+        ? 'var(--accent-soft)'
+        : 'var(--bg-subtle)'
 
   return (
     <svg
@@ -335,18 +338,35 @@ export function SystemHub({
 
   const [internalTab, setInternalTab] = useState<StatsTab>(activeTab ?? 'hub')
   const currentTab: StatsTab = activeTab ?? internalTab
+  const [physicalSubTab, setPhysicalSubTab] = useState<PhysicalSubTab>(() =>
+    activeTab === 'club' || activeTab === 'gam-tree' ? activeTab : 'gym',
+  )
 
   useEffect(() => {
-    if (activeTab) setInternalTab(activeTab)
+    if (activeTab) {
+      setInternalTab(activeTab)
+      if (activeTab === 'gym' || activeTab === 'club' || activeTab === 'gam-tree') {
+        setPhysicalSubTab(activeTab)
+      }
+    }
   }, [activeTab])
 
   const selectTab = useCallback(
     (next: StatsTab): void => {
       setInternalTab(next)
+      if (next === 'gym' || next === 'club' || next === 'gam-tree') {
+        setPhysicalSubTab(next)
+      }
       if (onTabChange) onTabChange(next)
     },
     [onTabChange],
   )
+
+  const isPhysicalTab =
+    currentTab === 'physical' ||
+    currentTab === 'gym' ||
+    currentTab === 'club' ||
+    currentTab === 'gam-tree'
 
   const [modalOpen, setModalOpen] = useState<boolean>(
     initialQuickView === 'checkin' || initialQuickView === 'night',
@@ -356,8 +376,22 @@ export function SystemHub({
   )
   const [shopOpen, setShopOpen] = useState<boolean>(false)
   const [configOpen, setConfigOpen] = useState<boolean>(false)
+  const [socialModalOpen, setSocialModalOpen] = useState<boolean>(false)
+  const [gemModalOpen, setGemModalOpen] = useState<boolean>(false)
   const [streakInfoOpen, setStreakInfoOpen] = useState<boolean>(false)
   const [eventModal, setEventModal] = useState<EventModalState>(null)
+
+  useEffect(() => {
+    if (!socialModalOpen && !gemModalOpen) return
+    const handleEsc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setSocialModalOpen(false)
+        setGemModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [socialModalOpen, gemModalOpen])
 
   useEffect(() => {
     if (initialQuickView === 'checkin' || initialQuickView === 'night') {
@@ -510,6 +544,7 @@ export function SystemHub({
       })
       setGemAmountStr('')
       setGemNote('')
+      setGemModalOpen(false)
       if (tx.toVault > 0) {
         showToast(`+${tx.toVault.toFixed(2)} € VAULT`, 'accent')
       } else if (tx.toFree > 0) {
@@ -810,8 +845,9 @@ export function SystemHub({
     const mins = Number.parseInt(socialInput, 10)
     if (!Number.isFinite(mins) || mins < 0) return
     const res = await logSocialMinutes(mins)
+    setSocialModalOpen(false)
     if (res.deltaBurned === 0) {
-      showToast('LEAK LOGGED', 'accent')
+      showToast('Leak logged', 'accent')
     }
   }
 
@@ -914,7 +950,7 @@ export function SystemHub({
             </div>
 
             {profile.isDebtor && (
-              <span className="stats-pill stats-pill--debtor">DEBTOR</span>
+              <span className="stats-pill stats-pill--debtor">Debtor</span>
             )}
           </div>
         </div>
@@ -925,85 +961,116 @@ export function SystemHub({
             className="stats-btn stats-btn--accent"
             onClick={() => setShopOpen(true)}
           >
-            SHOP
+            Shop
           </button>
           <button
             type="button"
             className="stats-btn"
             onClick={() => openModal('checkin')}
           >
-            5S CHECK-IN
+            5s Check-in
           </button>
           <button
             type="button"
             className="stats-btn"
             onClick={() => openModal('night')}
           >
-            NIGHT CLOSE
+            Night Close
           </button>
           <button
             type="button"
             className="stats-btn stats-btn--ghost"
             onClick={() => setConfigOpen(true)}
           >
-            EDIT
+            Edit
           </button>
         </div>
       </header>
 
-      {/* ── Sub-Tab Navigation ─────────────────────────────────────────────────────────── */}
+      {/* ── Sub-Tab Navigation (6 clean underline tabs) ────────────────────────────────── */}
       <nav className="stats-subnav" aria-label="Stats sections">
         {(
           [
-            { id: 'hub', label: 'OVERVIEW' },
-            { id: 'gym', label: 'GYM LOGGER' },
-            { id: 'club', label: 'CLUB & HOME' },
-            { id: 'gam-tree', label: 'GAM TREE' },
-            { id: 'academic', label: 'ACADEMIC' },
-            { id: 'ioai', label: 'IOAI' },
-            { id: 'library', label: 'LIBRARY' },
-            { id: 'mental', label: 'MENTAL' },
+            { id: 'hub', label: 'Overview', active: currentTab === 'hub' },
+            { id: 'physical', label: 'Physical', active: isPhysicalTab },
+            { id: 'academic', label: 'Academic', active: currentTab === 'academic' },
+            { id: 'ioai', label: 'IOAI', active: currentTab === 'ioai' },
+            { id: 'library', label: 'Library', active: currentTab === 'library' },
+            { id: 'mental', label: 'Mental', active: currentTab === 'mental' },
           ] as const
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
-            className={`stats-subnav__tab${currentTab === tab.id ? ' is-active' : ''}`}
-            aria-current={currentTab === tab.id ? 'page' : undefined}
-            onClick={() => selectTab(tab.id)}
+            className={`stats-subnav__tab${tab.active ? ' is-active' : ''}`}
+            aria-current={tab.active ? 'page' : undefined}
+            onClick={() =>
+              selectTab(tab.id === 'physical' ? physicalSubTab : tab.id)
+            }
           >
             {tab.label}
           </button>
         ))}
       </nav>
 
-      {currentTab === 'gym' ? (
-        <LiveGymLogger
-          gymExercises={gymExercises}
-          gymSessions={gymSessions}
-          checkins={checkins}
-          todayCheckin={todayCheckin}
-          gymSessionsThisWeek={gymSessionsThisWeek}
-          saveGymSession={saveGymSession}
-          addCustomGymExercise={addCustomGymExercise}
-        />
-      ) : currentTab === 'club' ? (
-        <ClubAndHomePanel
-          skillNodes={skillNodes}
-          todayCheckin={todayCheckin}
-          ledger={ledger}
-          clubSessions={clubSessions}
-          completeHomeMicroMission={completeHomeMicroMission}
-          logClubGamSession={logClubGamSession}
-        />
-      ) : currentTab === 'gam-tree' ? (
-        <GamSkillTree
-          skillNodes={skillNodes}
-          updateSkillNodeLevel={updateSkillNodeLevel}
-          toggleSkillNodeWeakPoint={toggleSkillNodeWeakPoint}
-          setMonthlyBossNode={setMonthlyBossNode}
-          updateSkillNodeMetricNote={updateSkillNodeMetricNote}
-        />
+      {isPhysicalTab ? (
+        <div className="stats-subview">
+          <div className="stats-physical-subnav" role="tablist" aria-label="Physical views">
+            {(
+              [
+                { id: 'gym', label: 'Gym Logger' },
+                { id: 'club', label: 'Club & Home' },
+                { id: 'gam-tree', label: 'GAM Tree' },
+              ] as const
+            ).map((sub) => {
+              const active = physicalSubTab === sub.id
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`stats-physical-subnav__pill${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setPhysicalSubTab(sub.id)
+                    selectTab(sub.id)
+                  }}
+                >
+                  {sub.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {physicalSubTab === 'gym' ? (
+            <LiveGymLogger
+              gymExercises={gymExercises}
+              gymSessions={gymSessions}
+              checkins={checkins}
+              todayCheckin={todayCheckin}
+              gymSessionsThisWeek={gymSessionsThisWeek}
+              saveGymSession={saveGymSession}
+              addCustomGymExercise={addCustomGymExercise}
+            />
+          ) : physicalSubTab === 'club' ? (
+            <ClubAndHomePanel
+              skillNodes={skillNodes}
+              todayCheckin={todayCheckin}
+              ledger={ledger}
+              clubSessions={clubSessions}
+              completeHomeMicroMission={completeHomeMicroMission}
+              logClubGamSession={logClubGamSession}
+            />
+          ) : (
+            <GamSkillTree
+              skillNodes={skillNodes}
+              updateSkillNodeLevel={updateSkillNodeLevel}
+              toggleSkillNodeWeakPoint={toggleSkillNodeWeakPoint}
+              setMonthlyBossNode={setMonthlyBossNode}
+              updateSkillNodeMetricNote={updateSkillNodeMetricNote}
+            />
+          )}
+        </div>
       ) : currentTab === 'academic' ? (
         <AcademicPanel
           subjects={subjects}
@@ -1114,11 +1181,11 @@ export function SystemHub({
                     }`}
                     aria-hidden="true"
                   />
-                  <h2 className="stats-panel__title">ENERGY &amp; QUOTA</h2>
+                  <h2 className="stats-panel__title">Energy &amp; Quota</h2>
                 </div>
                 {frozenCollateral > 0 && (
                   <span className="stats-pill stats-pill--warn">
-                    FROZEN {frozenCollateral} CR
+                    Frozen {frozenCollateral} cr
                   </span>
                 )}
               </div>
@@ -1201,9 +1268,9 @@ export function SystemHub({
               <div className="stats-panel__head">
                 <div className="stats-panel__title-wrap">
                   <span className="stats-panel__glyph" aria-hidden="true" />
-                  <h2 className="stats-panel__title">NEXT QUEST</h2>
+                  <h2 className="stats-panel__title">Next Quest</h2>
                 </div>
-                <span className="stats-mono stats-label">{nextQuests.length} ACTIVE</span>
+                <span className="stats-label">{nextQuests.length} active</span>
               </div>
 
               <div className="stats-panel__body">
@@ -1267,8 +1334,15 @@ export function SystemHub({
                     }`}
                     aria-hidden="true"
                   />
-                  <h2 className="stats-panel__title">SOCIAL MEDIA LEAKS (iOS)</h2>
+                  <h2 className="stats-panel__title">Social Media Leaks</h2>
                 </div>
+                <button
+                  type="button"
+                  className="stats-btn stats-btn--ghost"
+                  onClick={() => setSocialModalOpen(true)}
+                >
+                  Log
+                </button>
               </div>
 
               <div className="stats-panel__body stats-social-body">
@@ -1286,52 +1360,15 @@ export function SystemHub({
                     ? `Daily buffer active · ${20 - todayCheckin.socialMinutes}m free left · 0.5 cr/min over 20m`
                     : `Limit exceeded (+${todayCheckin.socialMinutes - 20}m) · 0.5 cr/min burned`}
                 </div>
-
-                <div
-                  className="stats-social-quick-row"
-                  role="group"
-                  aria-label="Quick add social media minutes"
-                >
-                  {([5, 10, 15] as const).map((delta) => (
-                    <button
-                      key={delta}
-                      type="button"
-                      className="stats-btn stats-social-quick-btn"
-                      onClick={() => void handleQuickAddSocial(delta)}
-                    >
-                      {`+${delta}m`}
-                    </button>
-                  ))}
-                </div>
-
-                <form
-                  className="stats-leak-form"
-                  onSubmit={(e) => void handleLogSocial(e)}
-                >
-                  <input
-                    type="number"
-                    min="0"
-                    max="1440"
-                    step="1"
-                    placeholder="Minutes"
-                    aria-label="Today social media minutes"
-                    className="stats-input"
-                    value={socialInput}
-                    onChange={(e) => setSocialInput(e.target.value)}
-                  />
-                  <button type="submit" className="stats-btn stats-btn--accent">
-                    LOG
-                  </button>
-                </form>
               </div>
             </article>
 
-            {/* 3. 14-DAY PERFORMANCE TREND */}
+            {/* 3. 14-Day Trend */}
             <article className="stats-panel stats-panel--fill">
               <div className="stats-panel__head">
                 <div className="stats-panel__title-wrap">
                   <span className="stats-panel__glyph" aria-hidden="true" />
-                  <h2 className="stats-panel__title">14-DAY PERFORMANCE TREND</h2>
+                  <h2 className="stats-panel__title">14-Day Trend</h2>
                 </div>
               </div>
 
@@ -1348,8 +1385,7 @@ export function SystemHub({
                 <div className="stats-panel__title-wrap">
                   <span className="stats-panel__glyph" aria-hidden="true" />
                   <h2 className="stats-panel__title">
-                    INTERRAIL CAMPAIGN (SUMMER 2027) — TARGET:{' '}
-                    {profile.interrailGoal.toFixed(2)} €
+                    Interrail Campaign · Target {profile.interrailGoal.toFixed(0)} €
                   </h2>
                 </div>
                 <div className="stats-panel__head-right">
@@ -1360,6 +1396,13 @@ export function SystemHub({
                     ~{interrailSummary.estimatedMatchesRemaining} matches ·{' '}
                     {interrailSummary.weeklyPaceNeededEur.toFixed(2)} €/wk
                   </span>
+                  <button
+                    type="button"
+                    className="stats-btn stats-btn--ghost"
+                    onClick={() => setGemModalOpen(true)}
+                  >
+                    + Add
+                  </button>
                 </div>
               </div>
 
@@ -1368,54 +1411,182 @@ export function SystemHub({
                   vaultEur={profile.interrailVault}
                   goalEur={profile.interrailGoal}
                 />
+              </div>
+            </article>
+          </div>
+        </div>
+      )}
 
-                <form className="stats-gem-form" onSubmit={(e) => void handleGemSubmit(e)}>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    placeholder="Amount €"
-                    aria-label="Amount EUR"
-                    className="stats-input"
-                    value={gemAmountStr}
-                    onChange={(e) => setGemAmountStr(e.target.value)}
-                  />
-                  <select
-                    aria-label="Transaction category"
-                    className="stats-select"
-                    value={gemCategory}
-                    onChange={(e) => setGemCategory(e.target.value as GemCategory)}
+      {/* ── Social Leak Log Modal (Progressive Disclosure) ─────────────────────────────── */}
+      {socialModalOpen && (
+        <div
+          className="stats-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stats-social-modal-title"
+          onClick={() => setSocialModalOpen(false)}
+        >
+          <div
+            className="stats-modal stats-modal--compact"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="stats-modal__head">
+              <div className="stats-checkin-head-left">
+                <span className="stats-panel__glyph" aria-hidden="true" />
+                <h2 id="stats-social-modal-title" className="stats-panel__title">
+                  Log Social Media Time
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="stats-btn stats-btn--ghost stats-modal__close-btn"
+                aria-label="Close social leak modal"
+                onClick={() => setSocialModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="stats-modal__body">
+              <div
+                className="stats-social-quick-row"
+                role="group"
+                aria-label="Quick add social media minutes"
+              >
+                {([5, 10, 15] as const).map((delta) => (
+                  <button
+                    key={delta}
+                    type="button"
+                    className="stats-btn stats-social-quick-btn"
+                    onClick={() => void handleQuickAddSocial(delta)}
                   >
-                    {GEM_CATEGORY_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    {`+${delta}m`}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="stats-leak-form"
+                onSubmit={(e) => void handleLogSocial(e)}
+              >
+                <input
+                  type="number"
+                  min="0"
+                  max="1440"
+                  step="1"
+                  autoFocus
+                  placeholder="Total minutes today"
+                  aria-label="Today social media minutes"
+                  className="stats-input"
+                  value={socialInput}
+                  onChange={(e) => setSocialInput(e.target.value)}
+                />
+                <button type="submit" className="stats-btn stats-btn--accent">
+                  Save
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Interrail Add Transaction Modal (Progressive Disclosure) ──────────────────── */}
+      {gemModalOpen && (
+        <div
+          className="stats-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stats-gem-modal-title"
+          onClick={() => setGemModalOpen(false)}
+        >
+          <div
+            className="stats-modal stats-modal--compact"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="stats-modal__head">
+              <div className="stats-checkin-head-left">
+                <span className="stats-panel__glyph" aria-hidden="true" />
+                <h2 id="stats-gem-modal-title" className="stats-panel__title">
+                  Add Interrail Transaction
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="stats-btn stats-btn--ghost stats-modal__close-btn"
+                aria-label="Close transaction modal"
+                onClick={() => setGemModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="stats-modal__body">
+              <form
+                className="stats-modal-stack-form"
+                onSubmit={(e) => void handleGemSubmit(e)}
+              >
+                <div className="stats-modal-grid-2">
+                  <label className="stats-field-col">
+                    <span className="stats-label">Amount €</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      autoFocus
+                      placeholder="0.00"
+                      aria-label="Amount EUR"
+                      className="stats-input"
+                      value={gemAmountStr}
+                      onChange={(e) => setGemAmountStr(e.target.value)}
+                    />
+                  </label>
+                  <label className="stats-field-col">
+                    <span className="stats-label">Category</span>
+                    <select
+                      aria-label="Transaction category"
+                      className="stats-select"
+                      value={gemCategory}
+                      onChange={(e) => setGemCategory(e.target.value as GemCategory)}
+                    >
+                      {GEM_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="stats-field-col">
+                  <span className="stats-label">Note</span>
                   <input
                     type="text"
-                    placeholder="Note (optional)"
+                    placeholder="Optional note"
                     aria-label="Transaction note"
                     className="stats-input"
                     value={gemNote}
                     onChange={(e) => setGemNote(e.target.value)}
                   />
-                  <button
-                    type="submit"
-                    className="stats-btn stats-btn--accent"
-                    disabled={!validGemAmount || gemBusy}
-                  >
-                    {gemBusy ? 'ADDING…' : 'ADD'}
-                  </button>
-                </form>
-
+                </label>
                 {gemPreview && (
                   <div className="stats-preview-bar">
                     {profile.freeCap.toFixed(0)} € Cushion Split · {gemPreview}
                   </div>
                 )}
-              </div>
-            </article>
+                <div className="stats-modal__footer">
+                  <button
+                    type="button"
+                    className="stats-btn stats-btn--ghost"
+                    onClick={() => setGemModalOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="stats-btn stats-btn--accent"
+                    disabled={!validGemAmount || gemBusy}
+                  >
+                    {gemBusy ? 'Adding…' : 'Add'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

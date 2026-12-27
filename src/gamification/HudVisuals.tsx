@@ -1,6 +1,5 @@
-// A1 — MONOLITH Tactical HUD SVG Visualizations for Stats (#/stats)
-// Pure SVG + accessible HTML controls, zero external charting dependencies, zero shadows, filesystem-backed.
-// Strict Palette: #000000 / #0A0A0E / rgba(255,255,255,0.08) / #A855F7 / #C084FC / #F4F4F6 / #9CA3AF / #52525B / #F59E0B / #EF4444.
+// Dual-Theme SVG Visualizations for Stats (#/stats) — Daylight Paper & Studio Mono
+// Pure SVG + accessible HTML controls, zero external charting dependencies, filesystem-backed.
 
 import React, { useEffect, useId, useMemo, useState } from 'react'
 import type {
@@ -149,7 +148,7 @@ const HUD_ANIMATION_CSS = `
   }
   .hud-monolith-rank {
     border-left: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--border-subtle);
     padding: 18px 14px;
   }
 }
@@ -1567,38 +1566,39 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
           gap: '8px',
           flexWrap: 'wrap',
           padding: '6px 10px',
-          background: '#0A0A0E',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '2px',
-          fontSize: '10.5px',
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-control, 10px)',
+          fontSize: '11px',
+          fontFamily: 'var(--font-sans)',
         }}
       >
         {activeDay ? (
-          <span style={{ color: '#F4F4F6', fontVariantNumeric: 'tabular-nums' }}>
-            <span style={{ color: '#C084FC', fontWeight: 600 }}>{activeDay.label}</span>
+          <span style={{ color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{activeDay.label}</span>
             {' · '}
             {mode === 'discipline' ? (
               <>
-                <span style={{ color: '#9CA3AF' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>
                   {activeDay.disciplinePct !== null ? `Disc ${activeDay.disciplinePct}%` : 'Empty'}
                 </span>
                 {' · '}
-                <span style={{ color: '#A855F7' }}>{`+${activeDay.creditsEarned} cr`}</span>
+                <span style={{ color: 'var(--accent)' }}>{`+${activeDay.creditsEarned} cr`}</span>
               </>
             ) : (
               <>
-                <span style={{ color: '#A855F7' }}>
+                <span style={{ color: 'var(--accent)' }}>
                   {activeDay.physicalBattery !== null ? `Phys ${activeDay.physicalBattery}%` : 'Phys —'}
                 </span>
                 {' · '}
-                <span style={{ color: '#F4F4F6' }}>
+                <span style={{ color: 'var(--text-primary)' }}>
                   {activeDay.mentalBattery !== null ? `Ment ${activeDay.mentalBattery}%` : 'Ment —'}
                 </span>
               </>
             )}
           </span>
         ) : (
-          <span style={{ color: '#52525B' }}>No entries</span>
+          <span style={{ color: 'var(--text-secondary)' }}>No entries</span>
         )}
 
         <div
@@ -1606,9 +1606,10 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
           aria-label="14-day trend view mode"
           style={{
             display: 'inline-flex',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '2px',
-            background: '#000000',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-sm, 6px)',
+            background: 'var(--bg-surface)',
+            overflow: 'hidden',
           }}
         >
           <button
@@ -1618,12 +1619,13 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
             onClick={() => setMode('discipline')}
             style={{
               padding: '3px 8px',
-              background: mode === 'discipline' ? 'rgba(168, 85, 247, 0.16)' : 'transparent',
+              background: mode === 'discipline' ? 'var(--accent-soft)' : 'transparent',
               border: 'none',
-              borderRight: '1px solid rgba(255, 255, 255, 0.08)',
-              color: mode === 'discipline' ? '#F4F4F6' : '#9CA3AF',
-              fontFamily: HUD_MONO,
-              fontSize: '10px',
+              borderRight: '1px solid var(--border-subtle)',
+              color: mode === 'discipline' ? 'var(--text-primary)' : 'var(--text-secondary)',
+              fontFamily: 'var(--font-sans)',
+              fontSize: '10.5px',
+              fontWeight: mode === 'discipline' ? 500 : 400,
               cursor: 'pointer',
             }}
           >
@@ -1636,11 +1638,12 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
             onClick={() => setMode('batteries')}
             style={{
               padding: '3px 8px',
-              background: mode === 'batteries' ? 'rgba(168, 85, 247, 0.16)' : 'transparent',
+              background: mode === 'batteries' ? 'var(--accent-soft)' : 'transparent',
               border: 'none',
-              color: mode === 'batteries' ? '#F4F4F6' : '#9CA3AF',
-              fontFamily: HUD_MONO,
-              fontSize: '10px',
+              color: mode === 'batteries' ? 'var(--text-primary)' : 'var(--text-secondary)',
+              fontFamily: 'var(--font-sans)',
+              fontSize: '10.5px',
+              fontWeight: mode === 'batteries' ? 500 : 400,
               cursor: 'pointer',
             }}
           >
@@ -1653,10 +1656,10 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
       <div
         style={{
           position: 'relative',
-          background: '#0A0A0E',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '2px',
-          padding: '4px',
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-control, 10px)',
+          padding: '6px',
         }}
       >
         <svg
@@ -1676,12 +1679,12 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
           </title>
           <defs>
             <linearGradient id={areaGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#A855F7" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#A855F7" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.01" />
             </linearGradient>
             <linearGradient id={lineGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#A855F7" />
-              <stop offset="100%" stopColor="#C084FC" />
+              <stop offset="0%" stopColor="var(--accent)" />
+              <stop offset="100%" stopColor="var(--accent)" />
             </linearGradient>
           </defs>
 
@@ -1699,7 +1702,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   y1={y}
                   x2={TREND_VIEW_W - TREND_PAD_R}
                   y2={y}
-                  stroke="rgba(255, 255, 255, 0.08)"
+                  stroke="var(--border-subtle)"
                   strokeDasharray={grid.pct === 0 ? undefined : '3 3'}
                   strokeWidth="1"
                 />
@@ -1707,9 +1710,9 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   x={TREND_PAD_L - 6}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#52525B"
+                  fill="var(--text-secondary)"
                   fontSize="9"
-                  fontFamily={HUD_MONO}
+                  fontFamily="var(--font-sans)"
                 >
                   {grid.label}
                 </text>
@@ -1733,9 +1736,9 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                     y={baseY - barH}
                     width={barW}
                     height={barH}
-                    rx={1}
-                    fill={isActive ? '#C084FC' : 'rgba(244, 244, 246, 0.16)'}
-                    fillOpacity={isActive ? 0.38 : 1}
+                    rx={2}
+                    fill={isActive ? 'var(--accent)' : 'var(--text-secondary)'}
+                    fillOpacity={isActive ? 0.38 : 0.18}
                   />
                 )
               })}
@@ -1750,7 +1753,8 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                     y={baseY - 2}
                     width={4}
                     height={4}
-                    fill={idx === activeIndex ? '#9CA3AF' : 'rgba(255, 255, 255, 0.12)'}
+                    rx={1}
+                    fill={idx === activeIndex ? 'var(--text-secondary)' : 'var(--border-strong)'}
                   />
                 )
               })}
@@ -1760,7 +1764,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 if (run.length < 2) {
                   const solo = run[0]
                   if (!solo) return null
-                  return <circle key={`solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="#C084FC" />
+                  return <circle key={`solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="var(--accent)" />
                 }
 
                 const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
@@ -1790,21 +1794,21 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 x={TREND_VIEW_W - TREND_PAD_R}
                 y={TREND_PAD_T - 4}
                 textAnchor="end"
-                fontSize="8.5"
-                fontFamily={HUD_MONO}
-                fill="#9CA3AF"
+                fontSize="9"
+                fontFamily="var(--font-sans)"
+                fill="var(--text-secondary)"
               >
-                <tspan fill="#A855F7">■ PHYS</tspan>
-                <tspan fill="#52525B">{' · '}</tspan>
-                <tspan fill="#F4F4F6">┄ MENT</tspan>
+                <tspan fill="var(--accent)">■ Phys</tspan>
+                <tspan fill="var(--text-secondary)">{' · '}</tspan>
+                <tspan fill="var(--text-primary)">┄ Ment</tspan>
               </text>
 
-              {/* Physical Battery Line (#A855F7) */}
+              {/* Physical Battery Line */}
               {physRuns.map((run, runIdx) => {
                 if (run.length < 2) {
                   const solo = run[0]
                   if (!solo) return null
-                  return <circle key={`p-solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="#A855F7" />
+                  return <circle key={`p-solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="var(--accent)" />
                 }
                 const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
                 return (
@@ -1812,7 +1816,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                     key={`p-run-${runIdx}`}
                     points={linePoints}
                     fill="none"
-                    stroke="#A855F7"
+                    stroke="var(--accent)"
                     strokeWidth="2"
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -1820,12 +1824,12 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 )
               })}
 
-              {/* Mental Battery Line (#F4F4F6 dashed) */}
+              {/* Mental Battery Line */}
               {mentRuns.map((run, runIdx) => {
                 if (run.length < 2) {
                   const solo = run[0]
                   if (!solo) return null
-                  return <circle key={`m-solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="#F4F4F6" />
+                  return <circle key={`m-solo-${runIdx}`} cx={solo.x} cy={solo.y} r="3" fill="var(--text-primary)" />
                 }
                 const linePoints = run.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
                 return (
@@ -1833,8 +1837,8 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                     key={`m-run-${runIdx}`}
                     points={linePoints}
                     fill="none"
-                    stroke="#F4F4F6"
-                    strokeOpacity="0.88"
+                    stroke="var(--text-primary)"
+                    strokeOpacity="0.82"
                     strokeWidth="1.6"
                     strokeDasharray="4 3"
                     strokeLinejoin="round"
@@ -1853,7 +1857,7 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 y1={TREND_PAD_T}
                 x2={activePoint.x}
                 y2={baseY}
-                stroke="rgba(255, 255, 255, 0.2)"
+                stroke="var(--border-strong)"
                 strokeWidth="1"
                 strokeDasharray="2 2"
               />
@@ -1862,9 +1866,9 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   cx={activePoint.x}
                   cy={activePoint.yDisc}
                   r="3.5"
-                  fill="#C084FC"
-                  stroke="#0A0A0E"
-                  strokeWidth="1"
+                  fill="var(--accent)"
+                  stroke="var(--bg-surface)"
+                  strokeWidth="1.2"
                 />
               )}
               {mode === 'batteries' && activePoint.yPhys !== null && (
@@ -1872,9 +1876,9 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   cx={activePoint.x}
                   cy={activePoint.yPhys}
                   r="3.5"
-                  fill="#A855F7"
-                  stroke="#0A0A0E"
-                  strokeWidth="1"
+                  fill="var(--accent)"
+                  stroke="var(--bg-surface)"
+                  strokeWidth="1.2"
                 />
               )}
               {mode === 'batteries' && activePoint.yMent !== null && (
@@ -1882,9 +1886,9 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                   cx={activePoint.x}
                   cy={activePoint.yMent}
                   r="3"
-                  fill="#F4F4F6"
-                  stroke="#0A0A0E"
-                  strokeWidth="1"
+                  fill="var(--text-primary)"
+                  stroke="var(--bg-surface)"
+                  strokeWidth="1.2"
                 />
               )}
             </g>
@@ -1901,9 +1905,9 @@ export const Trend14dChart: React.FC<Trend14dChartProps> = ({ days }) => {
                 x={pt.x}
                 y={TREND_VIEW_H - 7}
                 textAnchor={anchor}
-                fill="#52525B"
+                fill="var(--text-secondary)"
                 fontSize="9"
-                fontFamily={HUD_MONO}
+                fontFamily="var(--font-sans)"
               >
                 {pt.day.label}
               </text>
@@ -1948,11 +1952,11 @@ export interface ConsistencyHeatmap84dProps {
 }
 
 const HEATMAP_STYLES: Record<HeatmapStatus, { bg: string; border: string; label: string }> = {
-  empty: { bg: '#0A0A0E', border: 'rgba(255, 255, 255, 0.08)', label: 'Empty' },
-  rest: { bg: '#1D1829', border: 'rgba(168, 85, 247, 0.25)', label: 'Rest' },
-  partial: { bg: '#5B21B6', border: '#A855F7', label: 'Partial' },
-  clean: { bg: '#A855F7', border: '#C084FC', label: 'Clean' },
-  fail: { bg: '#EF4444', border: '#EF4444', label: 'Fail' },
+  empty: { bg: 'var(--bg-subtle)', border: 'var(--border-subtle)', label: 'Empty' },
+  rest: { bg: 'var(--accent-soft)', border: 'var(--accent-border)', label: 'Rest' },
+  partial: { bg: 'rgba(124, 92, 252, 0.45)', border: 'var(--accent)', label: 'Partial' },
+  clean: { bg: 'var(--accent)', border: 'var(--accent)', label: 'Clean' },
+  fail: { bg: 'var(--color-danger)', border: 'var(--color-danger)', label: 'Fail' },
 }
 
 const HEATMAP_LEGEND_ORDER: readonly HeatmapStatus[] = [
@@ -1994,13 +1998,14 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
           gap: '8px',
           flexWrap: 'wrap',
           padding: '6px 10px',
-          background: '#0A0A0E',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '2px',
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-control, 10px)',
           fontSize: '11px',
+          fontFamily: 'var(--font-sans)',
         }}
       >
-        <span style={{ color: '#9CA3AF', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
+        <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
           84d Consistency Matrix
         </span>
 
@@ -2010,7 +2015,7 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              color: '#F4F4F6',
+              color: 'var(--text-primary)',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -2029,16 +2034,16 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
             </span>
           </span>
         ) : (
-          <span style={{ color: '#52525B' }}>No log</span>
+          <span style={{ color: 'var(--text-secondary)' }}>No log</span>
         )}
       </div>
 
       <div
         style={{
           padding: '10px',
-          background: '#0A0A0E',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '2px',
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-control, 10px)',
           overflowX: 'auto',
         }}
       >
@@ -2072,8 +2077,8 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
                   minHeight: '10px',
                   padding: 0,
                   background: palette.bg,
-                  border: isSelected ? '1px solid #F4F4F6' : `1px solid ${palette.border}`,
-                  borderRadius: '2px',
+                  border: isSelected ? '1px solid var(--text-primary)' : `1px solid ${palette.border}`,
+                  borderRadius: '3px',
                   cursor: 'pointer',
                   outline: 'none',
                 }}
@@ -2090,9 +2095,9 @@ export const ConsistencyHeatmap84d: React.FC<ConsistencyHeatmap84dProps> = ({ ce
           justifyContent: 'flex-end',
           gap: '10px',
           flexWrap: 'wrap',
-          fontSize: '10px',
-          color: '#9CA3AF',
-          letterSpacing: '0.05em',
+          fontSize: '10.5px',
+          fontFamily: 'var(--font-sans)',
+          color: 'var(--text-secondary)',
         }}
       >
         {HEATMAP_LEGEND_ORDER.map((statusKey) => {
@@ -2160,12 +2165,12 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '12px',
-        padding: '12px 14px',
-        background: '#0A0A0E',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: '2px',
-        fontFamily: HUD_MONO,
+        gap: '14px',
+        padding: '14px 16px',
+        background: 'var(--bg-subtle)',
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 'var(--radius-control, 10px)',
+        fontFamily: 'var(--font-sans)',
       }}
     >
       <HudAnimationsStyle />
@@ -2182,23 +2187,25 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
           <span
             style={{
-              fontSize: '18px',
+              fontSize: '20px',
               fontWeight: 600,
-              color: '#F4F4F6',
+              color: 'var(--text-primary)',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
             {`${Math.round(clampedVault)} €`}
           </span>
-          <span style={{ fontSize: '11px', color: '#9CA3AF' }}>{`/ ${goalEur} €`}</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{`/ ${goalEur} €`}</span>
           <span
             style={{
-              fontSize: '10px',
-              color: '#C084FC',
-              padding: '2px 6px',
-              background: 'rgba(168, 85, 247, 0.12)',
-              border: '1px solid rgba(168, 85, 247, 0.4)',
-              borderRadius: '2px',
+              fontSize: '11px',
+              fontWeight: 500,
+              color: 'var(--accent)',
+              padding: '2px 8px',
+              background: 'var(--accent-soft)',
+              border: '1px solid var(--accent-border)',
+              borderRadius: '999px',
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
             {`${Math.round(progressPct)}%`}
@@ -2207,15 +2214,15 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
 
         <span
           style={{
-            fontSize: '10.5px',
-            color: activeReached ? '#C084FC' : '#9CA3AF',
+            fontSize: '11.5px',
+            color: activeReached ? 'var(--accent)' : 'var(--text-secondary)',
             fontVariantNumeric: 'tabular-nums',
           }}
         >
           {`${activeCheckpoint.thresholdEur} € ${activeCheckpoint.label} · ${
             activeReached
-              ? 'UNLOCKED'
-              : `${Math.max(0, Math.round(activeCheckpoint.thresholdEur - clampedVault))} € LEFT`
+              ? 'Unlocked'
+              : `${Math.max(0, Math.round(activeCheckpoint.thresholdEur - clampedVault))} € left`
           }`}
         </span>
       </div>
@@ -2227,17 +2234,17 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
           style={{
             position: 'relative',
             width: '100%',
-            height: '4px',
-            background: 'rgba(255, 255, 255, 0.08)',
-            borderRadius: '2px',
+            height: '5px',
+            background: 'var(--border-subtle)',
+            borderRadius: '999px',
           }}
         >
           <div
             style={{
               width: `${progressPct}%`,
               height: '100%',
-              background: '#A855F7',
-              borderRadius: '2px',
+              background: 'var(--accent)',
+              borderRadius: '999px',
               transition: 'width 260ms ease',
             }}
           />
@@ -2249,8 +2256,9 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
             position: 'absolute',
             left: '0px',
             top: '20px',
-            fontSize: '9.5px',
-            color: '#52525B',
+            fontSize: '10px',
+            color: 'var(--text-secondary)',
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
           0 €
@@ -2291,19 +2299,20 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
                   display: 'block',
                   width: '12px',
                   height: '12px',
-                  borderRadius: '2px',
-                  background: reached ? '#A855F7' : '#0A0A0E',
-                  border: `1.5px solid ${reached ? '#C084FC' : 'rgba(255, 255, 255, 0.25)'}`,
+                  borderRadius: '999px',
+                  background: reached ? 'var(--accent)' : 'var(--bg-surface)',
+                  border: `2px solid ${reached ? 'var(--accent)' : 'var(--border-strong)'}`,
                 }}
               />
               <span
                 style={{
                   whiteSpace: 'nowrap',
-                  fontSize: '9.5px',
+                  fontSize: '10.5px',
                   fontWeight: 600,
-                  fontFamily: HUD_MONO,
-                  color: reached ? '#C084FC' : '#F4F4F6',
+                  fontFamily: 'var(--font-sans)',
+                  color: reached ? 'var(--accent)' : 'var(--text-primary)',
                   lineHeight: 1.1,
+                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 {`${cp.thresholdEur} €`}
@@ -2312,11 +2321,10 @@ export const InterrailCampaignTrack: React.FC<InterrailCampaignTrackProps> = ({
                 className="hud-interrail-cp-sub"
                 style={{
                   whiteSpace: 'nowrap',
-                  fontSize: '8.5px',
-                  fontFamily: HUD_MONO,
-                  color: reached ? '#C084FC' : '#9CA3AF',
+                  fontSize: '10px',
+                  fontFamily: 'var(--font-sans)',
+                  color: reached ? 'var(--accent)' : 'var(--text-secondary)',
                   lineHeight: 1.1,
-                  letterSpacing: '0.02em',
                 }}
               >
                 {cp.label}
@@ -2357,12 +2365,12 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '8px',
-        padding: '10px 12px',
-        background: '#0A0A0E',
-        border: `1px solid ${isOverLimit ? 'rgba(239, 68, 68, 0.45)' : 'rgba(255, 255, 255, 0.08)'}`,
-        borderRadius: '2px',
-        fontFamily: HUD_MONO,
+        gap: '10px',
+        padding: '12px 14px',
+        background: 'var(--bg-subtle)',
+        border: `1px solid ${isOverLimit ? 'rgba(239, 68, 68, 0.45)' : 'var(--border-subtle)'}`,
+        borderRadius: 'var(--radius-control, 10px)',
+        fontFamily: 'var(--font-sans)',
       }}
     >
       <div
@@ -2372,12 +2380,12 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
           justifyContent: 'space-between',
           gap: '8px',
           flexWrap: 'wrap',
-          fontSize: '11px',
+          fontSize: '12px',
         }}
       >
         <span
           style={{
-            color: isOverLimit ? '#EF4444' : '#F4F4F6',
+            color: isOverLimit ? 'var(--color-danger)' : 'var(--text-primary)',
             fontWeight: 600,
             fontVariantNumeric: 'tabular-nums',
           }}
@@ -2387,11 +2395,12 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
 
         <span
           style={{
-            padding: '2px 7px',
-            borderRadius: '2px',
-            border: `1px solid ${burnedCredits > 0 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(255, 255, 255, 0.08)'}`,
-            background: burnedCredits > 0 ? 'rgba(239, 68, 68, 0.12)' : '#000000',
-            color: burnedCredits > 0 ? '#EF4444' : '#9CA3AF',
+            padding: '2px 8px',
+            borderRadius: '999px',
+            border: `1px solid ${burnedCredits > 0 ? 'rgba(239, 68, 68, 0.45)' : 'var(--border-subtle)'}`,
+            background: burnedCredits > 0 ? 'rgba(239, 68, 68, 0.12)' : 'var(--bg-surface)',
+            color: burnedCredits > 0 ? 'var(--color-danger)' : 'var(--text-secondary)',
+            fontSize: '11px',
             fontVariantNumeric: 'tabular-nums',
           }}
         >
@@ -2413,8 +2422,8 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
           y="3"
           width="358"
           height="10"
-          rx="1"
-          fill="rgba(255, 255, 255, 0.04)"
+          rx="3"
+          fill="var(--bg-surface)"
         />
 
         {/* Danger zone subtle tint past 20m */}
@@ -2423,18 +2432,19 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
           y="3"
           width={Math.max(0, 358 - (thresholdPct / 100) * 358)}
           height="10"
-          fill="rgba(239, 68, 68, 0.07)"
+          rx="2"
+          fill="rgba(239, 68, 68, 0.08)"
         />
 
-        {/* Active bar: #A855F7 up to 20m, turning #EF4444 past 20m */}
+        {/* Active bar: accent up to 20m, turning danger past 20m */}
         {totalFillPct > 0 && (
           <rect
             x="1"
             y="3"
             width={(totalFillPct / 100) * 358}
             height="10"
-            rx="1"
-            fill={isOverLimit ? '#EF4444' : '#A855F7'}
+            rx="3"
+            fill={isOverLimit ? 'var(--color-danger)' : 'var(--accent)'}
             style={{ transition: 'width 200ms ease, fill 200ms ease' }}
           />
         )}
@@ -2445,37 +2455,37 @@ export const SocialLeakGauge: React.FC<SocialLeakGaugeProps> = ({
           y="2.5"
           width="359"
           height="11"
-          rx="1"
+          rx="3"
           fill="none"
-          stroke="rgba(255, 255, 255, 0.08)"
+          stroke="var(--border-subtle)"
           strokeWidth="1"
         />
 
-        {/* Vertical #EF4444 danger threshold line at 20m */}
+        {/* Vertical danger threshold line at 20m */}
         <line
           x1={1 + (thresholdPct / 100) * 358}
           y1="0"
           x2={1 + (thresholdPct / 100) * 358}
           y2="16"
-          stroke="#EF4444"
+          stroke="var(--color-danger)"
           strokeWidth="1.5"
         />
 
         {/* Scale labels */}
-        <text x="1" y="25" textAnchor="start" fill="#52525B" fontSize="9" fontFamily={HUD_MONO}>
+        <text x="1" y="25" textAnchor="start" fill="var(--text-secondary)" fontSize="9" fontFamily="var(--font-sans)">
           0m
         </text>
         <text
           x={1 + (thresholdPct / 100) * 358}
           y="25"
           textAnchor="middle"
-          fill="#EF4444"
+          fill="var(--color-danger)"
           fontSize="9"
-          fontFamily={HUD_MONO}
+          fontFamily="var(--font-sans)"
         >
           {`${safeLimit}m`}
         </text>
-        <text x="359" y="25" textAnchor="end" fill="#52525B" fontSize="9" fontFamily={HUD_MONO}>
+        <text x="359" y="25" textAnchor="end" fill="var(--text-secondary)" fontSize="9" fontFamily="var(--font-sans)">
           {`${Math.round(scaleMax)}m`}
         </text>
       </svg>

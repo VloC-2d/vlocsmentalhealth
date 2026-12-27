@@ -88,6 +88,7 @@ export type StatsSubView =
   | 'hub'
   | 'checkin'
   | 'night'
+  | 'physical'
   | 'gym'
   | 'club'
   | 'gam-tree'
@@ -117,6 +118,10 @@ export function parseAppHash(rawHash: string): ParsedAppHash {
 
   if (cleaned === 'stats/night') {
     return { route: 'stats', lessonId: null, statsSubView: 'night' }
+  }
+
+  if (cleaned === 'stats/physical') {
+    return { route: 'stats', lessonId: null, statsSubView: 'physical' }
   }
 
   if (cleaned === 'stats/gym') {
