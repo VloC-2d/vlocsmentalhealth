@@ -73,6 +73,7 @@ import { TimedPracticeView } from './TimedPracticeView'
 import { ProjectsBentoView } from './ProjectsBentoView'
 import { AppSidebar } from './AppSidebar'
 import { WhiteboardLab } from './WhiteboardLab'
+import { PracticeHubView, type PracticeToolId } from './PracticeHubView'
 import { PlanningView } from './PlanningView'
 import { DashboardView } from './DashboardView'
 import './design-lab.css'
@@ -288,9 +289,7 @@ function DesignLabInner({
 }: DesignLabProps) {
   const cloudMode = isCloudMode()
   const [section, setSection] = useState<SectionId>(initialSection)
-  const [practiceTab, setPracticeTab] = useState<
-    'typing' | 'zetamac' | 'timed' | 'whiteboard'
-  >('typing')
+  const [practiceTab, setPracticeTab] = useState<PracticeToolId>('hub')
   const [personalView, setPersonalView] = useState<PersonalView>('root')
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
   const [studyInSubview, setStudyInSubview] = useState<boolean>(
@@ -429,9 +428,10 @@ function DesignLabInner({
     }
   }, [initialStatsView])
 
-  const openSection = (next: SectionId): void => {
+  const openSection = (next: SectionId, targetPracticeTool: PracticeToolId = 'hub'): void => {
     if (next === 'personal') setPersonalView('root')
     if (next === 'study') setActiveReaderLessonId(null)
+    if (next === 'practice') setPracticeTab(targetPracticeTool)
     if (next === 'stats') {
       setStatsTab('hub')
       setStatsQuickView(null)
@@ -1749,8 +1749,7 @@ function DesignLabInner({
           initialQuickView={statsQuickView}
           onClearQuickView={handleClearStatsQuickView}
           onOpenPractice={(tab = 'typing') => {
-            setPracticeTab(tab)
-            openSection('practice')
+            openSection('practice', tab)
           }}
           onOpenPlanning={() => openSection('planning')}
           calendarEvents={calendarFile.data.events}
@@ -1787,8 +1786,7 @@ function DesignLabInner({
             showSyncToast(msg, 'Stats →', () => openStatsSubView(tab))
           }
           onOpenWhiteboard={() => {
-            setPracticeTab('whiteboard')
-            openSection('practice')
+            openSection('practice', 'whiteboard')
           }}
         />
       )
@@ -2210,56 +2208,13 @@ function DesignLabInner({
 
     // section === 'practice'
     return (
-      <section className="dlab-module-page">
-        <header className="dlab-page-head">
-          <div>
-            <h1 className="dlab-page-title">Practice</h1>
-          </div>
-          <span className="dlab-mono-label">
-            Typing · Zetamac · Timed Practice · Whiteboard
-          </span>
-        </header>
-
-        <div className="dlab-cal-viewbar dlab-practice-tabbar" role="tablist" aria-label="Practice lab">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={practiceTab === 'typing'}
-            className={`dlab-filter-btn${practiceTab === 'typing' ? ' is-active' : ''}`}
-            onClick={() => setPracticeTab('typing')}
-          >
-            Typing Lab
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={practiceTab === 'zetamac'}
-            className={`dlab-filter-btn${practiceTab === 'zetamac' ? ' is-active' : ''}`}
-            onClick={() => setPracticeTab('zetamac')}
-          >
-            Zetamac
-          </button>
-          <span className="dlab-practice-divider" aria-hidden="true" />
-          <button
-            type="button"
-            role="tab"
-            aria-selected={practiceTab === 'timed'}
-            className={`dlab-filter-btn${practiceTab === 'timed' ? ' is-active' : ''}`}
-            onClick={() => setPracticeTab('timed')}
-          >
-            Timed Practice
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={practiceTab === 'whiteboard'}
-            className={`dlab-filter-btn${practiceTab === 'whiteboard' ? ' is-active' : ''}`}
-            onClick={() => setPracticeTab('whiteboard')}
-          >
-            Whiteboard Lab
-          </button>
-        </div>
-
+      <PracticeHubView
+        activeTool={practiceTab}
+        onSelectTool={setPracticeTab}
+        gamification={gamification}
+        typingProgress={liveTypingProgress}
+        onOpenMentalStats={() => openStatsSubView('mental')}
+      >
         {practiceTab === 'typing' && (
           <TypingPractice
             onSessionComplete={(session) => {
@@ -2328,7 +2283,7 @@ function DesignLabInner({
         )}
 
         {practiceTab === 'whiteboard' && <WhiteboardLab />}
-      </section>
+      </PracticeHubView>
     )
   }
 
@@ -2352,8 +2307,7 @@ function DesignLabInner({
 
   const handleOpenPractice = useCallback(
     (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard'): void => {
-      if (tab) setPracticeTab(tab)
-      openSection('practice')
+      openSection('practice', tab ?? 'hub')
     },
     [openSection],
   )

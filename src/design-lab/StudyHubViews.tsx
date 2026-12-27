@@ -3,6 +3,7 @@ import { fetchLessonDetail } from '../lib/api'
 import { todayISO, uid } from '../lib/dates'
 import { useDiskFile } from '../lib/useDiskFile'
 import { MathText } from '../learning/renderers/MathText'
+import { getGradeTrafficTone } from '../gamification/academicEngine'
 import type { UseGamificationReturn } from '../gamification/useGamification'
 import type {
   CalendarEvent,
@@ -23,6 +24,7 @@ import { PauExercisesPanel } from './pau/PauExercisesPanel'
 import { hasLabTab, pauSubjectToAcademicSlug, resolvePauSubjectKey } from './pau/pauHelpers'
 import { DihedralLabView } from './dihedral/DihedralLabView'
 import { PhysicsLabView } from './physics-lab/PhysicsLabView'
+import './study-hub.css'
 
 const EMPTY_PAU_EXERCISES: PauExercisesFile = { exercises: [] }
 
@@ -294,15 +296,72 @@ function deriveClassSubjects(schedule: ScheduleFile): ClassSubjectInfo[] {
   })
 }
 
-function subjectMonogram(name: string): string {
-  const clean = name
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-  if (clean.length === 0) return 'CL'
-  if (clean.length === 1) return clean[0]!.slice(0, 2).toUpperCase()
-  return `${clean[0]![0] ?? ''}${clean[1]![0] ?? ''}`.toUpperCase()
+function getSubjectDotColor(raw: string): string {
+  const s = raw.toLowerCase()
+  if (/math|matem|calc|algebr|integr|deriv/.test(s)) return 'var(--subj-math-border)'
+  if (/phys|f[ií]sic|optic|wave|mec[aá]n/.test(s)) return 'var(--subj-physics-border)'
+  if (/chem|qu[ií]mic/.test(s)) return 'var(--subj-chemistry-border)'
+  if (/leng|span|castell|literat|sintax/.test(s)) return 'var(--subj-language-border)'
+  if (/engl|ingl/.test(s)) return 'var(--subj-english-border)'
+  if (/esp[aã]n|spain|historia de esp|history/.test(s)) return 'var(--subj-history-border)'
+  if (/filo|phil|kant|plat|aristot/.test(s)) return 'var(--subj-philosophy-border)'
+  if (/dibu|draw|di[eé]dr|axonom|tangenc/.test(s)) return 'var(--subj-drawing-border)'
+  if (/info|comp|digit|tic|prog/.test(s)) return 'var(--subj-computing-border)'
+  return 'var(--subj-general-border)'
+}
+
+function formatShortExamDate(isoDate: string): string {
+  const parts = isoDate.split('-')
+  if (parts.length !== 3) return isoDate
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const monthIdx = Number(parts[1]) - 1
+  const day = Number(parts[2])
+  if (!Number.isFinite(monthIdx) || monthIdx < 0 || monthIdx > 11 || !Number.isFinite(day)) {
+    return isoDate
+  }
+  return `${months[monthIdx]} ${day}`
+}
+
+const STUDY_TABS: ReadonlyArray<{ id: StudyView; label: string }> = [
+  { id: 'root', label: 'Overview' },
+  { id: 'class', label: 'Class' },
+  { id: 'ioai', label: 'IOAI' },
+  { id: 'independent', label: 'Independent' },
+]
+
+function StudyHeader({
+  activeView,
+  subtitle,
+  onSelectView,
+}: {
+  activeView: StudyView
+  subtitle: string
+  onSelectView: (next: StudyView) => void
+}) {
+  return (
+    <header className="study-hub__header">
+      <div className="study-hub__header-top">
+        <div>
+          <h1 className="study-hub__title">Study</h1>
+          <p className="study-hub__subtitle">{subtitle}</p>
+        </div>
+      </div>
+      <nav className="study-hub__tabs" role="tablist" aria-label="Study sections">
+        {STUDY_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeView === tab.id}
+            className={`study-hub__tab${activeView === tab.id ? ' is-active' : ''}`}
+            onClick={() => onSelectView(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+    </header>
+  )
 }
 
 function categoryLabel(code: CurriculumLessonRow['category']): string {
@@ -403,6 +462,7 @@ function ClassSubjectDetail({
   gamification,
   onStatsRouted,
   onOpenWhiteboard,
+  initialSubTab = 'pau',
 }: {
   subject: ClassSubjectInfo
   scheduleTitle: string
@@ -413,12 +473,15 @@ function ClassSubjectDetail({
   gamification?: UseGamificationReturn
   onStatsRouted?: (msg: string, targetTab: 'academic') => void
   onOpenWhiteboard?: () => void
+  initialSubTab?: 'lab' | 'pau' | 'notes'
 }) {
   const subjectKey = resolvePauSubjectKey(subject.name)
   const academicSlug = subjectKey ? pauSubjectToAcademicSlug(subjectKey) : ''
   const showLabTab = Boolean(subjectKey && hasLabTab(subjectKey))
+  const resolvedInitialTab =
+    initialSubTab === 'lab' && !showLabTab ? 'pau' : initialSubTab
 
-  const [subTab, setSubTab] = useState<'lab' | 'pau' | 'notes'>('pau')
+  const [subTab, setSubTab] = useState<'lab' | 'pau' | 'notes'>(resolvedInitialTab)
   const [labPresetRequest, setLabPresetRequest] = useState<{
     module: string
     params: Record<string, number | string | boolean>
@@ -428,9 +491,9 @@ function ClassSubjectDetail({
   const presetNonceRef = useRef(0)
 
   useEffect(() => {
-    setSubTab('pau')
+    setSubTab(initialSubTab === 'lab' && !showLabTab ? 'pau' : initialSubTab)
     setLabPresetRequest(null)
-  }, [subject.name])
+  }, [subject.name, initialSubTab, showLabTab])
 
   const upcomingExams = useMemo(() => {
     const allExams = gamification?.state.exams ?? []
@@ -476,23 +539,23 @@ function ClassSubjectDetail({
 
   return (
     <div className="dlab-class-workspace">
-      <div className="dlab-class-subtabs" role="tablist" aria-label={`${subject.name} workspace tabs`}>
+      <div className="study-subtabs" role="tablist" aria-label={`${subject.name} workspace tabs`}>
         {showLabTab && (
           <button
             type="button"
             role="tab"
             aria-selected={subTab === 'lab'}
-            className={`dlab-class-subtab${subTab === 'lab' ? ' is-active' : ''}`}
+            className={`study-subtab${subTab === 'lab' ? ' is-active' : ''}`}
             onClick={() => setSubTab('lab')}
           >
-            Lab
+            {subjectKey === 'drawing' ? 'Lab 3D' : 'Lab'}
           </button>
         )}
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'pau'}
-          className={`dlab-class-subtab${subTab === 'pau' ? ' is-active' : ''}`}
+          className={`study-subtab${subTab === 'pau' ? ' is-active' : ''}`}
           onClick={() => setSubTab('pau')}
         >
           PAU Exercises
@@ -501,7 +564,7 @@ function ClassSubjectDetail({
           type="button"
           role="tab"
           aria-selected={subTab === 'notes'}
-          className={`dlab-class-subtab${subTab === 'notes' ? ' is-active' : ''}`}
+          className={`study-subtab${subTab === 'notes' ? ' is-active' : ''}`}
           onClick={() => setSubTab('notes')}
         >
           Notes &amp; Schedule
@@ -618,17 +681,17 @@ function ClassSubjectDetail({
 
 function IndependentSpacesGrid() {
   return (
-    <div className="dlab-practice-grid">
+    <div className="study-independent-grid">
       {INDEPENDENT_SPACES.map((space) => (
-        <article key={space.id} className="dlab-surface-card dlab-slot-placeholder">
-          <div className="dlab-surface-card__head">
-            <h2 className="dlab-surface-card__title">{space.title}</h2>
-            <span className="dlab-mono-label">OPEN SLOT</span>
+        <article key={space.id} className="study-independent-card">
+          <div className="study-independent-card__head">
+            <h2 className="study-independent-card__title">{space.title}</h2>
+            <span className="study-pillar-card__badge">{space.scope}</span>
           </div>
-          <p className="dlab-muted-line">{space.description}</p>
-          <div className="dlab-ext-meta">
-            <span>Scope: {space.scope}</span>
-            <span>Status: Ready</span>
+          <p className="study-independent-card__desc">{space.description}</p>
+          <div className="study-independent-card__meta">
+            <span>{space.subtitle}</span>
+            <span>Ready</span>
           </div>
         </article>
       ))}
@@ -663,6 +726,7 @@ export function StudyHubViews({
   const [selectedTrack, setSelectedTrack] = useState<'ALL' | TrackId>('ALL')
   const [ioaiSearch, setIoaiSearch] = useState('')
   const [selectedClassSubject, setSelectedClassSubject] = useState<string | null>(null)
+  const [selectedClassSubTab, setSelectedClassSubTab] = useState<'lab' | 'pau' | 'notes'>('pau')
 
   // Per-subject notes (dual local file / cloud document).
   const subjectNotesFile = useDiskFile<SubjectNotesFile>('subject-notes', 'json', { notes: {} })
@@ -715,10 +779,13 @@ export function StudyHubViews({
 
   const classSubjects = useMemo(() => deriveClassSubjects(schedule), [schedule])
 
-  const maxWeeklySlots = useMemo(
-    () => Math.max(1, ...classSubjects.map((s) => s.weeklySlots)),
-    [classSubjects],
-  )
+  const academicSubjectsBySlug = useMemo(() => {
+    const map = new Map<string, NonNullable<UseGamificationReturn['state']['subjects']>[number]>()
+    for (const s of gamification?.state.subjects ?? []) {
+      map.set(s.slug, s)
+    }
+    return map
+  }, [gamification?.state.subjects])
 
   const tracksMap = useMemo(() => {
     const m = new Map<TrackId, CurriculumTrack>()
@@ -968,33 +1035,40 @@ export function StudyHubViews({
     )
   }
 
+  const handleSelectStudyTab = (next: StudyView): void => {
+    if (next !== 'class') {
+      setSelectedClassSubject(null)
+    }
+    setView(next)
+  }
+
+  const openClassSubject = (name: string, subTab: 'lab' | 'pau' | 'notes' = 'pau'): void => {
+    setSelectedClassSubject(name)
+    setSelectedClassSubTab(subTab)
+    setView('class')
+  }
+
+  const studyHeaderSubtitle =
+    `${readyCount} ready · ${completedCount} / ${totalLessons} completed · ${classSubjects.length} class subjects` +
+    (tasksOpenToday > 0 ? ` · ${tasksOpenToday} tasks today` : '') +
+    (tasksOverdue > 0 ? ` · ${tasksOverdue} overdue` : '')
+
   /* ── Drill View: IOAI (Learning Order | By Track | Review Queue | Error Log) ────────────── */
 
   if (view === 'ioai') {
     const errorLog = progress.errorLog ?? []
-    const ioaiTitle =
-      ioaiViewMode === 'order'
-        ? 'IOAI · Learning Order'
-        : ioaiViewMode === 'track'
-          ? 'IOAI · By Track'
-          : ioaiViewMode === 'reviews'
-            ? 'IOAI · Review Queue'
-            : 'IOAI · Error Log'
 
     return (
-      <section className="dlab-module-page">
+      <section className="dlab-module-page study-hub">
+        <StudyHeader
+          activeView="ioai"
+          subtitle={studyHeaderSubtitle}
+          onSelectView={handleSelectStudyTab}
+        />
         <div className="dlab-study-drill">
           <div className="dlab-study-drill__top">
             <div>
-              <button
-                type="button"
-                className="dlab-back-btn"
-                onClick={() => setView('root')}
-              >
-                ← Back to Study
-              </button>
-              <h1 className="dlab-page-title">{ioaiTitle}</h1>
-              <p className="dlab-page-sub dlab-page-sub--mono">
+              <p className="study-hub__subtitle">
                 {readyCount} ready · {completedCount} / {totalLessons} completed ({ioaiPct}%) ·{' '}
                 {dueTodayItems.length} due
                 {tasksOpenToday > 0 ? ` · ${tasksOpenToday} tasks today` : ''}
@@ -1174,7 +1248,7 @@ export function StudyHubViews({
                 {dueTodayItems.length === 0 ? (
                   <p className="dlab-muted-line">
                     {upcomingReviewItems.length === 0
-                      ? 'No spaced reviews scheduled yet. Complete a lesson in 04 · Mastery Check to schedule +1d / +3d / +7d / +14d reviews.'
+                      ? 'No spaced reviews scheduled yet. Complete a lesson in Mastery Check to schedule +1d / +3d / +7d / +14d reviews.'
                       : 'No spaced reviews due today. Check upcoming scheduled cards below.'}
                   </p>
                 ) : (
@@ -1426,7 +1500,7 @@ export function StudyHubViews({
     )
   }
 
-  /* ── Drill View: Class (9 Real Timetable Subjects + Subject Drill-Down) ─────────────────── */
+  /* ── Drill View: Class (3-Column Surface Cards + Subject Drill-Down) ────────────────────── */
 
   if (view === 'class') {
     if (selectedClassSubject !== null) {
@@ -1435,26 +1509,38 @@ export function StudyHubViews({
         weeklySlots: 0,
         occurrences: [],
       }
+      const dotColor = getSubjectDotColor(subj.name)
 
       return (
-        <section className="dlab-module-page">
+        <section className="dlab-module-page study-hub">
+          <StudyHeader
+            activeView="class"
+            subtitle={studyHeaderSubtitle}
+            onSelectView={handleSelectStudyTab}
+          />
           <div className="dlab-study-drill">
-            <div className="dlab-study-drill__top">
+            <div className="study-detail-head">
               <div>
                 <button
                   type="button"
-                  className="dlab-back-btn"
+                  className="study-back-link"
                   onClick={() => setSelectedClassSubject(null)}
                 >
                   ← Back to Class
                 </button>
-                <h1 className="dlab-page-title">{subj.name}</h1>
-                <p className="dlab-page-sub dlab-page-sub--mono">
+                <h2 className="study-detail-title">
+                  <span
+                    className="study-detail-dot"
+                    style={{ background: dotColor }}
+                    aria-hidden="true"
+                  />
+                  {subj.name}
+                </h2>
+                <p className="study-hub__subtitle">
                   {schedule.title} · {subj.weeklySlots}{' '}
                   {subj.weeklySlots === 1 ? 'slot' : 'slots'} / wk
                 </p>
               </div>
-              <span className="dlab-mono-label">CLASS SUBJECT</span>
             </div>
 
             <ClassSubjectDetail
@@ -1467,6 +1553,7 @@ export function StudyHubViews({
               gamification={gamification}
               onStatsRouted={onStatsRouted}
               onOpenWhiteboard={onOpenWhiteboard}
+              initialSubTab={selectedClassSubTab}
             />
           </div>
         </section>
@@ -1474,60 +1561,118 @@ export function StudyHubViews({
     }
 
     return (
-      <section className="dlab-module-page">
-        <div className="dlab-study-drill">
-          <div className="dlab-study-drill__top">
-            <div>
-              <button
-                type="button"
-                className="dlab-back-btn"
-                onClick={() => setView('root')}
-              >
-                ← Back to Study
-              </button>
-              <h1 className="dlab-page-title">Class</h1>
-              <p className="dlab-page-sub dlab-page-sub--mono">
-                {schedule.title} · {classSubjects.length} subjects
-              </p>
-            </div>
-            <span className="dlab-mono-label">TIMETABLE SYNCED</span>
-          </div>
+      <section className="dlab-module-page study-hub">
+        <StudyHeader
+          activeView="class"
+          subtitle={studyHeaderSubtitle}
+          onSelectView={handleSelectStudyTab}
+        />
 
-          <div className="dlab-course-grid">
-            {classSubjects.map((subj) => {
-              const firstOcc = subj.occurrences[0]
-              const slotPct = Math.round((subj.weeklySlots / maxWeeklySlots) * 100)
-              const examsCount = matchingExamsForSubject(subj.name, calendarEvents).length
-              return (
+        <div className="study-class-grid">
+          {classSubjects.map((subj) => {
+            const dotColor = getSubjectDotColor(subj.name)
+            const subjectKey = resolvePauSubjectKey(subj.name)
+            const academicSlug = subjectKey ? pauSubjectToAcademicSlug(subjectKey) : ''
+            const academicSubject = academicSlug
+              ? academicSubjectsBySlug.get(academicSlug)
+              : undefined
+            const grade = academicSubject?.currentGrade
+            const isBoss = Boolean(academicSubject?.isBoss)
+            const showFocusTag =
+              isBoss || (typeof grade === 'number' && grade < 7.5)
+            const gradeTone =
+              typeof grade === 'number'
+                ? getGradeTrafficTone(grade, isBoss)
+                : null
+
+            const upcomingAcademicExam = academicSlug
+              ? (gamification?.state.exams ?? [])
+                  .filter(
+                    (e) =>
+                      !e.settledAt &&
+                      e.subjectSlug === academicSlug &&
+                      e.examDate >= today,
+                  )
+                  .sort((a, b) => a.examDate.localeCompare(b.examDate))[0]
+              : undefined
+
+            const upcomingCalExam = matchingExamsForSubject(
+              subj.name,
+              calendarEvents,
+            )
+              .filter((ev) => ev.date >= today)
+              .sort((a, b) => a.date.localeCompare(b.date))[0]
+
+            const firstOcc = subj.occurrences[0]
+            const subtitle = upcomingAcademicExam
+              ? `Next exam: ${upcomingAcademicExam.title} · ${formatShortExamDate(upcomingAcademicExam.examDate)}`
+              : upcomingCalExam
+                ? `Next exam: ${upcomingCalExam.title} · ${formatShortExamDate(upcomingCalExam.date)}`
+                : firstOcc
+                  ? `Next class: ${firstOcc.day.slice(0, 3)} ${firstOcc.start} · ${subj.weeklySlots} ${subj.weeklySlots === 1 ? 'slot' : 'slots'}/wk`
+                  : `${subj.weeklySlots} ${subj.weeklySlots === 1 ? 'slot' : 'slots'}/wk`
+
+            const hasLab = Boolean(subjectKey && hasLabTab(subjectKey))
+            const labChipLabel = subjectKey === 'drawing' ? 'Lab 3D' : 'Lab'
+
+            return (
+              <article key={subj.name} className="study-class-card">
                 <button
-                  key={subj.name}
                   type="button"
-                  className="dlab-course-card"
-                  onClick={() => setSelectedClassSubject(subj.name)}
+                  className="study-class-card__main"
+                  onClick={() => openClassSubject(subj.name, 'pau')}
                 >
-                  <div className="dlab-course-card__preview">
-                    <span className="dlab-course-card__kicker">CLASS</span>
-                    <span className="dlab-course-card__corner">{subj.weeklySlots} slots/wk</span>
-                    <span className="dlab-course-card__monogram">
-                      {subjectMonogram(subj.name)}
-                    </span>
-                  </div>
-                  <div className="dlab-course-card__body">
-                    <div className="dlab-course-card__title">{subj.name}</div>
-                    <div className="dlab-course-card__sub">
-                      {firstOcc
-                        ? `${firstOcc.day.slice(0, 3)} ${firstOcc.start} · ${subj.weeklySlots} slots/wk`
-                        : `${subj.weeklySlots} slots/wk`}
-                      {examsCount > 0 ? ` · ${examsCount} exam` : ''}
+                  <div className="study-class-card__head">
+                    <div className="study-class-card__identity">
+                      <span
+                        className="study-class-card__dot"
+                        style={{ background: dotColor }}
+                        aria-hidden="true"
+                      />
+                      <h2 className="study-class-card__name">{subj.name}</h2>
                     </div>
-                    <div className="dlab-progress-track" aria-hidden="true">
-                      <div className="dlab-progress-fill" style={{ width: `${slotPct}%` }} />
+                    <div className="study-class-card__badges">
+                      {showFocusTag && (
+                        <span className="study-focus-tag">Focus</span>
+                      )}
+                      {typeof grade === 'number' && gradeTone && (
+                        <span className={`study-grade-pill is-${gradeTone}`}>
+                          {grade.toFixed(1)}
+                        </span>
+                      )}
                     </div>
                   </div>
+                  <p className="study-class-card__subtitle">{subtitle}</p>
                 </button>
-              )
-            })}
-          </div>
+
+                <div className="study-class-card__chips">
+                  {hasLab && (
+                    <button
+                      type="button"
+                      className="study-jump-chip"
+                      onClick={() => openClassSubject(subj.name, 'lab')}
+                    >
+                      {labChipLabel}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="study-jump-chip"
+                    onClick={() => openClassSubject(subj.name, 'pau')}
+                  >
+                    PAU
+                  </button>
+                  <button
+                    type="button"
+                    className="study-jump-chip"
+                    onClick={() => openClassSubject(subj.name, 'notes')}
+                  >
+                    Notes
+                  </button>
+                </div>
+              </article>
+            )
+          })}
         </div>
       </section>
     )
@@ -1537,158 +1682,130 @@ export function StudyHubViews({
 
   if (view === 'independent') {
     return (
-      <section className="dlab-module-page">
-        <div className="dlab-study-drill">
-          <div className="dlab-study-drill__top">
-            <div>
-              <button
-                type="button"
-                className="dlab-back-btn"
-                onClick={() => setView('root')}
-              >
-                ← Back to Study
-              </button>
-              <h1 className="dlab-page-title">Independent</h1>
-              <p className="dlab-page-sub dlab-page-sub--mono">
-                3 spaces · Technical reading, languages, and custom self-study tracks
-              </p>
-            </div>
-            <span className="dlab-mono-label">SELF-STUDY HUB</span>
-          </div>
-
-          <IndependentSpacesGrid />
-        </div>
+      <section className="dlab-module-page study-hub">
+        <StudyHeader
+          activeView="independent"
+          subtitle={studyHeaderSubtitle}
+          onSelectView={handleSelectStudyTab}
+        />
+        <IndependentSpacesGrid />
       </section>
     )
   }
 
-  /* ── Top-Level Study Hub: Continue Strip + 3 General-Concept Cards ──────────────────────── */
+  /* ── Top-Level Study Hub: Continue Strip + 3 Pillar Cards ───────────────────────────────── */
 
   const continueTargetId = nextLesson?.id ?? readyLessons[0]?.id ?? 'B1'
 
   return (
-    <section className="dlab-module-page">
-      <header className="dlab-page-head">
-        <div>
-          <h1 className="dlab-page-title">Study</h1>
-          <p className="dlab-page-sub dlab-page-sub--mono">
-            {readyCount} ready · {completedCount} / {totalLessons} completed · {classSubjects.length}{' '}
-            class subjects
-            {tasksOpenToday > 0 ? ` · ${tasksOpenToday} tasks today` : ''}
-            {tasksOverdue > 0 ? ` · ${tasksOverdue} overdue` : ''}
-          </p>
-        </div>
-      </header>
+    <section className="dlab-module-page study-hub">
+      <StudyHeader
+        activeView="root"
+        subtitle={studyHeaderSubtitle}
+        onSelectView={handleSelectStudyTab}
+      />
 
-      <div className="dlab-study-workspace">
-        {/* Compact Continue Studying Strip */}
-        <div className="dlab-continue-strip">
-          <div className="dlab-continue-strip__left">
-            <span className="dlab-mono-label">CONTINUE STUDYING</span>
-            <div className="dlab-continue-pills">
-              {readyLessons.map((lesson) => (
-                <button
-                  key={lesson.id}
-                  type="button"
-                  className="dlab-ready-action-pill"
-                  onClick={() => openLesson(lesson.id)}
-                >
-                  <span className="dlab-ready-action-pill__id">{lesson.id}</span>
-                  <span className="dlab-ready-action-pill__title">
-                    {stripBackticks(lesson.title)}
-                  </span>
-                </button>
-              ))}
-            </div>
+      <div className="study-overview-continue">
+        <div className="study-overview-continue__left">
+          <span className="study-overview-continue__label">Continue Studying</span>
+          <div className="study-overview-continue__pills">
+            {readyLessons.map((lesson) => (
+              <button
+                key={lesson.id}
+                type="button"
+                className="study-ready-chip"
+                onClick={() => openLesson(lesson.id)}
+              >
+                <span className="study-ready-chip__id">{lesson.id}</span>
+                <span className="study-ready-chip__title">
+                  {stripBackticks(lesson.title)}
+                </span>
+              </button>
+            ))}
           </div>
-          <button
-            type="button"
-            className="dlab-white-btn"
-            onClick={() => openLesson(continueTargetId)}
-          >
-            Continue →
-          </button>
         </div>
+        <button
+          type="button"
+          className="study-primary-btn"
+          onClick={() => openLesson(continueTargetId)}
+        >
+          Continue →
+        </button>
+      </div>
 
-        {/* 3-Column Grid of ONLY 3 General Concept Cards */}
-        <div className="dlab-course-grid">
-          <button
-            type="button"
-            className="dlab-course-card dlab-course-card--concept"
-            onClick={() => setView('ioai')}
-          >
-            <div className="dlab-course-card__preview">
-              <span className="dlab-course-card__kicker">COMPETITIVE AI</span>
-              {readyCount > 0 && <span className="dlab-ready-pill">{readyCount} READY</span>}
-              <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                IOAI
-              </span>
-            </div>
-            <div className="dlab-course-card__body">
-              <div className="dlab-course-card__title">IOAI</div>
-              <div className="dlab-course-card__meta">
-                {readyCount} ready · {completedCount} / {totalLessons} completed
-              </div>
-              <div className="dlab-course-card__desc">
-                81-lesson competitive AI curriculum in dependency order
-              </div>
-              <div className="dlab-progress-track" aria-hidden="true">
-                <div className="dlab-progress-fill" style={{ width: `${ioaiPct}%` }} />
-              </div>
-            </div>
-          </button>
+      <div className="study-overview-grid">
+        <button
+          type="button"
+          className="study-pillar-card"
+          onClick={() => setView('ioai')}
+        >
+          <div className="study-pillar-card__top">
+            <span className="study-pillar-card__eyebrow">Competitive AI</span>
+            {readyCount > 0 && (
+              <span className="study-pillar-card__badge">{readyCount} ready</span>
+            )}
+          </div>
+          <div>
+            <h2 className="study-pillar-card__title">IOAI</h2>
+            <p className="study-pillar-card__meta">
+              {completedCount} / {totalLessons} completed ({ioaiPct}%)
+            </p>
+            <p className="study-pillar-card__desc">
+              81-lesson competitive AI curriculum in dependency order
+            </p>
+          </div>
+          <div className="study-progress-track" aria-hidden="true">
+            <div className="study-progress-fill" style={{ width: `${ioaiPct}%` }} />
+          </div>
+        </button>
 
-          <button
-            type="button"
-            className="dlab-course-card dlab-course-card--concept"
-            onClick={() => {
-              setSelectedClassSubject(null)
-              setView('class')
-            }}
-          >
-            <div className="dlab-course-card__preview">
-              <span className="dlab-course-card__kicker">SCHOOL TIMETABLE</span>
-              <span className="dlab-course-card__corner">{classSubjects.length} SUBJECTS</span>
-              <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                Class
-              </span>
-            </div>
-            <div className="dlab-course-card__body">
-              <div className="dlab-course-card__title">Class</div>
-              <div className="dlab-course-card__meta">{classSubjects.length} subjects</div>
-              <div className="dlab-course-card__desc">
-                Weekly timetable subjects, notes, and upcoming exams
-              </div>
-              <div className="dlab-progress-track" aria-hidden="true">
-                <div className="dlab-progress-fill" style={{ width: '0%' }} />
-              </div>
-            </div>
-          </button>
+        <button
+          type="button"
+          className="study-pillar-card"
+          onClick={() => {
+            setSelectedClassSubject(null)
+            setView('class')
+          }}
+        >
+          <div className="study-pillar-card__top">
+            <span className="study-pillar-card__eyebrow">School Timetable</span>
+            <span className="study-pillar-card__badge">{classSubjects.length} subjects</span>
+          </div>
+          <div>
+            <h2 className="study-pillar-card__title">Class</h2>
+            <p className="study-pillar-card__meta">{schedule.title}</p>
+            <p className="study-pillar-card__desc">
+              Subjects, grades, PAU banks, interactive labs, and notes
+            </p>
+          </div>
+          <div className="study-progress-track" aria-hidden="true">
+            <div
+              className="study-progress-fill"
+              style={{ width: classSubjects.length > 0 ? '100%' : '0%' }}
+            />
+          </div>
+        </button>
 
-          <button
-            type="button"
-            className="dlab-course-card dlab-course-card--concept"
-            onClick={() => setView('independent')}
-          >
-            <div className="dlab-course-card__preview">
-              <span className="dlab-course-card__kicker">SELF-STUDY</span>
-              <span className="dlab-course-card__corner">3 SPACES</span>
-              <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                Independent
-              </span>
-            </div>
-            <div className="dlab-course-card__body">
-              <div className="dlab-course-card__title">Independent</div>
-              <div className="dlab-course-card__meta">3 spaces</div>
-              <div className="dlab-course-card__desc">
-                Technical reading, languages, and custom self-study tracks
-              </div>
-              <div className="dlab-progress-track" aria-hidden="true">
-                <div className="dlab-progress-fill" style={{ width: '0%' }} />
-              </div>
-            </div>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="study-pillar-card"
+          onClick={() => setView('independent')}
+        >
+          <div className="study-pillar-card__top">
+            <span className="study-pillar-card__eyebrow">Self-Study</span>
+            <span className="study-pillar-card__badge">3 spaces</span>
+          </div>
+          <div>
+            <h2 className="study-pillar-card__title">Independent</h2>
+            <p className="study-pillar-card__meta">Reading, languages &amp; custom</p>
+            <p className="study-pillar-card__desc">
+              Technical reading, language immersion, and self-designed tracks
+            </p>
+          </div>
+          <div className="study-progress-track" aria-hidden="true">
+            <div className="study-progress-fill" style={{ width: '0%' }} />
+          </div>
+        </button>
       </div>
     </section>
   )

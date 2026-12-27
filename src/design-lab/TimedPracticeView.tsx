@@ -11,6 +11,7 @@ import type {
   OlympiadDrillsFile,
   OlympiadDrillStatus,
 } from '../types'
+import './practice.css'
 
 const EMPTY_DRILLS: OlympiadDrillsFile = getInitialDocument<OlympiadDrillsFile>('olympiad-drills')
 

@@ -16,24 +16,53 @@ const GRID_STEP = 24
 const MAJOR_GRID_STEP = 120
 const ERASER_RADIUS = 14
 
-const PALETTE = {
-  bg: '#0a0c0b',
-  panel: '#0d100f',
-  elevated: '#121614',
-  deepViolet: '#141022',
-  border: '#1c211f',
-  borderStrong: '#4c3680',
-  gridLine: '#1e1a2e',
-  gridMajor: '#2b2442',
-  templateHairline: '#4c3680',
-  templateAccent: '#a78bfa',
-  chalk: '#ecefed',
-  violet: '#a78bfa',
-  amber: '#cca45a',
-  crimson: '#cf6a6a',
-  slate: '#8fa8c8',
-  muted: '#7d8681',
-} as const
+interface BoardPalette {
+  bg: string
+  gridLine: string
+  gridMajor: string
+  templateHairline: string
+  templateAccent: string
+  chalk: string
+  violet: string
+  amber: string
+  crimson: string
+  slate: string
+}
+
+const DARK_BOARD_PALETTE: BoardPalette = {
+  bg: '#1D1D1B',
+  gridLine: 'rgba(255, 255, 255, 0.05)',
+  gridMajor: 'rgba(255, 255, 255, 0.11)',
+  templateHairline: 'rgba(167, 139, 250, 0.45)',
+  templateAccent: '#A78BFA',
+  chalk: '#F2F0EB',
+  violet: '#A78BFA',
+  amber: '#D99B38',
+  crimson: '#E06C6C',
+  slate: '#8FA8C8',
+}
+
+const LIGHT_BOARD_PALETTE: BoardPalette = {
+  bg: '#FFFFFF',
+  gridLine: 'rgba(28, 27, 25, 0.06)',
+  gridMajor: 'rgba(28, 27, 25, 0.13)',
+  templateHairline: 'rgba(124, 92, 252, 0.45)',
+  templateAccent: '#7C5CFC',
+  chalk: '#1C1B19',
+  violet: '#7C5CFC',
+  amber: '#B45309',
+  crimson: '#DC2626',
+  slate: '#475569',
+}
+
+function getBoardPalette(): BoardPalette {
+  if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light') {
+    return LIGHT_BOARD_PALETTE
+  }
+  return DARK_BOARD_PALETTE
+}
+
+const PALETTE = DARK_BOARD_PALETTE
 
 const TOOLS: ReadonlyArray<{ id: WhiteboardTool; label: string }> = [
   { id: 'pen', label: 'Pen' },
@@ -91,9 +120,10 @@ const WHITEBOARD_CSS = `
   display: flex;
   flex-direction: column;
   padding: 0;
-  background: #0d100f;
-  border: 1px solid #4c3680;
-  border-radius: 2px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
@@ -102,9 +132,9 @@ const WHITEBOARD_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 14px;
-  background: #141022;
-  border-bottom: 1px solid #1c211f;
+  padding: 12px 18px;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
   flex-wrap: wrap;
 }
 
@@ -118,19 +148,18 @@ const WHITEBOARD_CSS = `
 .dlab-wb-glyph {
   width: 6px;
   height: 6px;
-  border-radius: 1px;
-  background: #a78bfa;
+  border-radius: 50%;
+  background: var(--accent);
   flex-shrink: 0;
 }
 
 .dlab-wb-title {
   margin: 0;
-  font-family: var(--dlab-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #ecefed;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
 }
 
 .dlab-wb-status-bar {
@@ -144,34 +173,35 @@ const WHITEBOARD_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid #1c211f;
-  border-radius: 2px;
-  background: #0a0c0b;
-  color: #b7beb9;
-  font-family: var(--dlab-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
 .dlab-wb-pill.is-violet {
-  border-color: #4c3680;
-  background: rgba(167, 139, 250, 0.08);
-  color: #a78bfa;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .dlab-wb-pill.is-amber {
-  border-color: #5a4320;
-  background: rgba(204, 164, 90, 0.1);
-  color: #cca45a;
+  border-color: color-mix(in srgb, var(--color-warning) 40%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
 }
 
 .dlab-wb-pill.is-crimson {
-  border-color: #5e2929;
-  background: rgba(207, 106, 106, 0.1);
-  color: #cf6a6a;
+  border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
 }
 
 .dlab-wb-boards-bar {
@@ -179,9 +209,9 @@ const WHITEBOARD_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  background: #0a0c0b;
-  border-bottom: 1px solid #1c211f;
+  padding: 10px 18px;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
   flex-wrap: wrap;
 }
 
@@ -203,20 +233,20 @@ const WHITEBOARD_CSS = `
 .dlab-wb-rename-input {
   width: 170px;
   max-width: 100%;
-  min-height: 36px;
+  min-height: 34px;
   padding: 6px 10px;
-  border: 1px solid #2b332f;
-  border-radius: 2px;
-  background: #121614;
-  color: #ecefed;
-  font-family: var(--dlab-mono);
-  font-size: 11.5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
   outline: none;
   transition: border-color 0.14s ease;
 }
 
 .dlab-wb-rename-input:focus {
-  border-color: #a78bfa;
+  border-color: var(--accent);
 }
 
 .dlab-wb-toolbar {
@@ -224,9 +254,9 @@ const WHITEBOARD_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  background: #0d100f;
-  border-bottom: 1px solid #1c211f;
+  padding: 10px 18px;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
   flex-wrap: wrap;
 }
 
@@ -238,18 +268,17 @@ const WHITEBOARD_CSS = `
 }
 
 .dlab-wb-group-label {
-  font-family: var(--dlab-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #7d8681;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
   margin-right: 2px;
 }
 
 .dlab-wb-sep {
   width: 1px;
-  height: 22px;
-  background: #1c211f;
+  height: 20px;
+  background: var(--border-subtle);
   margin: 0 2px;
 }
 
@@ -258,24 +287,24 @@ const WHITEBOARD_CSS = `
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid #2b332f;
-  border-radius: 2px;
-  background: #121614;
-  color: #ecefed;
-  font-family: var(--dlab-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
 .dlab-wb-btn:hover:not(:disabled) {
-  border-color: #a78bfa;
-  background: #141022;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .dlab-wb-btn:disabled {
@@ -284,90 +313,92 @@ const WHITEBOARD_CSS = `
 }
 
 .dlab-wb-btn.is-ghost {
-  border-color: #1c211f;
+  border-color: var(--border-subtle);
   background: transparent;
-  color: #7d8681;
+  color: var(--text-secondary);
 }
 
 .dlab-wb-btn.is-ghost:hover:not(:disabled) {
-  border-color: #4c3680;
-  color: #ecefed;
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
 .dlab-wb-btn.is-active {
-  border-color: #a78bfa;
-  background: rgba(167, 139, 250, 0.14);
-  color: #a78bfa;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .dlab-wb-btn.is-danger:hover:not(:disabled) {
-  border-color: #cf6a6a;
-  background: rgba(207, 106, 106, 0.12);
-  color: #cf6a6a;
+  border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
 }
 
 .dlab-wb-swatch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 34px;
+  min-height: 34px;
   padding: 0;
-  border: 1px solid #1c211f;
-  border-radius: 2px;
-  background: #121614;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .dlab-wb-swatch:hover {
-  border-color: #2b332f;
+  border-color: var(--border-strong);
 }
 
 .dlab-wb-swatch.is-active {
-  border-color: #a78bfa;
-  background: #141022;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .dlab-wb-swatch__dot {
   width: 14px;
   height: 14px;
-  border-radius: 1px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
 }
 
 .dlab-wb-width-line {
   display: block;
   width: 18px;
   background: currentColor;
-  border-radius: 1px;
+  border-radius: 2px;
 }
 
 .dlab-wb-hud {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  padding: 6px 11px;
-  border: 1px solid #4c3680;
-  border-radius: 2px;
-  background: #0a0c0b;
-  color: #a78bfa;
-  font-family: var(--dlab-mono);
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .dlab-wb-hud.is-idle {
-  border-color: #1c211f;
-  color: #7d8681;
+  border-color: var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
 }
 
 .dlab-wb-stage {
   position: relative;
   width: 100%;
-  background: #0a0c0b;
+  background: var(--bg-surface);
   overflow: hidden;
 }
 
@@ -513,12 +544,13 @@ function formatGeometryHud(draft: DrawDraft | null): string {
 
 function drawGridLayer(ctx: CanvasRenderingContext2D, gridMode: WhiteboardGridMode): void {
   if (gridMode === 'blank') return
+  const palette = getBoardPalette()
 
   ctx.save()
   ctx.lineWidth = 1
 
   if (gridMode === 'square') {
-    ctx.strokeStyle = PALETTE.gridLine
+    ctx.strokeStyle = palette.gridLine
     ctx.beginPath()
     for (let x = GRID_STEP; x < BOARD_W; x += GRID_STEP) {
       if (x % MAJOR_GRID_STEP === 0) continue
@@ -534,7 +566,7 @@ function drawGridLayer(ctx: CanvasRenderingContext2D, gridMode: WhiteboardGridMo
     }
     ctx.stroke()
 
-    ctx.strokeStyle = PALETTE.gridMajor
+    ctx.strokeStyle = palette.gridMajor
     ctx.beginPath()
     for (let x = MAJOR_GRID_STEP; x < BOARD_W; x += MAJOR_GRID_STEP) {
       const crispX = x + 0.5
@@ -559,7 +591,7 @@ function drawGridLayer(ctx: CanvasRenderingContext2D, gridMode: WhiteboardGridMo
   const originX = BOARD_W / 2
   const originY = BOARD_H / 2
 
-  ctx.strokeStyle = PALETTE.gridLine
+  ctx.strokeStyle = palette.gridLine
   ctx.beginPath()
 
   // Vertical lines centered around BOARD_W / 2
@@ -619,6 +651,7 @@ function drawTemplateArrow(
 
 function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTemplate): void {
   if (template === 'clean') return
+  const palette = getBoardPalette()
 
   ctx.save()
   ctx.lineCap = 'round'
@@ -630,7 +663,7 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     const margin = 44
     const tickStep = 48
 
-    ctx.strokeStyle = PALETTE.templateHairline
+    ctx.strokeStyle = palette.templateHairline
     ctx.lineWidth = 1.25
     ctx.beginPath()
     ctx.moveTo(margin, cy)
@@ -640,7 +673,7 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.stroke()
 
     // Ticks every 48px along X and Y
-    ctx.strokeStyle = PALETTE.templateAccent
+    ctx.strokeStyle = palette.templateAccent
     ctx.lineWidth = 1
     ctx.globalAlpha = 0.55
     ctx.beginPath()
@@ -659,10 +692,10 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.stroke()
 
     ctx.globalAlpha = 0.85
-    drawTemplateArrow(ctx, margin, cy, BOARD_W - margin, cy, PALETTE.templateAccent)
-    drawTemplateArrow(ctx, cx, BOARD_H - margin, cx, margin, PALETTE.templateAccent)
+    drawTemplateArrow(ctx, margin, cy, BOARD_W - margin, cy, palette.templateAccent)
+    drawTemplateArrow(ctx, cx, BOARD_H - margin, cx, margin, palette.templateAccent)
 
-    ctx.fillStyle = PALETTE.templateAccent
+    ctx.fillStyle = palette.templateAccent
     ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
     ctx.fillText('X', BOARD_W - margin + 8, cy + 4)
     ctx.fillText('Y', cx + 10, margin + 4)
@@ -682,7 +715,7 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     const cy = ay - baseLen * Math.tan(theta)
 
     // Wedge triangle
-    ctx.strokeStyle = PALETTE.templateAccent
+    ctx.strokeStyle = palette.templateAccent
     ctx.globalAlpha = 0.7
     ctx.lineWidth = 1.4
     ctx.beginPath()
@@ -698,12 +731,12 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.strokeRect(bx - 16, by - 16, 16, 16)
 
     // 30° angle arc at (ax, ay)
-    ctx.strokeStyle = PALETTE.templateAccent
+    ctx.strokeStyle = palette.templateAccent
     ctx.globalAlpha = 0.8
     ctx.beginPath()
     ctx.arc(ax, ay, 48, -theta, 0)
     ctx.stroke()
-    ctx.fillStyle = PALETTE.templateAccent
+    ctx.fillStyle = palette.templateAccent
     ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace'
     ctx.fillText('30°', ax + 56, ay - 10)
 
@@ -721,20 +754,20 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.save()
     ctx.translate(blockCenterX, blockCenterY)
     ctx.rotate(-theta)
-    ctx.strokeStyle = PALETTE.templateAccent
-    ctx.fillStyle = 'rgba(76, 54, 128, 0.28)'
+    ctx.strokeStyle = palette.templateAccent
+    ctx.fillStyle = palette.templateAccent === '#7C5CFC' ? 'rgba(124, 92, 252, 0.12)' : 'rgba(167, 139, 250, 0.18)'
     ctx.globalAlpha = 0.85
     ctx.lineWidth = 1.4
     ctx.fillRect(-blockW / 2, -blockH / 2, blockW, blockH)
     ctx.strokeRect(-blockW / 2, -blockH / 2, blockW, blockH)
-    ctx.fillStyle = PALETTE.templateAccent
+    ctx.fillStyle = palette.templateAccent
     ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
     ctx.fillText('m', -4, 4)
     ctx.restore()
 
     // Dotted Normal (N) & Weight (mg) guide axes
     ctx.setLineDash([4, 4])
-    ctx.strokeStyle = PALETTE.templateAccent
+    ctx.strokeStyle = palette.templateAccent
     ctx.globalAlpha = 0.65
     ctx.lineWidth = 1.2
 
@@ -753,10 +786,10 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.stroke()
     ctx.setLineDash([])
 
-    drawTemplateArrow(ctx, blockCenterX, blockCenterY, nTipX, nTipY, PALETTE.templateAccent)
-    drawTemplateArrow(ctx, blockCenterX, blockCenterY, mgTipX, mgTipY, PALETTE.templateAccent)
+    drawTemplateArrow(ctx, blockCenterX, blockCenterY, nTipX, nTipY, palette.templateAccent)
+    drawTemplateArrow(ctx, blockCenterX, blockCenterY, mgTipX, mgTipY, palette.templateAccent)
 
-    ctx.fillStyle = PALETTE.templateAccent
+    ctx.fillStyle = palette.templateAccent
     ctx.globalAlpha = 0.9
     ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
     ctx.fillText('N', nTipX - 18, nTipY + 2)
@@ -772,7 +805,7 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     const centerX = BOARD_W / 2
 
     // Main Ground Line (LT)
-    ctx.strokeStyle = PALETTE.templateAccent
+    ctx.strokeStyle = palette.templateAccent
     ctx.globalAlpha = 0.8
     ctx.lineWidth = 1.4
     ctx.beginPath()
@@ -796,7 +829,7 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
 
     // Vertical projection reference guide
     ctx.setLineDash([4, 5])
-    ctx.strokeStyle = PALETTE.templateHairline
+    ctx.strokeStyle = palette.templateHairline
     ctx.globalAlpha = 0.95
     ctx.lineWidth = 1.1
     ctx.beginPath()
@@ -805,7 +838,7 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.stroke()
     ctx.setLineDash([])
 
-    ctx.fillStyle = PALETTE.templateAccent
+    ctx.fillStyle = palette.templateAccent
     ctx.globalAlpha = 0.85
     ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
     ctx.fillText('L', leftX - 16, ltY + 4)
@@ -937,8 +970,9 @@ function renderBoardScene(
   draft: DrawDraft | null,
   snapHover: Point | null,
 ): void {
+  const palette = getBoardPalette()
   ctx.save()
-  ctx.fillStyle = PALETTE.bg
+  ctx.fillStyle = palette.bg
   ctx.fillRect(0, 0, BOARD_W, BOARD_H)
 
   drawGridLayer(ctx, board.gridMode)
@@ -954,7 +988,7 @@ function renderBoardScene(
 
   if (snapHover) {
     ctx.save()
-    ctx.strokeStyle = PALETTE.violet
+    ctx.strokeStyle = palette.violet
     ctx.globalAlpha = 0.7
     ctx.lineWidth = 1
     ctx.beginPath()
@@ -1196,7 +1230,15 @@ export function WhiteboardLab() {
       drawNow()
     }
     window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    const observer = new MutationObserver(() => drawNow())
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    })
+    return () => {
+      window.removeEventListener('resize', onResize)
+      observer.disconnect()
+    }
   }, [drawNow])
 
   const toLogicalPoint = useCallback((e: ReactPointerEvent<HTMLCanvasElement>): Point => {
@@ -1383,7 +1425,7 @@ export function WhiteboardLab() {
         <div className="dlab-wb-head">
           <div className="dlab-wb-head__left">
             <span className="dlab-wb-glyph" aria-hidden="true" />
-            <h2 className="dlab-wb-title">01 / TECHNICAL &amp; PHYSICS WHITEBOARD</h2>
+            <h2 className="dlab-wb-title">Technical &amp; Physics Whiteboard</h2>
           </div>
 
           <div className="dlab-wb-status-bar">

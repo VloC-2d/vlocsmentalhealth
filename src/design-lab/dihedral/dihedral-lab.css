@@ -5,8 +5,8 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  color: #f4f4f6;
-  background: #000000;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
   overflow-x: hidden;
   box-sizing: border-box;
 }
@@ -26,8 +26,8 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 12px 14px;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   min-width: 0;
 }
@@ -44,13 +44,13 @@
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.02em;
-  color: #f4f4f6;
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__subtitle {
   margin: 0;
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -68,8 +68,8 @@
   flex-wrap: wrap;
   align-items: center;
   padding: 2px;
-  background: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   gap: 2px;
   min-width: 0;
@@ -80,7 +80,7 @@
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-secondary);
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11.5px;
   font-weight: 500;
@@ -92,13 +92,13 @@
 }
 
 .dlab-dihedral__mode-btn:hover {
-  color: #f4f4f6;
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__mode-btn.is-active {
-  background: rgba(168, 85, 247, 0.18);
-  border-color: #a855f7;
-  color: #f4f4f6;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__scene-wrap {
@@ -111,9 +111,9 @@
 
 .dlab-dihedral__select {
   appearance: none;
-  background: #000000;
-  color: #f4f4f6;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 6px 26px 6px 10px;
   font-size: 12px;
@@ -121,8 +121,8 @@
   min-width: 190px;
   max-width: 280px;
   cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, #9ca3af 50%),
-    linear-gradient(135deg, #9ca3af 50%, transparent 50%);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
   background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
@@ -130,7 +130,7 @@
 
 .dlab-dihedral__select:focus {
   outline: none;
-  border-color: #a855f7;
+  border-color: var(--accent);
 }
 
 .dlab-dihedral__btn {
@@ -139,9 +139,9 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #060609;
-  color: #d1d5db;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11.5px;
   font-weight: 500;
@@ -153,8 +153,8 @@
 }
 
 .dlab-dihedral__btn:hover:not(:disabled) {
-  border-color: rgba(168, 85, 247, 0.55);
-  color: #f4f4f6;
+  border-color: var(--accent-border);
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__btn:disabled {
@@ -163,38 +163,38 @@
 }
 
 .dlab-dihedral__btn.is-active {
-  background: rgba(168, 85, 247, 0.18);
-  border-color: #a855f7;
-  color: #f4f4f6;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__btn--violet {
-  border-color: rgba(168, 85, 247, 0.55);
-  background: rgba(168, 85, 247, 0.14);
-  color: #e9d5ff;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .dlab-dihedral__btn--violet:hover:not(:disabled) {
-  border-color: #c084fc;
-  background: rgba(168, 85, 247, 0.24);
-  color: #ffffff;
+  border-color: var(--accent);
+  background: var(--accent-wash-hover);
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__btn--danger {
   border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  color: var(--color-danger);
 }
 
 .dlab-dihedral__btn--danger:hover:not(:disabled) {
-  border-color: #ef4444;
+  border-color: var(--color-danger);
   background: rgba(239, 68, 68, 0.12);
-  color: #fecaca;
+  color: var(--color-danger);
 }
 
 .dlab-dihedral__btn--ghost {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #9ca3af;
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
 }
 
 /* ── PAU Preset Banner ─────────────────────────────────────────────────────── */
@@ -205,10 +205,10 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  background: rgba(168, 85, 247, 0.14);
-  border: 1px solid #a855f7;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
   border-radius: 4px;
-  color: #e9d5ff;
+  color: var(--accent);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -216,7 +216,7 @@
 .dlab-dihedral__preset-banner.is-error {
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(239, 68, 68, 0.55);
-  color: #fecaca;
+  color: var(--color-danger);
 }
 
 .dlab-dihedral__preset-text {
@@ -226,7 +226,7 @@
 
 .dlab-dihedral__preset-dismiss {
   appearance: none;
-  border: 1px solid rgba(192, 132, 252, 0.4);
+  border: 1px solid var(--accent-border);
   background: transparent;
   color: inherit;
   font-size: 15px;
@@ -242,7 +242,7 @@
 }
 
 .dlab-dihedral__preset-dismiss:hover {
-  background: rgba(168, 85, 247, 0.24);
+  background: var(--accent-wash-hover);
 }
 
 /* ── 2D CAD Toolbar ────────────────────────────────────────────────────────── */
@@ -252,8 +252,8 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   min-width: 0;
 }
@@ -283,7 +283,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #c084fc;
+  color: var(--accent);
   margin-right: 2px;
   white-space: nowrap;
 }
@@ -294,9 +294,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: #000000;
-  color: #d1d5db;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11px;
   font-weight: 500;
@@ -308,31 +308,31 @@
 }
 
 .dlab-dihedral__tool-btn:hover {
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #ffffff;
+  border-color: var(--accent-border);
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__tool-btn.is-active {
-  background: rgba(168, 85, 247, 0.2);
-  border-color: #a855f7;
-  color: #ffffff;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__tool-key {
   font-size: 10px;
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 .dlab-dihedral__tool-btn.is-active .dlab-dihedral__tool-key {
-  color: #c084fc;
+  color: var(--accent);
 }
 
 .dlab-dihedral__pill-group {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  background: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
   border-radius: 3px;
   padding: 2px;
   gap: 2px;
@@ -344,7 +344,7 @@
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-secondary);
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11px;
   padding: 4px 8px;
@@ -354,13 +354,13 @@
 }
 
 .dlab-dihedral__pill:hover {
-  color: #f4f4f6;
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__pill.is-active {
-  background: rgba(168, 85, 247, 0.18);
-  border-color: #a855f7;
-  color: #f4f4f6;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
 }
 
 /* ── Free Mode / 3D Object Builder Bar ─────────────────────────────────────── */
@@ -370,9 +370,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 10px 12px;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 2px solid #a855f7;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--accent);
   border-radius: 4px;
   min-width: 0;
   max-width: 100%;
@@ -407,15 +407,15 @@
 .dlab-dihedral__field-label {
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 10px;
-  color: #9ca3af;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .dlab-dihedral__input {
-  background: #000000;
-  color: #f4f4f6;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
   border-radius: 3px;
   padding: 5px 8px;
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
@@ -430,12 +430,12 @@
 
 .dlab-dihedral__input:focus {
   outline: none;
-  border-color: #a855f7;
+  border-color: var(--accent);
 }
 
 .dlab-dihedral__builder-error {
   font-size: 11.5px;
-  color: #fca5a5;
+  color: var(--color-danger);
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
 }
 
@@ -445,7 +445,7 @@
   align-items: center;
   gap: 6px;
   padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .dlab-dihedral__given-chip {
@@ -453,19 +453,19 @@
   align-items: center;
   gap: 6px;
   padding: 3px 7px;
-  background: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
   border-radius: 3px;
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11px;
-  color: #d1d5db;
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__given-remove {
   appearance: none;
   border: none;
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 0 2px;
   font-size: 13px;
@@ -473,7 +473,7 @@
 }
 
 .dlab-dihedral__given-remove:hover {
-  color: #fca5a5;
+  color: var(--color-danger);
 }
 
 /* ── Main 2D / 3D Stage Grid ───────────────────────────────────────────────── */
@@ -493,8 +493,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   overflow: hidden;
   min-height: 520px;
@@ -507,8 +507,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  background: #060609;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
   min-width: 0;
   max-width: 100%;
 }
@@ -519,13 +519,13 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #c084fc;
+  color: var(--accent);
 }
 
 .dlab-dihedral__pane-meta {
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 .dlab-dihedral__3d-controls {
@@ -548,7 +548,7 @@
   min-width: 0;
   min-height: 460px;
   overflow: hidden;
-  background: #000000;
+  background: var(--bg-canvas);
 }
 
 /* ── Import / Export Modal ─────────────────────────────────────────────────── */
@@ -561,7 +561,8 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.82);
+  background: rgba(20, 20, 19, 0.56);
+  backdrop-filter: blur(4px);
 }
 
 .dlab-dihedral__modal {
@@ -573,10 +574,10 @@
   max-height: 90vh;
   overflow-y: auto;
   padding: 16px;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
-  color: #f4f4f6;
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__modal-head {
@@ -585,14 +586,14 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .dlab-dihedral__modal-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: #f4f4f6;
+  color: var(--text-primary);
 }
 
 .dlab-dihedral__modal-section {
@@ -620,9 +621,9 @@
   width: 100%;
   min-height: 150px;
   padding: 10px;
-  background: #000000;
-  color: #e5e7eb;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11.5px;
@@ -632,7 +633,7 @@
 
 .dlab-dihedral__textarea:focus {
   outline: none;
-  border-color: #a855f7;
+  border-color: var(--accent);
 }
 
 .dlab-dihedral__file-input {
@@ -649,7 +650,7 @@
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.5);
   border-radius: 4px;
-  color: #fecaca;
+  color: var(--color-danger);
   font-family: var(--dlab-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11.5px;
   overflow-wrap: anywhere;

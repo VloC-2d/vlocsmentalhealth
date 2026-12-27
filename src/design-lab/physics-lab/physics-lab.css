@@ -5,8 +5,8 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  color: #f4f4f6;
-  background: #000000;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
   overflow-x: hidden;
   box-sizing: border-box;
 }
@@ -25,8 +25,8 @@
   align-items: center;
   gap: 14px 20px;
   padding: 12px 14px;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
 }
 
@@ -44,7 +44,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #c084fc;
+  color: var(--accent);
   white-space: nowrap;
 }
 
@@ -56,9 +56,9 @@
 
 .plab-module-tab {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #060609;
-  color: #9ca3af;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 500;
   padding: 7px 12px;
@@ -69,14 +69,14 @@
 }
 
 .plab-module-tab:hover {
-  color: #f4f4f6;
-  border-color: rgba(168, 85, 247, 0.45);
+  color: var(--text-primary);
+  border-color: var(--accent-border);
 }
 
 .plab-module-tab.is-active {
-  color: #f4f4f6;
-  background: rgba(168, 85, 247, 0.16);
-  border-color: #a855f7;
+  color: var(--text-primary);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 /* ── Main Split Workspace ──────────────────────────────────────────────────── */
@@ -93,8 +93,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -108,8 +108,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  background: #060609;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .plab-transport,
@@ -130,9 +130,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0a0a0e;
-  color: #d1d5db;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   font-size: 11.5px;
   font-weight: 500;
@@ -146,16 +146,16 @@
 .plab-pill:hover,
 .plab-vec-pill:hover,
 .plab-btn-sm:hover {
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #f4f4f6;
+  border-color: var(--accent-border);
+  color: var(--text-primary);
 }
 
 .plab-btn.is-active,
 .plab-pill.is-active,
 .plab-btn-sm.is-active {
-  background: rgba(168, 85, 247, 0.18);
-  border-color: #a855f7;
-  color: #f4f4f6;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
 }
 
 .plab-vec-pill {
@@ -165,9 +165,9 @@
 
 .plab-vec-pill.is-on {
   opacity: 1;
-  border-color: rgba(255, 255, 255, 0.24);
-  background: #12121a;
-  color: #f4f4f6;
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
 .plab-vec-pill.is-dim:not(.is-on) {
@@ -188,8 +188,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  background: #08080c;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .plab-subtoolbar-actions {
@@ -205,7 +205,7 @@
   width: 100%;
   height: 490px;
   min-height: 320px;
-  background: #060609;
+  background: var(--bg-subtle);
   overflow: hidden;
   touch-action: none;
 }
@@ -224,19 +224,19 @@
   justify-content: space-between;
   gap: 6px 14px;
   padding: 10px 14px;
-  background: #0a0a0e;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .plab-stage-title {
   font-size: 13px;
   font-weight: 600;
-  color: #f4f4f6;
+  color: var(--text-primary);
 }
 
 .plab-stage-subtitle {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 /* ── Right Sidebar ─────────────────────────────────────────────────────────── */
@@ -254,10 +254,10 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  background: rgba(168, 85, 247, 0.14);
-  border: 1px solid #a855f7;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
   border-radius: 6px;
-  color: #e9d5ff;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 500;
 }
@@ -269,9 +269,9 @@
 
 .plab-preset-dismiss {
   appearance: none;
-  border: 1px solid rgba(192, 132, 252, 0.4);
+  border: 1px solid var(--accent-border);
   background: transparent;
-  color: #e9d5ff;
+  color: var(--accent);
   font-size: 15px;
   line-height: 1;
   width: 26px;
@@ -285,7 +285,7 @@
 }
 
 .plab-preset-dismiss:hover {
-  background: rgba(168, 85, 247, 0.24);
+  background: var(--accent-wash-hover);
 }
 
 .plab-card {
@@ -293,8 +293,8 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  background: #0a0a0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   min-width: 0;
 }
@@ -313,7 +313,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #c084fc;
+  color: var(--accent);
 }
 
 .plab-badge {
@@ -322,21 +322,21 @@
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #d1d5db;
-  background: #060609;
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 .plab-badge.is-accent {
-  border-color: #a855f7;
-  background: rgba(168, 85, 247, 0.14);
-  color: #c084fc;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .plab-badge.is-warn {
   border-color: rgba(245, 158, 11, 0.55);
   background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  color: var(--color-warning);
 }
 
 /* ── Controls ──────────────────────────────────────────────────────────────── */
@@ -363,20 +363,20 @@
 
 .plab-control-label {
   font-size: 12.5px;
-  color: #d1d5db;
+  color: var(--text-primary);
 }
 
 .plab-range-val {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   font-size: 12px;
   font-weight: 600;
-  color: #f4f4f6;
+  color: var(--text-primary);
   white-space: nowrap;
 }
 
 .plab-slider {
   width: 100%;
-  accent-color: #a855f7;
+  accent-color: var(--accent);
   cursor: pointer;
   margin: 0;
 }
@@ -384,16 +384,16 @@
 .plab-select {
   width: 100%;
   padding: 7px 10px;
-  background: #060609;
-  color: #f4f4f6;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   font-size: 12.5px;
 }
 
 .plab-select:focus {
   outline: none;
-  border-color: #a855f7;
+  border-color: var(--accent);
 }
 
 .plab-toggle-row {
@@ -407,7 +407,7 @@
 .plab-checkbox {
   width: 17px;
   height: 17px;
-  accent-color: #a855f7;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -424,15 +424,15 @@
   flex-direction: column;
   gap: 2px;
   padding: 7px 9px;
-  background: #060609;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   min-width: 0;
 }
 
 .plab-telemetry-label {
   font-size: 10.5px;
-  color: #9ca3af;
+  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -442,18 +442,18 @@
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   font-size: 12px;
   font-weight: 600;
-  color: #f4f4f6;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .plab-telemetry-value.is-accent {
-  color: #c084fc;
+  color: var(--accent);
 }
 
 .plab-telemetry-value.is-warn {
-  color: #fbbf24;
+  color: var(--color-warning);
 }
 
 /* ── Formulas Card ─────────────────────────────────────────────────────────── */
@@ -469,20 +469,20 @@
   flex-direction: column;
   gap: 3px;
   padding: 8px 10px;
-  background: #060609;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   min-width: 0;
 }
 
 .plab-formula-label {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 .plab-formula-math {
   font-size: 13px;
-  color: #f4f4f6;
+  color: var(--text-primary);
   overflow-x: auto;
   overflow-y: hidden;
 }
