@@ -10,16 +10,20 @@ import type {
   CurriculumLessonRow,
   CurriculumResponse,
   CurriculumTrack,
+  CustomOlympiadsFile,
   LearningErrorEntry,
   LearningProgressFile,
   LessonDetailResponse,
   PauExercisesFile,
   ScheduleFile,
+  StudyNotesFile,
   SubjectNotesFile,
   Task,
   TrackId,
 } from '../types'
 import { LessonReaderView } from './LessonReaderView'
+import { OlympiadsView } from './OlympiadsView'
+import { StudyNotesView, SubjectClassNotesPanel } from './StudyNotesView'
 import { PauExercisesPanel } from './pau/PauExercisesPanel'
 import { hasLabTab, pauSubjectToAcademicSlug, resolvePauSubjectKey } from './pau/pauHelpers'
 import { DihedralLabView } from './dihedral/DihedralLabView'
@@ -27,8 +31,9 @@ import { PhysicsLabView } from './physics-lab/PhysicsLabView'
 import './study-hub.css'
 
 const EMPTY_PAU_EXERCISES: PauExercisesFile = { exercises: [] }
+const EMPTY_STUDY_NOTES: StudyNotesFile = { notes: [] }
 
-export type StudyView = 'root' | 'ioai' | 'class' | 'independent'
+export type StudyView = 'root' | 'ioai' | 'class' | 'notes' | 'independent'
 type IoaiViewMode = 'order' | 'track' | 'reviews' | 'errors'
 type IndependentSpaceId = 'reading' | 'languages' | 'custom'
 
@@ -56,6 +61,11 @@ interface StudyHubViewsProps {
   gamification?: UseGamificationReturn
   onStatsRouted?: (msg: string, targetTab: 'academic') => void
   onOpenWhiteboard?: () => void
+  studyNotesFile?: StudyNotesFile
+  onUpdateStudyNotes?: (updater: (prev: StudyNotesFile) => StudyNotesFile) => void
+  customOlympiadsFile?: CustomOlympiadsFile
+  onUpdateCustomOlympiads?: (updater: (prev: CustomOlympiadsFile) => CustomOlympiadsFile) => void
+  classSubjectsList?: string[]
 }
 
 interface IoaiPhaseDef {
@@ -325,7 +335,8 @@ function formatShortExamDate(isoDate: string): string {
 const STUDY_TABS: ReadonlyArray<{ id: StudyView; label: string }> = [
   { id: 'root', label: 'Overview' },
   { id: 'class', label: 'Class' },
-  { id: 'ioai', label: 'IOAI' },
+  { id: 'ioai', label: 'Olympiads' },
+  { id: 'notes', label: 'Notes' },
   { id: 'independent', label: 'Independent' },
 ]
 
@@ -458,6 +469,9 @@ function ClassSubjectDetail({
   calendarEvents,
   subjectNotes,
   onUpdateSubjectNotes,
+  studyNotesFile,
+  onUpdateStudyNotes,
+  allSubjects,
   pauFile,
   gamification,
   onStatsRouted,
@@ -469,6 +483,9 @@ function ClassSubjectDetail({
   calendarEvents: CalendarEvent[]
   subjectNotes: SubjectNotesFile
   onUpdateSubjectNotes: (updater: (prev: SubjectNotesFile) => SubjectNotesFile) => void
+  studyNotesFile?: StudyNotesFile
+  onUpdateStudyNotes?: (updater: (prev: StudyNotesFile) => StudyNotesFile) => void
+  allSubjects: string[]
   pauFile: ReturnType<typeof useDiskFile<PauExercisesFile>>
   gamification?: UseGamificationReturn
   onStatsRouted?: (msg: string, targetTab: 'academic') => void
@@ -640,15 +657,24 @@ function ClassSubjectDetail({
             <div className="dlab-surface-card__head">
               <h2 className="dlab-surface-card__title">Subject Notes</h2>
               <span className="dlab-mono-label">
-                {notesText.trim() ? `${notesText.length} chars · saved` : 'Synced notes'}
+                {onUpdateStudyNotes ? 'STUDY NOTES SYNC' : notesText.trim() ? `${notesText.length} chars · saved` : 'Synced notes'}
               </span>
             </div>
-            <textarea
-              className="dlab-notes-area dlab-notes-area--subject"
-              placeholder={`Write notes for ${subject.name} — syllabus outlines, key formulas, class notes…`}
-              value={notesText}
-              onChange={(e) => handleNotesChange(e.target.value)}
-            />
+            {studyNotesFile && onUpdateStudyNotes ? (
+              <SubjectClassNotesPanel
+                subjectName={subject.name}
+                notesFile={studyNotesFile}
+                onUpdateNotes={onUpdateStudyNotes}
+                subjects={allSubjects}
+              />
+            ) : (
+              <textarea
+                className="dlab-notes-area dlab-notes-area--subject"
+                placeholder={`Write notes for ${subject.name} — syllabus outlines, key formulas, class notes…`}
+                value={notesText}
+                onChange={(e) => handleNotesChange(e.target.value)}
+              />
+            )}
           </article>
 
           <article className="dlab-surface-card dlab-slot-placeholder">
@@ -719,6 +745,11 @@ export function StudyHubViews({
   gamification,
   onStatsRouted,
   onOpenWhiteboard,
+  studyNotesFile,
+  onUpdateStudyNotes,
+  customOlympiadsFile,
+  onUpdateCustomOlympiads,
+  classSubjectsList,
 }: StudyHubViewsProps) {
   const [view, setView] = useState<StudyView>(() => (initialLessonId ? 'ioai' : initialView))
   const [openLessonId, setOpenLessonId] = useState<string | null>(initialLessonId)
@@ -750,8 +781,8 @@ export function StudyHubViews({
     if (initialLessonId) {
       setView('ioai')
       setOpenLessonId(initialLessonId)
-    } else if (initialView === 'ioai') {
-      setView('ioai')
+    } else if (initialView && initialView !== 'root') {
+      setView(initialView)
       setOpenLessonId(null)
     } else {
       setView('root')
@@ -1053,7 +1084,58 @@ export function StudyHubViews({
     (tasksOpenToday > 0 ? ` · ${tasksOpenToday} tasks today` : '') +
     (tasksOverdue > 0 ? ` · ${tasksOverdue} overdue` : '')
 
-  /* ── Drill View: IOAI (Learning Order | By Track | Review Queue | Error Log) ────────────── */
+  const resolvedClassSubjectsList = useMemo(() => {
+    if (classSubjectsList && classSubjectsList.length > 0) return classSubjectsList
+    return classSubjects.map((s) => s.name)
+  }, [classSubjectsList, classSubjects])
+
+  /* ── Drill View: Olympiads (IOAI + Custom Tracks) ───────────────────────────────────────── */
+
+  if (view === 'ioai' && customOlympiadsFile && onUpdateCustomOlympiads) {
+    return (
+      <section className="dlab-module-page study-hub">
+        <StudyHeader
+          activeView="ioai"
+          subtitle={studyHeaderSubtitle}
+          onSelectView={handleSelectStudyTab}
+        />
+        <OlympiadsView
+          curriculum={curriculum}
+          readyLessonIds={readyLessonIds}
+          completedIds={completedIds}
+          nextLesson={nextLesson}
+          progress={progress}
+          onOpenLesson={openLesson}
+          onUpdateProgress={onUpdateProgress}
+          customOlympiadsFile={customOlympiadsFile}
+          onUpdateCustomOlympiads={onUpdateCustomOlympiads}
+        />
+      </section>
+    )
+  }
+
+  /* ── Drill View: Notes (Study Notes Vault) ──────────────────────────────────────────────── */
+
+  if (view === 'notes') {
+    const activeNotes = studyNotesFile ?? EMPTY_STUDY_NOTES
+    const handleNotesUpdate = onUpdateStudyNotes ?? (() => {})
+    return (
+      <section className="dlab-module-page study-hub">
+        <StudyHeader
+          activeView="notes"
+          subtitle={studyHeaderSubtitle}
+          onSelectView={handleSelectStudyTab}
+        />
+        <StudyNotesView
+          notesFile={activeNotes}
+          onUpdateNotes={handleNotesUpdate}
+          subjects={resolvedClassSubjectsList}
+        />
+      </section>
+    )
+  }
+
+  /* ── Drill View: IOAI (fallback when customOlympiadsFile not passed) ────────────────────── */
 
   if (view === 'ioai') {
     const errorLog = progress.errorLog ?? []
@@ -1549,6 +1631,9 @@ export function StudyHubViews({
               calendarEvents={calendarEvents}
               subjectNotes={subjectNotesFile.data}
               onUpdateSubjectNotes={subjectNotesFile.update}
+              studyNotesFile={studyNotesFile}
+              onUpdateStudyNotes={onUpdateStudyNotes}
+              allSubjects={resolvedClassSubjectsList}
               pauFile={pauFile}
               gamification={gamification}
               onStatsRouted={onStatsRouted}
@@ -1746,12 +1831,12 @@ export function StudyHubViews({
             )}
           </div>
           <div>
-            <h2 className="study-pillar-card__title">IOAI</h2>
+            <h2 className="study-pillar-card__title">Olympiads</h2>
             <p className="study-pillar-card__meta">
               {completedCount} / {totalLessons} completed ({ioaiPct}%)
             </p>
             <p className="study-pillar-card__desc">
-              81-lesson competitive AI curriculum in dependency order
+              IOAI curriculum and custom olympiad preparation tracks
             </p>
           </div>
           <div className="study-progress-track" aria-hidden="true">
@@ -1782,6 +1867,37 @@ export function StudyHubViews({
             <div
               className="study-progress-fill"
               style={{ width: classSubjects.length > 0 ? '100%' : '0%' }}
+            />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="study-pillar-card"
+          onClick={() => setView('notes')}
+        >
+          <div className="study-pillar-card__top">
+            <span className="study-pillar-card__eyebrow">Knowledge Vault</span>
+            <span className="study-pillar-card__badge">
+              {(studyNotesFile ?? EMPTY_STUDY_NOTES).notes.filter((n) => n.status === 'pending').length} pending
+            </span>
+          </div>
+          <div>
+            <h2 className="study-pillar-card__title">Notes</h2>
+            <p className="study-pillar-card__meta">
+              {(studyNotesFile ?? EMPTY_STUDY_NOTES).notes.length} total notes
+            </p>
+            <p className="study-pillar-card__desc">
+              Inbox capture, subject-synced notes, Markdown math, and sketches
+            </p>
+          </div>
+          <div className="study-progress-track" aria-hidden="true">
+            <div
+              className="study-progress-fill"
+              style={{
+                width:
+                  (studyNotesFile ?? EMPTY_STUDY_NOTES).notes.length > 0 ? '100%' : '0%',
+              }}
             />
           </div>
         </button>

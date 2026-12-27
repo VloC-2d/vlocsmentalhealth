@@ -546,3 +546,62 @@ export interface PauExercisesFile {
 }
 
 export type { DihedralScene, DihedralScenesFile } from './design-lab/dihedral/types'
+
+export type StudyNoteStatus = 'pending' | 'completed' | 'archived'
+export type StudyNoteOutputType = 'content' | 'ideas' | 'resources'
+export type StudyNoteIdeaType = 'thesis' | 'synthesis' | 'explanation'
+
+export interface StudyNoteSketchStroke {
+  color: string
+  width: number
+  points: Array<{ x: number; y: number }>
+}
+
+export interface StudyNote {
+  id: string
+  title: string
+  status: StudyNoteStatus
+  outputType: StudyNoteOutputType
+  ideaType?: StudyNoteIdeaType | null
+  subject?: string | null
+  folder?: string | null
+  resourceUrl?: string | null
+  markdown: string
+  sketchStrokes?: StudyNoteSketchStroke[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Study notes vault stored in `study/notes.json`. */
+export interface StudyNotesFile {
+  notes: StudyNote[]
+}
+
+export type CustomOlympiadLessonStatus = 'outline' | 'draft' | 'ready' | 'completed'
+
+export interface CustomOlympiadLesson {
+  id: string
+  code: string
+  title: string
+  module: string
+  status: CustomOlympiadLessonStatus
+  summary?: string
+  notes?: string
+  nextReviewAt?: string | null
+  errorLog?: string[]
+}
+
+export interface CustomOlympiad {
+  id: string
+  name: string
+  accentColor: string
+  description: string
+  modules: string[]
+  lessons: CustomOlympiadLesson[]
+  createdAt: string
+}
+
+/** Custom olympiads workspace stored in `study/custom-olympiads.json`. */
+export interface CustomOlympiadsFile {
+  olympiads: CustomOlympiad[]
+}

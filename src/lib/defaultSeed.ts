@@ -1,6 +1,7 @@
 import { createInitialGamificationState } from '../gamification/seed'
 import type {
   CalendarFile,
+  CustomOlympiadsFile,
   DihedralScenesFile,
   FinancesFile,
   HabitsFile,
@@ -9,6 +10,7 @@ import type {
   PauExercisesFile,
   ProjectsFile,
   ScheduleFile,
+  StudyNotesFile,
   SubjectNotesFile,
   TasksFile,
   TypingProgressFile,
@@ -120,6 +122,10 @@ function createInitialValue(key: FileKey): unknown {
         customScenes: [],
         drawingsByScene: {},
       } satisfies DihedralScenesFile
+    case 'study-notes':
+      return { notes: [] } satisfies StudyNotesFile
+    case 'custom-olympiads':
+      return { olympiads: [] } satisfies CustomOlympiadsFile
   }
 }
 

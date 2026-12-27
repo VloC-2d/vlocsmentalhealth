@@ -83,6 +83,8 @@ export const SEED_FILES: Record<string, string> = {
     customScenes: [],
     drawingsByScene: {},
   }),
+  'study/notes.json': json({ notes: [] }),
+  'study/custom-olympiads.json': json({ olympiads: [] }),
 }
 
 export const SEED_DIRS = [
