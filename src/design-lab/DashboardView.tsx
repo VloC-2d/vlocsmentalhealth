@@ -893,7 +893,7 @@ export function DashboardView({
         {/* Main Semi-Independent Grid */}
         <div className="dash-grid">
           {/* Agenda Card */}
-          <article className="dash-card">
+          <article className="dash-card dash-card--agenda">
             <header className="dash-card__head">
               <h2 className="dash-card__title">Agenda</h2>
               <div className="dash-card__head-actions">
@@ -969,7 +969,16 @@ export function DashboardView({
                 {upcomingClassSlots.length === 0 &&
                   todayAllTasks.length === 0 &&
                   upcomingEvents7d.length === 0 && (
-                    <div className="dash-empty">Nothing else scheduled.</div>
+                    <div className="dash-empty">
+                      <span>Nothing scheduled yet.</span>
+                      <button
+                        type="button"
+                        className="dash-btn-soft"
+                        onClick={() => openCaptureModal('task')}
+                      >
+                        + Add task
+                      </button>
+                    </div>
                   )}
               </div>
             )}

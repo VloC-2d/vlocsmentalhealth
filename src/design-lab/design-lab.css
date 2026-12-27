@@ -41,10 +41,16 @@
   flex-direction: column;
 }
 
+.dlab-shell--sidebar {
+  padding-left: var(--sidebar-width);
+  box-sizing: border-box;
+  transition: padding-left 180ms ease;
+}
+
 .dlab-shell--sidebar > .dlab-main {
-  margin-left: var(--sidebar-width);
-  width: calc(100% - var(--sidebar-width));
-  transition: margin-left 180ms ease, width 180ms ease;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .dlab-sidebar {
@@ -7694,8 +7700,12 @@ button.dlab-streak-cell.is-scheduled:hover {
     display: none;
   }
 
+  .dlab-shell--sidebar {
+    padding-left: 0;
+  }
+
   .dlab-shell--sidebar > .dlab-main {
-    margin-left: 0;
+    margin: 0 auto;
     width: 100%;
     padding: 24px 16px calc(84px + env(safe-area-inset-bottom, 0px));
   }
