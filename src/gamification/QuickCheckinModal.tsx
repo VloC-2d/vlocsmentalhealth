@@ -55,6 +55,7 @@ export interface QuickCheckinModalProps {
   hasEarnedDayActivityToday: boolean
   onSwitchMode: (mode: 'checkin' | 'night') => void
   onClose: () => void
+  onLater?: () => void
   onSaveMorning: (input: {
     sleepHours: number
     bodyState: BodyState
@@ -73,6 +74,7 @@ export function QuickCheckinModal({
   hasEarnedDayActivityToday,
   onSwitchMode,
   onClose,
+  onLater,
   onSaveMorning,
   onSaveNight,
 }: QuickCheckinModalProps) {
@@ -118,14 +120,16 @@ export function QuickCheckinModal({
         e.preventDefault()
         e.stopPropagation()
         e.stopImmediatePropagation()
-        if (!blocking) {
+        if (onLater) {
+          onLater()
+        } else if (!blocking) {
           onClose()
         }
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [open, blocking, onClose])
+  }, [open, blocking, onClose, onLater])
 
   if (!open) return null
 
@@ -239,25 +243,34 @@ export function QuickCheckinModal({
         ? 'is-wide'
         : 'is-compact'
 
+  const canDismiss = !blocking || Boolean(onLater)
+  const handleDismiss = (): void => {
+    if (onLater) {
+      onLater()
+    } else if (!blocking) {
+      onClose()
+    }
+  }
+
   return (
     <div
-      className="stats-modal-backdrop"
+      className="stats-modal-backdrop dos-checkin-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={effectiveMode === 'checkin' ? '5s Morning Check-in' : 'Nightly Close'}
       onMouseDown={(e) => {
-        if (!blocking && e.target === e.currentTarget) {
-          onClose()
+        if (canDismiss && e.target === e.currentTarget) {
+          handleDismiss()
         }
       }}
     >
-      <div className={`stats-modal stats-checkin-modal ${modalSizeClass}`}>
+      <div className={`stats-modal stats-checkin-modal dos-checkin-modal ${modalSizeClass}`}>
         <div className="stats-modal__head">
           <div className="stats-checkin-head-left">
             {blocking ? (
               <div className="stats-panel__title-wrap">
                 <span className="stats-panel__glyph" aria-hidden="true" />
-                <h2 className="stats-panel__title">5S CHECK-IN</h2>
+                <h2 className="stats-panel__title">5s Check-in</h2>
               </div>
             ) : (
               <div className="stats-modal__tabs" role="tablist">
@@ -268,7 +281,7 @@ export function QuickCheckinModal({
                   className={`stats-modal__tab${effectiveMode === 'checkin' ? ' is-active' : ''}`}
                   onClick={() => onSwitchMode('checkin')}
                 >
-                  5S CHECK-IN
+                  5s Check-in
                 </button>
                 <button
                   type="button"
@@ -277,7 +290,7 @@ export function QuickCheckinModal({
                   className={`stats-modal__tab${effectiveMode === 'night' ? ' is-active' : ''}`}
                   onClick={() => onSwitchMode('night')}
                 >
-                  NIGHT CLOSE
+                  Night Close
                 </button>
               </div>
             )}
@@ -285,13 +298,13 @@ export function QuickCheckinModal({
 
           <div className="stats-checkin-head-right">
             <span className={`stats-mono stats-checkin-tag${blocking ? ' is-required' : ''}`}>
-              {blocking ? 'REQUIRED DAILY CALIBRATION' : 'ESC TO CLOSE'}
+              {blocking ? 'Daily calibration' : 'Esc to close'}
             </span>
-            {!blocking && (
+            {canDismiss && (
               <button
                 type="button"
                 className="stats-btn stats-btn--ghost stats-modal__close-btn"
-                onClick={onClose}
+                onClick={handleDismiss}
                 aria-label="Close modal"
               >
                 ×
@@ -415,14 +428,24 @@ export function QuickCheckinModal({
 
               {formError && <div className="stats-preview-bar is-neg">{formError}</div>}
 
-              <div className="stats-checkin-submit-wrap">
+              <div className="stats-checkin-submit-wrap dos-checkin-actions">
+                {onLater && (
+                  <button
+                    type="button"
+                    className="stats-btn stats-btn--ghost"
+                    onClick={onLater}
+                    disabled={saving}
+                  >
+                    Later
+                  </button>
+                )}
                 <button
                   type="button"
                   className="stats-btn stats-btn--primary-violet stats-btn--full"
                   disabled={saving || needsInjuryZone || !validSleep}
                   onClick={() => void submitMorning()}
                 >
-                  {saving ? 'SAVING…' : '✓ SAVE CHECK-IN'}
+                  {saving ? 'Saving…' : 'Save check-in'}
                 </button>
               </div>
             </div>
@@ -549,13 +572,14 @@ export function QuickCheckinModal({
 
             {formError && <div className="stats-preview-bar is-neg">{formError}</div>}
 
-            <div className="stats-modal__footer">
+            <div className="stats-modal__footer dos-checkin-actions">
               <button
                 type="button"
                 className="stats-btn stats-btn--ghost"
-                onClick={onClose}
+                onClick={handleDismiss}
+                disabled={saving}
               >
-                Cancel
+                {onLater ? 'Later' : 'Cancel'}
               </button>
               <button
                 type="button"

@@ -673,15 +673,10 @@ export function SystemHub({
     [checkins, ledger],
   )
 
-  // Event & Auto-Popup orchestration
+  // Event orchestration (global shell owns automatic morning check-in & night close popups)
   const baselineRankAckedRef = useRef(false)
   const triggeredRankRef = useRef<PlayerRank | null>(null)
   const dismissedComebacksRef = useRef<Set<string>>(new Set())
-  const autoCheckinTriggeredDateRef = useRef<string | null>(null)
-
-  const needsMorningCalibration =
-    status === 'ready' &&
-    (todayCheckin.sleepHours === null || todayCheckin.bodyState === null)
 
   // 1. Live Rank baseline / promotion check
   useEffect(() => {
@@ -733,33 +728,6 @@ export function SystemHub({
     })
   }, [status, profile.isDebtor, activeQuotaComeback, weeklyCycles, eventModal])
 
-  // 3. First visit of today blocking morning check-in
-  const hasPendingQuotaAlert = Boolean(
-    status === 'ready' &&
-      profile.isDebtor &&
-      activeQuotaComeback &&
-      !dismissedComebacksRef.current.has(activeQuotaComeback.id),
-  )
-
-  useEffect(() => {
-    if (status !== 'ready') return
-    if (!needsMorningCalibration) return
-    if (hasPendingQuotaAlert || eventModal !== null) return
-    if (initialQuickView === 'night') return
-    if (autoCheckinTriggeredDateRef.current === todayIso) return
-
-    autoCheckinTriggeredDateRef.current = todayIso
-    setModalMode('checkin')
-    setModalOpen(true)
-  }, [
-    status,
-    needsMorningCalibration,
-    hasPendingQuotaAlert,
-    eventModal,
-    initialQuickView,
-    todayIso,
-  ])
-
   const handleDismissEventModal = useCallback((): void => {
     if (!eventModal) return
     const current = eventModal
@@ -770,9 +738,6 @@ export function SystemHub({
       dismissedComebacksRef.current.add(current.comebackId)
     }
   }, [eventModal, acknowledgeRank])
-
-  const isCheckinBlocking =
-    modalOpen && modalMode === 'checkin' && needsMorningCalibration
 
   const handleRadarNavigate = useCallback(
     (target: RadarTargetView): void => {
@@ -1473,7 +1438,7 @@ export function SystemHub({
       <QuickCheckinModal
         open={modalOpen}
         mode={modalMode}
-        blocking={isCheckinBlocking}
+        blocking={false}
         todayCheckin={todayCheckin}
         sleepStreakDays={sleepStreakDays}
         hasEarnedDayActivityToday={hasEarnedDayActivityToday}

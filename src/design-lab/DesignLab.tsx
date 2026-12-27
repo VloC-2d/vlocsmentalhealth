@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { fetchCurriculum, fetchLessons } from '../lib/api'
 import {
   addDays,
@@ -16,6 +16,7 @@ import {
 } from '../lib/dates'
 import { getSupabaseClient, isCloudMode } from '../lib/supabase'
 import { GlobalTimerProvider } from '../lib/GlobalTimerContext'
+import { ThemeProvider } from '../lib/ThemeContext'
 import { useDiskFile } from '../lib/useDiskFile'
 import type {
   CalendarEvent,
@@ -65,6 +66,15 @@ import {
   findTargetExamForStudyTask,
   matchSubjectSlugFromText,
 } from '../gamification/planningBridge'
+import {
+  createEmptyCheckin,
+  getSleepStreakDays,
+  toLocalIsoDate,
+} from '../gamification/engine'
+import {
+  QuickCheckinModal,
+  type NightSavePayload,
+} from '../gamification/QuickCheckinModal'
 import type { ExamRecord } from '../gamification/types'
 import { useGamification } from '../gamification/useGamification'
 import { SystemHub, type StatsTab } from '../gamification/SystemHub'
@@ -74,7 +84,7 @@ import { TypingPractice } from './typing/TypingPractice'
 import { ZetamacPractice } from './ZetamacPractice'
 import { TimedPracticeView } from './TimedPracticeView'
 import { ProjectsBentoView } from './ProjectsBentoView'
-import { TopbarTimerWidget } from './TopbarTimerWidget'
+import { AppSidebar } from './AppSidebar'
 import { WhiteboardLab } from './WhiteboardLab'
 import { WeeklyTimeline } from './WeeklyTimeline'
 import heroHandsUrl from './assets/hero-hands.jpg'
@@ -178,183 +188,6 @@ function monthGridCells(
     })
   }
   return cells
-}
-
-/* ── Brand Emblem & Monochrome Dock Icons ───────────────────────────────────────────────── */
-
-function BrandEmblem() {
-  return (
-    <svg viewBox="0 0 24 24" className="dlab-brand__mark" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.9" />
-      <path d="M6.5 16.5L17.5 7.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function DockIcon({ kind, filled }: { kind: ModuleId; filled: boolean }) {
-  const sw = filled ? 0 : 1.5
-  const fill = filled ? 'currentColor' : 'none'
-  const stroke = filled ? 'none' : 'currentColor'
-
-  switch (kind) {
-    case 'study':
-      return (
-        <svg viewBox="0 0 20 20" className="dlab-dock__svg" aria-hidden="true">
-          <path
-            d="M3.8 4.4A1.5 1.5 0 0 1 5.3 3H9.6v13.4H5.3a1.5 1.5 0 0 0-1.5 1.5V4.4zm12.4 0A1.5 1.5 0 0 0 14.7 3h-4.3v13.4h4.3a1.5 1.5 0 0 1 1.5 1.5V4.4z"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-            strokeLinejoin="round"
-          />
-        </svg>
-      )
-    case 'planning':
-      return (
-        <svg viewBox="0 0 20 20" className="dlab-dock__svg" aria-hidden="true">
-          <rect
-            x="3.2"
-            y="4.4"
-            width="13.6"
-            height="12.2"
-            rx="2"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-          />
-          {filled ? (
-            <>
-              <rect x="6" y="2.4" width="1.6" height="3" rx="0.8" fill="currentColor" />
-              <rect x="12.4" y="2.4" width="1.6" height="3" rx="0.8" fill="currentColor" />
-              <path d="M3.2 8.2h13.6" stroke="#1b1b1d" strokeWidth="1.4" />
-            </>
-          ) : (
-            <path
-              d="M3.2 8.4h13.6M6.8 2.8v2.6M13.2 2.8v2.6"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-          )}
-        </svg>
-      )
-    case 'personal':
-      return (
-        <svg viewBox="0 0 20 20" className="dlab-dock__svg" aria-hidden="true">
-          <path
-            d="M4.8 3.2h7.6L16 6.8v9.8a1.2 1.2 0 0 1-1.2 1.2h-10a1.2 1.2 0 0 1-1.2-1.2V4.4a1.2 1.2 0 0 1 1.2-1.2z"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-            strokeLinejoin="round"
-          />
-          {filled ? (
-            <path d="M7 10h6M7 13h4" stroke="#1b1b1d" strokeWidth="1.4" strokeLinecap="round" />
-          ) : (
-            <path d="M7 10h6M7 13h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          )}
-        </svg>
-      )
-    case 'practice':
-      return (
-        <svg viewBox="0 0 20 20" className="dlab-dock__svg" aria-hidden="true">
-          <rect
-            x="2.8"
-            y="3.8"
-            width="14.4"
-            height="12.4"
-            rx="2"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-          />
-          {filled ? (
-            <path
-              d="M6.2 7.6l2.6 2.4-2.6 2.4M10.4 12.4h3.4"
-              fill="none"
-              stroke="#1b1b1d"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ) : (
-            <path
-              d="M6.2 7.6l2.6 2.4-2.6 2.4M10.4 12.4h3.4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-        </svg>
-      )
-    case 'stats':
-      return (
-        <svg viewBox="0 0 20 20" className="dlab-dock__svg" aria-hidden="true">
-          <rect
-            x="3.2"
-            y="10.4"
-            width="3.2"
-            height="6.4"
-            rx="0.8"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-          />
-          <rect
-            x="8.4"
-            y="3.6"
-            width="3.2"
-            height="13.2"
-            rx="0.8"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-          />
-          <rect
-            x="13.6"
-            y="7.2"
-            width="3.2"
-            height="9.6"
-            rx="0.8"
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={sw}
-          />
-        </svg>
-      )
-  }
-}
-
-function ExpandableDock({
-  activeModule,
-  onSelect,
-}: {
-  activeModule: ModuleId | null
-  onSelect: (id: ModuleId) => void
-}) {
-  return (
-    <nav className="dlab-dock" aria-label="Primary modules">
-      {DOCK_MODULES.map((item) => {
-        const active = activeModule === item.id
-        return (
-          <button
-            key={item.id}
-            type="button"
-            className={`dlab-dock__item${active ? ' is-active' : ''}`}
-            onClick={() => onSelect(item.id)}
-            aria-current={active ? 'page' : undefined}
-            aria-label={item.label}
-            title={item.label}
-          >
-            <DockIcon kind={item.id} filled={active} />
-            {active && <span className="dlab-dock__label">{item.label}</span>}
-          </button>
-        )
-      })}
-    </nav>
-  )
 }
 
 /* ── Quiet Progressive Disclosure Composers ─────────────────────────────────────────────── */
@@ -596,9 +429,11 @@ export interface DesignLabProps {
 
 export function DesignLab(props: DesignLabProps) {
   return (
-    <GlobalTimerProvider>
-      <DesignLabInner {...props} />
-    </GlobalTimerProvider>
+    <ThemeProvider>
+      <GlobalTimerProvider>
+        <DesignLabInner {...props} />
+      </GlobalTimerProvider>
+    </ThemeProvider>
   )
 }
 
@@ -634,9 +469,16 @@ function DesignLabInner({
   )
   const [phrase, setPhrase] = useState<string>(() => pickRandomPhrase())
   const [heroVariant, setHeroVariant] = useState<'hands' | 'orb'>('hands')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(true)
 
   // Live clock
   const [now, setNow] = useState<Date>(() => new Date())
+  const [reminderNow, setReminderNow] = useState<Date>(() => new Date())
+  const [globalReminderOpen, setGlobalReminderOpen] = useState(false)
+  const [globalReminderMode, setGlobalReminderMode] = useState<'checkin' | 'night'>('checkin')
+  const autoOpenedForRef = useRef<'checkin' | 'night' | null>(null)
+  const dismissedCheckinRef = useRef<string | null>(null)
+  const dismissedNightRef = useRef<string | null>(null)
 
   // Calendar cursor & selected day
   const [selectedDay, setSelectedDay] = useState<string>(() => todayISO())
@@ -984,6 +826,132 @@ function DesignLabInner({
     const id = window.setInterval(() => setNow(new Date()), 15_000)
     return () => window.clearInterval(id)
   }, [])
+
+  // Poll local clock once per minute so Night Close auto-pops at 21:00 while tab stays open.
+  useEffect(() => {
+    const id = window.setInterval(() => setReminderNow(new Date()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const reminderTodayIso = toLocalIsoDate(reminderNow)
+  const globalTodayCheckin = useMemo(
+    () =>
+      gamification.state.checkins[reminderTodayIso] ??
+      createEmptyCheckin(
+        reminderTodayIso,
+        gamification.state.profile,
+        gamification.state.profile.updatedAt,
+      ),
+    [gamification.state.checkins, reminderTodayIso, gamification.state.profile],
+  )
+  const globalSleepStreakDays = useMemo(
+    () => getSleepStreakDays(gamification.state.checkins, reminderTodayIso),
+    [gamification.state.checkins, reminderTodayIso],
+  )
+  const globalHasEarnedDayActivityToday = useMemo(
+    () =>
+      gamification.state.ledger.some(
+        (entry) =>
+          entry.date === reminderTodayIso &&
+          entry.kind === 'earn' &&
+          typeof entry.meta?.dayType === 'string',
+      ),
+    [gamification.state.ledger, reminderTodayIso],
+  )
+
+  const needsMorningCheckin =
+    gamification.status === 'ready' &&
+    (globalTodayCheckin.sleepHours === null || globalTodayCheckin.bodyState === null)
+  const needsNightClose =
+    gamification.status === 'ready' &&
+    reminderNow.getHours() >= 21 &&
+    !globalTodayCheckin.nightClosed
+  const statsHasDirectQuickView =
+    section === 'stats' && (statsQuickView === 'checkin' || statsQuickView === 'night')
+
+  useEffect(() => {
+    if (gamification.status !== 'ready') return
+    if (globalReminderOpen) return
+    if (statsHasDirectQuickView) return
+    if (planningGradeTarget !== null) return
+
+    if (needsMorningCheckin && dismissedCheckinRef.current !== reminderTodayIso) {
+      autoOpenedForRef.current = 'checkin'
+      setGlobalReminderMode('checkin')
+      setGlobalReminderOpen(true)
+      return
+    }
+
+    if (
+      !needsMorningCheckin &&
+      needsNightClose &&
+      dismissedNightRef.current !== reminderTodayIso
+    ) {
+      autoOpenedForRef.current = 'night'
+      setGlobalReminderMode('night')
+      setGlobalReminderOpen(true)
+    }
+  }, [
+    gamification.status,
+    globalReminderOpen,
+    statsHasDirectQuickView,
+    planningGradeTarget,
+    needsMorningCheckin,
+    needsNightClose,
+    reminderTodayIso,
+  ])
+
+  const handleDismissGlobalReminder = useCallback((): void => {
+    const triggerMode = autoOpenedForRef.current ?? globalReminderMode
+    if (triggerMode === 'checkin') {
+      dismissedCheckinRef.current = reminderTodayIso
+    } else {
+      dismissedNightRef.current = reminderTodayIso
+    }
+    autoOpenedForRef.current = null
+    setGlobalReminderOpen(false)
+  }, [globalReminderMode, reminderTodayIso])
+
+  const handleCloseGlobalReminder = useCallback((): void => {
+    autoOpenedForRef.current = null
+    setGlobalReminderOpen(false)
+  }, [])
+
+  const handleGlobalMorningSave = useCallback(
+    async (
+      input: Parameters<typeof gamification.submitMorningCheckin>[0],
+    ): Promise<unknown> => {
+      const res = await gamification.submitMorningCheckin(input)
+      showSyncToast('Check-in saved')
+      return res
+    },
+    [gamification, showSyncToast],
+  )
+
+  const handleGlobalNightSave = useCallback(
+    async (payload: NightSavePayload): Promise<void> => {
+      if (payload.socialMinutes !== globalTodayCheckin.socialMinutes) {
+        await gamification.logSocialMinutes(payload.socialMinutes)
+      }
+      if (payload.readingDone !== globalTodayCheckin.readingDone) {
+        await gamification.toggleDailyReading()
+      }
+      if (payload.dayType) {
+        await gamification.logDayActivity({
+          dayType: payload.dayType,
+          microMissionDone: payload.microMissionDone,
+          earnCredits: payload.dayActivityCredits,
+          label: payload.dayActivityLabel,
+        })
+      }
+      await gamification.submitNightlyClose({
+        microMissionDone: payload.microMissionDone,
+        notes: payload.notes,
+      })
+      showSyncToast('Day closed')
+    },
+    [gamification, globalTodayCheckin.socialMinutes, globalTodayCheckin.readingDone, showSyncToast],
+  )
 
   // Real derived data
   const today = todayISO()
@@ -2005,7 +1973,6 @@ function DesignLabInner({
     })
   }
 
-  const activeModule: ModuleId | null = section === 'home' ? null : section
   const dayProgressPct = Math.min(100, Math.max(0, (nowMinutes / 1440) * 100))
 
   /* ── Module Views (Study, Planning, Personal, Practice) ─────────────────────────────────── */
@@ -3033,43 +3000,22 @@ function DesignLabInner({
 
   return (
     <div className="dlab-root">
-      {/* ── Top Expanding Dock (64px) ─────────────────────────────────────────────────────── */}
-      <div className="dlab-shell">
-        <header className="dlab-topbar">
-          <button
-            type="button"
-            className="dlab-brand-btn"
-            onClick={() => openSection('home')}
-            aria-label="Daily OS home"
-            title="Daily OS"
-          >
-            <BrandEmblem />
-            <span className="dlab-brand__name">Daily OS</span>
-          </button>
-
-          <div className="dlab-topbar__dock">
-            <ExpandableDock
-              activeModule={activeModule}
-              onSelect={(id) => openSection(id)}
-            />
-          </div>
-
-          <div className="dlab-topbar__right">
-            <TopbarTimerWidget />
-            <span className="dlab-clock">
-              {clockStr} · {dateShortStr}
-            </span>
-            {cloudMode && (
-              <button
-                type="button"
-                className="dlab-signout-btn"
-                onClick={() => void getSupabaseClient()?.auth.signOut()}
-              >
-                Sign out
-              </button>
-            )}
-          </div>
-        </header>
+      <div
+        className={`dlab-shell dlab-shell--sidebar${sidebarCollapsed ? ' is-sidebar-collapsed' : ' is-sidebar-expanded'}`}
+        style={
+          {
+            '--sidebar-width': sidebarCollapsed ? '56px' : '210px',
+          } as CSSProperties
+        }
+      >
+        <AppSidebar
+          activeSection={section}
+          onSelect={(id) => openSection(id)}
+          isCloudMode={cloudMode}
+          onSignOut={() => void getSupabaseClient()?.auth.signOut()}
+          clockStr={`${clockStr} · ${dateShortStr}`}
+          onCollapsedChange={setSidebarCollapsed}
+        />
 
         <main className="dlab-main">
           {section === 'home' ? (
@@ -3126,16 +3072,13 @@ function DesignLabInner({
               </div>
 
               <nav className="dlab-home-pillars" aria-label="Modules">
-                {DOCK_MODULES.map((mod, idx) => (
+                {DOCK_MODULES.map((mod) => (
                   <button
                     key={mod.id}
                     type="button"
                     className="dlab-pillar-link"
                     onClick={() => openSection(mod.id)}
                   >
-                    <span className="dlab-pillar-index">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
                     <span className="dlab-pillar-label">{mod.label}</span>
                   </button>
                 ))}
@@ -3164,6 +3107,20 @@ function DesignLabInner({
           )}
         </main>
       </div>
+
+      <QuickCheckinModal
+        open={globalReminderOpen}
+        mode={globalReminderMode}
+        blocking={false}
+        todayCheckin={globalTodayCheckin}
+        sleepStreakDays={globalSleepStreakDays}
+        hasEarnedDayActivityToday={globalHasEarnedDayActivityToday}
+        onSwitchMode={setGlobalReminderMode}
+        onClose={handleCloseGlobalReminder}
+        onLater={handleDismissGlobalReminder}
+        onSaveMorning={handleGlobalMorningSave}
+        onSaveNight={handleGlobalNightSave}
+      />
 
       {planningGradeTarget !== null && (
         <GradeExamModal

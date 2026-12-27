@@ -27,7 +27,15 @@ function StopwatchIcon() {
   )
 }
 
-export function TopbarTimerWidget() {
+export interface TopbarTimerWidgetProps {
+  placement?: 'topbar' | 'sidebar' | 'mobile'
+  compact?: boolean
+}
+
+export function TopbarTimerWidget({
+  placement = 'topbar',
+  compact = false,
+}: TopbarTimerWidgetProps = {}) {
   const { sessionTimer, gymRestTimer } = useGlobalTimer()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement | null>(null)
@@ -77,6 +85,9 @@ export function TopbarTimerWidget() {
     triggerStatusClass = ' is-paused'
   }
 
+  const showLabel = Boolean(triggerText) && !compact
+  const showSidebarLabel = placement === 'sidebar' && !compact && !triggerText
+
   const statusLabel = sessionTimer.running
     ? 'RUNNING'
     : sessionTimer.completed
@@ -107,13 +118,15 @@ export function TopbarTimerWidget() {
       ? 'Resume'
       : 'Start'
 
+  const placementClass = ` is-placement-${placement}`
+
   return (
-    <div className="dlab-timer-wrap" ref={wrapRef}>
+    <div className={`dlab-timer-wrap${placementClass}`} ref={wrapRef}>
       <button
         type="button"
         className={`dlab-timer-trigger${triggerStatusClass}${open ? ' is-open' : ''}${
-          triggerText ? ' has-label' : ''
-        }`}
+          showLabel || showSidebarLabel ? ' has-label' : ''
+        }${placementClass}${compact ? ' is-compact' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-label={triggerText ? `Open timer (${triggerText})` : 'Open timer'}
         aria-expanded={open}
@@ -121,12 +134,16 @@ export function TopbarTimerWidget() {
         title={triggerText ? `Timer · ${triggerText}` : 'Timer'}
       >
         <StopwatchIcon />
-        {triggerText && <span className="dlab-timer-trigger__label">{triggerText}</span>}
+        {showLabel && <span className="dlab-timer-trigger__label">{triggerText}</span>}
+        {showSidebarLabel && <span className="dlab-timer-trigger__label">Timer</span>}
+        {compact && triggerText && (
+          <span className="dlab-timer-trigger__dot" aria-hidden="true" />
+        )}
       </button>
 
       {open && (
         <div
-          className="dlab-timer-popover"
+          className={`dlab-timer-popover${placementClass}`}
           role="dialog"
           aria-label="Session and rest timer"
         >

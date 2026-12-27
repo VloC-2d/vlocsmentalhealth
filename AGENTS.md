@@ -37,7 +37,7 @@
 
 1. **Strict Scope Discipline**: Never edit files outside the assigned module or active spec scope.
 2. **Spec as Source of Truth**: If a spec exists in `docs/specs/*.md` for the active task, it is the single source of truth for behavior, schemas, and acceptance criteria.
-3. **Zero Browser-Only State**: Never use `localStorage` or `sessionStorage` as a source of truth; all user state must persist through Supabase (`user_documents` / `rpg_*`) and `/Users/angeld/DailyOS-Data/`.
+3. **Zero Browser-Only State**: Never use `localStorage` or `sessionStorage` as a source of truth for user or business state; all user data must persist through Supabase (`user_documents` / `rpg_*`) and `/Users/angeld/DailyOS-Data/`. *Narrow UI-only exception (`docs/specs/04-global-redesign.md`)*: `localStorage` is permitted strictly and exclusively for theme (`dailyos_theme`: `light` / `dark`) and sidebar collapsed state (`dailyos_sidebar_collapsed`).
 4. **Auth & Security Invariants**: Never expose secrets or `SUPABASE_SERVICE_ROLE_KEY` in client code (`src/`), and never bypass `AuthGate`, Postgres RLS (`auth.uid() = user_id`), or bearer/token validation in `api/gamification/*`.
 5. **Language Policy**: All UI copy, code, SQL, and technical documentation must be **100% in English**. Conversations with Angel are in **Spanish**.
 6. **Pre-Close Gate**: Always run `npm run typecheck` and `npm run build` (`exit 0`) before closing any implementation task.
@@ -46,11 +46,12 @@
 
 ## 4. Visual System (`DESIGN_SYSTEM.md`)
 
-- **Tactical Violet over Obsidian**: Active system across all modules is **Tactical Violet** (`#A855F7` / `#C084FC` / `#8B5CF6` / `#a78bfa`) over Obsidian / pure black (`#000000` / `#0A0A0E` / `#0a0c0b`), paired with `1px` structural hairlines and `2px`/`1px` architectural radii.
-- **Zero Legacy Green & Zero Slop**: Zero legacy phosphor green (`#63c195`, `#111d18`, `#264a3b`), zero `box-shadow`, zero `drop-shadow`, zero decorative gradients, and zero explanatory helper captions below panels.
-- **`Stats` HUD Standards**:
-  - **`A1 — MONOLITH`**: 3-band Bento Grid aesthetic with clean serif header, zero `01/`..`04/` numeric prefixes, and no duplicate internal clock (use only the global `.dlab-topbar` clock).
-  - **`2 — HOLO WIREFRAME`**: Used for `Stats` modals (`QuickCheckinModal`, `ShopModal`, `EventStatusModal`) and `AnatomicalScannerSvg`.
+- **Dual Theme System (`Daylight Paper` + `Studio Mono`)**: Per `docs/specs/04-global-redesign.md`, supersedes the earlier Tactical Violet / `#000000` terminal styling across all modules:
+  - **Light Mode — `Daylight Paper` (default `07:00–20:59`)**: Warm paper canvas (`#F6F5F0`), elevated `#FFFFFF` cards (shadow `0 1px 3px rgba(28,27,25,0.05)`, border `rgba(28,27,25,0.07)`), subtle surface `#EFECE6`, text `#1C1B19` / `#6B6860`, accent `#7C5CFC`.
+  - **Dark Mode — `Studio Mono` (default `21:00–06:59`)**: Warm matte charcoal canvas (`#141413`, zero pure `#000000`), `#1D1D1B` cards (border `rgba(255,255,255,0.06)`), subtle surface `#262623`, text `#F2F0EB` / `#9A968E`, accent `#A78BFA`.
+- **Geometry & Typography**: `16px–20px` card radii, editorial serif (`Instrument Serif`) for page titles, clean sans (`Inter`) for body/buttons/tabs, `font-variant-numeric: tabular-nums` only on numbers/clocks/grades (no blanket monospace on buttons/paragraphs), and progressive disclosure (forms/configs in modals, drawers, or popovers).
+- **Zero Legacy Green & Zero Slop**: Zero legacy phosphor green (`#63c195`, `#111d18`, `#264a3b`), zero pure `#000000` dark canvas, zero heavy glows or decorative gradients, zero `01/`–`04/` prefixes, zero duplicate internal clock in `Stats` (use only the global shell timer/clock), and zero explanatory helper captions below panels.
+- **`Stats` Standards**: `6` clean underline tabs (`Overview`, `Physical`, `Academic`, `IOAI`, `Library`, `Mental`), clean serif header, zero `01/`–`04/` numeric prefixes, no duplicate internal clock, and modals/drawers for editing and logging.
 
 ---
 

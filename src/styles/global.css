@@ -1,71 +1,194 @@
 /* ==========================================================================
-   Daily OS — Field-Guide Technical Minimalism
-   Obsidian (#0a0c0b–#121614) + Deep Violet (#141022) + Tactical Violet (#a78bfa)
+   Daily OS — Dual Theme Visual System
+   Daylight Paper (light, 07:00–20:59) + Studio Mono (dark, 21:00–06:59)
    ========================================================================== */
 
 :root {
-  /* Surfaces */
-  --bg: #0a0c0b;
-  --bg-panel: #0d100f;
-  --bg-elev: #121614;
-  --header-wash: #141022;
-  --accent-wash: rgba(139, 92, 246, 0.10);
-  --accent-wash-hover: rgba(139, 92, 246, 0.16);
-
-  /* Structural Borders */
-  --border: #1e1a2e;
-  --border-strong: #2b2442;
-  --accent-border: #4c3680;
-
   /* Typography */
-  --text: #ecefed;
-  --text-secondary: #7d8681;
-  --text-faint: #585269;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Tactical Accents & Semantic Status */
-  --accent: #a78bfa;
-  --pos: #a78bfa;
-  --neg: #cf6a6a;
-  --warn: #cca45a;
+  /* Radii */
+  --radius-card: 18px;
+  --radius-control: 10px;
+  --radius: 10px;
+  --radius-sm: 6px;
 
-  /* Ultra-Sober Mineral Timetable Tokens */
-  --subj-math-bg: rgba(167, 139, 250, 0.07);
-  --subj-math-border: #8b5cf6;
+  /* Sidebar Layout Default */
+  --sidebar-width: 56px;
 
-  --subj-physics-bg: rgba(112, 162, 179, 0.07);
-  --subj-physics-border: #466672;
+  /* Default Fallback Theme Tokens (Studio Mono) */
+  --bg-canvas: #141413;
+  --bg-surface: #1D1D1B;
+  --bg-subtle: #262623;
+  --text-primary: #F2F0EB;
+  --text-secondary: #9A968E;
+  --accent: #A78BFA;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --shadow-card: none;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
 
-  --subj-chemistry-bg: rgba(167, 139, 250, 0.07);
-  --subj-chemistry-border: #6d52b3;
+  /* Legacy Variable Aliases */
+  --bg: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-elev: var(--bg-subtle);
+  --bg-hover: var(--bg-subtle);
+  --header-wash: var(--bg-subtle);
+  --accent-wash: var(--accent-soft);
+  --accent-wash-hover: rgba(167, 139, 250, 0.22);
+  --accent-dim: var(--accent-soft);
+  --border: var(--border-subtle);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --accent-border: rgba(167, 139, 250, 0.42);
+  --text: var(--text-primary);
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-secondary);
+  --text-faint: #737068;
+  --pos: var(--color-success);
+  --neg: var(--color-danger);
+  --warn: var(--color-warning);
 
-  --subj-language-bg: rgba(173, 158, 122, 0.07);
-  --subj-language-border: #6e634c;
+  /* Timetable Subject Tokens */
+  --subj-math-bg: rgba(167, 139, 250, 0.12);
+  --subj-math-border: #8B5CF6;
 
-  --subj-english-bg: rgba(132, 148, 176, 0.07);
-  --subj-english-border: #515c70;
+  --subj-physics-bg: rgba(96, 165, 250, 0.12);
+  --subj-physics-border: #60A5FA;
 
-  --subj-history-bg: rgba(176, 134, 122, 0.07);
-  --subj-history-border: #70534b;
+  --subj-chemistry-bg: rgba(192, 132, 252, 0.12);
+  --subj-chemistry-border: #A855F7;
 
-  --subj-philosophy-bg: rgba(154, 150, 140, 0.07);
-  --subj-philosophy-border: #605d56;
+  --subj-language-bg: rgba(217, 180, 120, 0.12);
+  --subj-language-border: #C49A5C;
 
-  --subj-drawing-bg: rgba(164, 144, 118, 0.07);
-  --subj-drawing-border: #665947;
+  --subj-english-bg: rgba(129, 140, 248, 0.12);
+  --subj-english-border: #818CF8;
 
-  --subj-computing-bg: rgba(139, 92, 246, 0.07);
-  --subj-computing-border: #5b4696;
+  --subj-history-bg: rgba(244, 114, 114, 0.12);
+  --subj-history-border: #E07A7A;
 
-  --subj-general-bg: rgba(125, 134, 129, 0.06);
-  --subj-general-border: #4e5652;
+  --subj-philosophy-bg: rgba(168, 162, 158, 0.12);
+  --subj-philosophy-border: #9A968E;
 
-  /* Geometry */
-  --radius: 2px;
-  --radius-sm: 1px;
+  --subj-drawing-bg: rgba(245, 158, 11, 0.12);
+  --subj-drawing-border: #D98F2B;
 
-  /* Fonts */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --subj-computing-bg: rgba(139, 92, 246, 0.12);
+  --subj-computing-border: #8B5CF6;
+
+  --subj-general-bg: rgba(154, 150, 142, 0.10);
+  --subj-general-border: #6E6B64;
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  /* Daylight Paper */
+  --bg-canvas: #F6F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE6;
+  --text-primary: #1C1B19;
+  --text-secondary: #6B6860;
+  --accent: #7C5CFC;
+  --accent-soft: rgba(124, 92, 252, 0.10);
+  --border-subtle: rgba(28, 27, 25, 0.07);
+  --shadow-card: 0 1px 3px rgba(28, 27, 25, 0.05);
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+
+  /* Legacy Variable Aliases */
+  --bg: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-elev: var(--bg-subtle);
+  --bg-hover: var(--bg-subtle);
+  --header-wash: var(--bg-subtle);
+  --accent-wash: var(--accent-soft);
+  --accent-wash-hover: rgba(124, 92, 252, 0.16);
+  --accent-dim: var(--accent-soft);
+  --border: var(--border-subtle);
+  --border-strong: rgba(28, 27, 25, 0.14);
+  --accent-border: rgba(124, 92, 252, 0.36);
+  --text: var(--text-primary);
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-secondary);
+  --text-faint: #8C887F;
+  --pos: var(--color-success);
+  --neg: var(--color-danger);
+  --warn: var(--color-warning);
+
+  /* Light Pastel Timetable Subject Tokens */
+  --subj-math-bg: rgba(124, 92, 252, 0.10);
+  --subj-math-border: #7C5CFC;
+
+  --subj-physics-bg: rgba(37, 99, 235, 0.09);
+  --subj-physics-border: #3B82F6;
+
+  --subj-chemistry-bg: rgba(147, 51, 234, 0.09);
+  --subj-chemistry-border: #9333EA;
+
+  --subj-language-bg: rgba(180, 83, 9, 0.09);
+  --subj-language-border: #B45309;
+
+  --subj-english-bg: rgba(79, 70, 229, 0.09);
+  --subj-english-border: #6366F1;
+
+  --subj-history-bg: rgba(220, 38, 38, 0.08);
+  --subj-history-border: #DC2626;
+
+  --subj-philosophy-bg: rgba(107, 104, 96, 0.10);
+  --subj-philosophy-border: #6B6860;
+
+  --subj-drawing-bg: rgba(217, 119, 6, 0.10);
+  --subj-drawing-border: #D97706;
+
+  --subj-computing-bg: rgba(109, 40, 217, 0.09);
+  --subj-computing-border: #7C3AED;
+
+  --subj-general-bg: rgba(28, 27, 25, 0.05);
+  --subj-general-border: #8C887F;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  /* Studio Mono */
+  --bg-canvas: #141413;
+  --bg-surface: #1D1D1B;
+  --bg-subtle: #262623;
+  --text-primary: #F2F0EB;
+  --text-secondary: #9A968E;
+  --accent: #A78BFA;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --shadow-card: none;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+
+  /* Legacy Variable Aliases */
+  --bg: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-elev: var(--bg-subtle);
+  --bg-hover: var(--bg-subtle);
+  --header-wash: var(--bg-subtle);
+  --accent-wash: var(--accent-soft);
+  --accent-wash-hover: rgba(167, 139, 250, 0.22);
+  --accent-dim: var(--accent-soft);
+  --border: var(--border-subtle);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --accent-border: rgba(167, 139, 250, 0.42);
+  --text: var(--text-primary);
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-secondary);
+  --text-faint: #737068;
+  --pos: var(--color-success);
+  --neg: var(--color-danger);
+  --warn: var(--color-warning);
 
   color-scheme: dark;
 }
@@ -79,12 +202,22 @@
 html,
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 13.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.panel,
+.dlab-surface-card,
+.dlab-sidebar,
+.dlab-mobile-bar,
+.stats-modal,
+.dlab-timer-popover {
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 
 ::selection {
@@ -1008,7 +1141,7 @@ code {
   width: auto;
   font-family: var(--font-mono);
   font-size: 11px;
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 
 .mode-toggle {
@@ -2305,7 +2438,7 @@ code {
   font-size: 11px;
   color: var(--accent);
   outline: none;
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 
 .inline-select:focus {
@@ -3418,4 +3551,234 @@ code {
   .learning-hero__actions {
     align-items: flex-start;
   }
+}
+
+/* ==========================================================================
+   Dual-Theme Check-in / Night Close Modal Overrides (Daylight Paper / Studio Mono)
+   ========================================================================== */
+
+html[data-theme] .dos-checkin-backdrop {
+  background: rgba(20, 20, 19, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+html[data-theme="light"] .dos-checkin-backdrop {
+  background: rgba(28, 27, 25, 0.34);
+}
+
+html[data-theme] .dos-checkin-modal {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card), 0 18px 48px rgba(0, 0, 0, 0.20);
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+html[data-theme] .dos-checkin-modal .stats-modal__head {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 18px;
+}
+
+html[data-theme] .dos-checkin-modal .stats-modal__body {
+  padding: 18px 20px 20px;
+}
+
+html[data-theme] .dos-checkin-modal .stats-panel__title {
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+html[data-theme] .dos-checkin-modal .stats-checkin-tag {
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+html[data-theme] .dos-checkin-modal .stats-checkin-tag.is-required {
+  color: var(--accent);
+}
+
+html[data-theme] .dos-checkin-modal .stats-modal__tab {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  padding: 6px 12px;
+}
+
+html[data-theme] .dos-checkin-modal .stats-modal__tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+html[data-theme] .dos-checkin-modal .stats-label {
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+html[data-theme] .dos-checkin-modal .stats-chip {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+html[data-theme] .dos-checkin-modal .stats-chip:hover {
+  border-color: var(--border-strong);
+}
+
+html[data-theme] .dos-checkin-modal .stats-chip.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+html[data-theme] .dos-checkin-modal .stats-chip.is-warn {
+  background: rgba(217, 119, 6, 0.12);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+html[data-theme] .dos-checkin-modal .stats-chip.is-danger {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+html[data-theme] .dos-checkin-modal .stats-input {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme] .dos-checkin-modal .stats-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+html[data-theme] .dos-checkin-modal .stats-preview-bar {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+html[data-theme] .dos-checkin-modal .stats-preview-bar.is-warn {
+  border-color: rgba(217, 119, 6, 0.4);
+  color: var(--color-warning);
+}
+
+html[data-theme] .dos-checkin-modal .stats-preview-bar.is-neg {
+  border-color: rgba(220, 38, 38, 0.4);
+  color: var(--color-danger);
+}
+
+html[data-theme] .dos-checkin-modal .stats-scanner-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+html[data-theme] .dos-checkin-modal .stats-scanner-count {
+  color: var(--text-secondary);
+}
+
+html[data-theme] .dos-checkin-modal .stats-btn {
+  border-radius: var(--radius-control);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+html[data-theme] .dos-checkin-modal .stats-btn--ghost {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+html[data-theme] .dos-checkin-modal .stats-btn--ghost:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+html[data-theme] .dos-checkin-modal .stats-btn--primary-violet {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .dos-checkin-modal .stats-btn--primary-violet {
+  color: #141413;
+}
+
+html[data-theme] .dos-checkin-modal .stats-btn--primary-violet:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+html[data-theme] .dos-checkin-modal .stats-modal__close-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+}
+
+html[data-theme] .dos-checkin-modal .stats-pill {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+}
+
+html[data-theme] .dos-checkin-modal .stats-pill--healthy {
+  color: var(--color-success);
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+html[data-theme] .dos-checkin-modal .stats-pill--debtor {
+  color: var(--color-danger);
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.dos-checkin-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dos-checkin-actions .stats-btn--full {
+  flex: 1;
 }
