@@ -80,12 +80,12 @@ const HUD_ANIMATION_CSS = `
 }
 
 .hud-monolith-hero.is-compact {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(200px, 1.35fr) minmax(112px, 0.65fr);
   background: transparent;
   border: none;
   border-radius: 0;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .hud-monolith-rank {
@@ -654,11 +654,11 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
 
         <div
           className="hud-radar-canvas-wrap"
-          style={compact ? { maxWidth: '216px' } : undefined}
+          style={compact ? { maxWidth: '240px' } : undefined}
         >
           <svg
             className="hud-radar-svg"
-            style={compact ? { maxHeight: '198px' } : undefined}
+            style={compact ? { maxHeight: '220px' } : undefined}
             viewBox={`0 0 ${RADAR_VIEW_W} ${RADAR_VIEW_H}`}
             role="img"
             aria-label="Six-axis player performance radar comparing live status against 30-day ghost baseline"
@@ -826,129 +826,205 @@ export const PlayerHexagonRadar: React.FC<PlayerHexagonRadarProps> = ({
 
       {/* Right (~38%): Rank Block */}
       <div className={`hud-monolith-rank${compact ? ' is-compact' : ''}`}>
-        <div
-          style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: compact ? '84px' : '108px',
-            height: compact ? '84px' : '108px',
-          }}
-        >
-          {/* Thin accent corner brackets */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 108 108"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-            }}
-          >
-            <path
-              d="M 1 18 L 1 1 L 18 1 M 90 1 L 107 1 L 107 18 M 1 90 L 1 107 L 18 107 M 90 107 L 107 107 L 107 90"
-              fill="none"
-              stroke="var(--accent)"
-              strokeWidth="1.4"
-            />
-          </svg>
-
-          <span
-            aria-label={`Player Rank ${resolvedRank}`}
-            style={{
-              fontFamily: HUD_SERIF,
-              fontSize: compact ? '68px' : '86px',
-              lineHeight: 0.88,
-              color: 'var(--text-primary)',
-              fontWeight: 400,
-              userSelect: 'none',
-            }}
-          >
-            {resolvedRank}
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '4px',
-          }}
-        >
-          <span
-            style={{
-              fontSize: compact ? '21px' : '24px',
-              fontWeight: 600,
-              lineHeight: 1.1,
-              letterSpacing: '-0.02em',
-              color: 'var(--text-primary)',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {animatedIndex.toFixed(1)}
-          </span>
-          {!compact && (
-            <span
+        {compact ? (
+          <>
+            <div
               style={{
-                fontSize: '10px',
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                color: 'var(--text-secondary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '76px',
+                height: '76px',
+                borderRadius: '16px',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
               }}
             >
-              INDEX
-            </span>
-          )}
-          {compact && typeof streak === 'number' && (
-            <span
-              aria-label={`Daily streak: ${streak} days`}
+              <span
+                aria-label={`Player Rank ${resolvedRank}`}
+                style={{
+                  fontFamily: HUD_SERIF,
+                  fontSize: '52px',
+                  lineHeight: 0.9,
+                  color: 'var(--text-primary)',
+                  fontWeight: 400,
+                  userSelect: 'none',
+                }}
+              >
+                {resolvedRank}
+              </span>
+            </div>
+
+            <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
-                padding: '2px 8px',
-                borderRadius: '999px',
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-subtle)',
-                color: streak > 0 ? 'var(--accent)' : 'var(--text-secondary)',
-                fontSize: '11.5px',
-                fontWeight: 600,
-                fontVariantNumeric: 'tabular-nums',
+                justifyContent: 'center',
+                gap: '6px',
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
               }}
             >
-              <svg viewBox="0 0 20 22" width="12" height="13" aria-hidden="true">
+              <span
+                style={{
+                  fontSize: '18px',
+                  fontWeight: 600,
+                  letterSpacing: '-0.02em',
+                  color: 'var(--text-primary)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {animatedIndex.toFixed(1)}
+              </span>
+              {typeof streak === 'number' && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      color: 'var(--text-secondary)',
+                      fontSize: '13px',
+                      opacity: 0.7,
+                    }}
+                  >
+                    ·
+                  </span>
+                  <span
+                    aria-label={`Daily streak: ${streak} days`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      color: streak > 0 ? 'var(--accent)' : 'var(--text-secondary)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <svg viewBox="0 0 20 22" width="12" height="13" aria-hidden="true">
+                      <path
+                        d="M10.4 1.5C10.4 1.5 14.8 5.2 14.8 9.4C14.8 10.6 14.3 11.7 13.5 12.4C14.2 11.4 14.3 10.1 13.7 9.1C15.9 10.5 17 12.7 17 14.9C17 18.4 13.9 20.8 10 20.8C6.1 20.8 3 18.4 3 14.8C3 11.6 5.2 9.1 7.2 7.2C8.8 5.6 10 3.7 10.4 1.5Z"
+                        fill={streak > 0 ? 'var(--accent)' : 'var(--text-secondary)'}
+                      />
+                    </svg>
+                    <span>{`${streak}d`}</span>
+                  </span>
+                </>
+              )}
+            </div>
+
+            {locked && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: '#EF4444',
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Max C
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <div
+              style={{
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '108px',
+                height: '108px',
+              }}
+            >
+              {/* Thin accent corner brackets */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 108 108"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  pointerEvents: 'none',
+                }}
+              >
                 <path
-                  d="M10.4 1.5C10.4 1.5 14.8 5.2 14.8 9.4C14.8 10.6 14.3 11.7 13.5 12.4C14.2 11.4 14.3 10.1 13.7 9.1C15.9 10.5 17 12.7 17 14.9C17 18.4 13.9 20.8 10 20.8C6.1 20.8 3 18.4 3 14.8C3 11.6 5.2 9.1 7.2 7.2C8.8 5.6 10 3.7 10.4 1.5Z"
-                  fill={streak > 0 ? 'var(--accent)' : 'var(--text-secondary)'}
+                  d="M 1 18 L 1 1 L 18 1 M 90 1 L 107 1 L 107 18 M 1 90 L 1 107 L 18 107 M 90 107 L 107 107 L 107 90"
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth="1.4"
                 />
               </svg>
-              <span>{`${streak}d`}</span>
-            </span>
-          )}
-        </div>
 
-        {locked && (
-          <span
-            style={{
-              marginTop: '2px',
-              padding: '3px 9px',
-              background: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              borderRadius: 'var(--radius-sm, 6px)',
-              color: '#EF4444',
-              fontSize: '10px',
-              fontWeight: 600,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            LOCKED · MAX C
-          </span>
+              <span
+                aria-label={`Player Rank ${resolvedRank}`}
+                style={{
+                  fontFamily: HUD_SERIF,
+                  fontSize: '86px',
+                  lineHeight: 0.88,
+                  color: 'var(--text-primary)',
+                  fontWeight: 400,
+                  userSelect: 'none',
+                }}
+              >
+                {resolvedRank}
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '24px',
+                  fontWeight: 600,
+                  lineHeight: 1.1,
+                  letterSpacing: '-0.02em',
+                  color: 'var(--text-primary)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {animatedIndex.toFixed(1)}
+              </span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                INDEX
+              </span>
+            </div>
+
+            {locked && (
+              <span
+                style={{
+                  marginTop: '2px',
+                  padding: '3px 9px',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  borderRadius: 'var(--radius-sm, 6px)',
+                  color: '#EF4444',
+                  fontSize: '10px',
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                LOCKED · MAX C
+              </span>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -1100,8 +1176,8 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
         aria-label={`Weekly quota ring: ${creditsBalance} liquid credits and ${collateral} frozen credits out of ${weeklyQuota} credits`}
         style={{
           display: 'block',
-          width: compact ? '132px' : '154px',
-          height: compact ? '132px' : '154px',
+          width: compact ? '144px' : '154px',
+          height: compact ? '144px' : '154px',
         }}
       >
         <title>{`${creditsBalance} / ${weeklyQuota} cr`}</title>
@@ -1118,20 +1194,22 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
           cy="80"
           r={RING_RADIUS}
           fill="none"
-          stroke="var(--bg-subtle)"
+          stroke={compact && isDangerPulse ? 'rgba(239, 68, 68, 0.16)' : 'var(--bg-subtle)'}
           strokeWidth="10"
         />
-        <circle
-          cx="80"
-          cy="80"
-          r={RING_RADIUS}
-          fill="none"
-          stroke="var(--border-subtle)"
-          strokeWidth="1"
-        />
+        {!compact && (
+          <circle
+            cx="80"
+            cy="80"
+            r={RING_RADIUS}
+            fill="none"
+            stroke="var(--border-subtle)"
+            strokeWidth="1"
+          />
+        )}
 
-        {/* Danger pulse ring when <24h & uncovered or debtor */}
-        {isDangerPulse && (
+        {/* Danger pulse ring when <24h & uncovered or debtor (non-compact only) */}
+        {!compact && isDangerPulse && (
           <circle
             cx="80"
             cy="80"
@@ -1186,9 +1264,9 @@ export const QuotaRingGauge: React.FC<QuotaRingGaugeProps> = ({
           fontSize={compact ? '25' : '26'}
           fontWeight="600"
           fontFamily="var(--font-sans)"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
+          style={{ fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}
         >
-          {creditsBalance}
+          {creditsBalance < 0 ? `−${Math.abs(creditsBalance)}` : `${creditsBalance}`}
         </text>
         <text
           x="80"
@@ -1238,14 +1316,16 @@ export interface SegmentedBatteryBarProps {
   label: string
   value: number
   segments?: number
+  compact?: boolean
 }
 
 export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
   label,
   value,
   segments = 18,
+  compact = false,
 }) => {
-  const totalSegments = Math.max(1, Math.round(segments))
+  const totalSegments = compact ? 12 : Math.max(1, Math.round(segments))
   const clampedValue = Math.round(clampNumber(value, 0, 100))
   const litCount =
     clampedValue <= 0
@@ -1269,7 +1349,7 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '6px',
+        gap: compact ? '7px' : '6px',
         width: '100%',
         fontFamily: 'var(--font-sans)',
       }}
@@ -1282,7 +1362,7 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
-          fontSize: '12.5px',
+          fontSize: compact ? '13px' : '12.5px',
           fontWeight: 500,
         }}
       >
@@ -1292,39 +1372,70 @@ export const SegmentedBatteryBar: React.FC<SegmentedBatteryBarProps> = ({
         </span>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${totalSegments}, minmax(0, 1fr))`,
-          gap: '3px',
-          padding: '4px',
-          background: 'var(--bg-subtle)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-sm, 8px)',
-        }}
-      >
-        {Array.from({ length: totalSegments }, (_, idx) => {
-          const isLit = idx < litCount
-          const isLeading = idx === litCount - 1 && litCount > 0
+      {compact ? (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${totalSegments}, minmax(0, 1fr))`,
+            gap: '3px',
+          }}
+        >
+          {Array.from({ length: totalSegments }, (_, idx) => {
+            const isLit = idx < litCount
+            const isLeading = idx === litCount - 1 && litCount > 0
 
-          return (
-            <div
-              key={idx}
-              className={
-                isLeading ? 'hud-seg-enter hud-seg-lead' : isLit ? 'hud-seg-enter' : undefined
-              }
-              style={{
-                height: '10px',
-                borderRadius: '2px',
-                background: isLit ? tone.fill : 'transparent',
-                border: `1px solid ${isLit ? tone.stroke : 'var(--border-subtle)'}`,
-                animationDelay: isLit ? `${idx * 18}ms` : undefined,
-                transition: 'background-color 180ms ease, border-color 180ms ease',
-              }}
-            />
-          )
-        })}
-      </div>
+            return (
+              <div
+                key={idx}
+                className={
+                  isLeading ? 'hud-seg-enter hud-seg-lead' : isLit ? 'hud-seg-enter' : undefined
+                }
+                style={{
+                  height: '8px',
+                  borderRadius: '999px',
+                  background: isLit ? tone.fill : 'var(--bg-subtle)',
+                  animationDelay: isLit ? `${idx * 18}ms` : undefined,
+                  transition: 'background-color 180ms ease',
+                }}
+              />
+            )
+          })}
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${totalSegments}, minmax(0, 1fr))`,
+            gap: '3px',
+            padding: '4px',
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-sm, 8px)',
+          }}
+        >
+          {Array.from({ length: totalSegments }, (_, idx) => {
+            const isLit = idx < litCount
+            const isLeading = idx === litCount - 1 && litCount > 0
+
+            return (
+              <div
+                key={idx}
+                className={
+                  isLeading ? 'hud-seg-enter hud-seg-lead' : isLit ? 'hud-seg-enter' : undefined
+                }
+                style={{
+                  height: '10px',
+                  borderRadius: '2px',
+                  background: isLit ? tone.fill : 'transparent',
+                  border: `1px solid ${isLit ? tone.stroke : 'var(--border-subtle)'}`,
+                  animationDelay: isLit ? `${idx * 18}ms` : undefined,
+                  transition: 'background-color 180ms ease, border-color 180ms ease',
+                }}
+              />
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

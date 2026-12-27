@@ -1333,29 +1333,33 @@ export function DashboardView({
           </header>
 
           <div className="dash-stats-mini">
-            <PlayerHexagonRadar
-              compact
-              axes={radarAxes}
-              rank={liveRank.rank}
-              index={liveRank.index}
-              streak={dailyStreak.days}
-              locked={profile.isDebtor}
-              onNavigate={handleRadarNavigate}
-            />
+            <div className="dash-stats-zone--radar">
+              <PlayerHexagonRadar
+                compact
+                axes={radarAxes}
+                rank={liveRank.rank}
+                index={liveRank.index}
+                streak={dailyStreak.days}
+                locked={profile.isDebtor}
+                onNavigate={handleRadarNavigate}
+              />
+            </div>
 
-            <QuotaRingGauge
-              compact
-              creditsBalance={profile.creditsBalance}
-              frozenCredits={frozenCollateral}
-              weeklyQuota={profile.weeklyQuota}
-              rolloverCap={rolloverCap}
-              hoursToClose={hoursToClose}
-              isDebtor={profile.isDebtor}
-            />
+            <div className="dash-stats-zone--quota">
+              <QuotaRingGauge
+                compact
+                creditsBalance={profile.creditsBalance}
+                frozenCredits={frozenCollateral}
+                weeklyQuota={profile.weeklyQuota}
+                rolloverCap={rolloverCap}
+                hoursToClose={hoursToClose}
+                isDebtor={profile.isDebtor}
+              />
+            </div>
 
             <div className="dash-stats-batteries">
-              <SegmentedBatteryBar label="Physical" value={profile.physicalBattery} />
-              <SegmentedBatteryBar label="Mental" value={profile.mentalBattery} />
+              <SegmentedBatteryBar compact label="Physical" value={profile.physicalBattery} />
+              <SegmentedBatteryBar compact label="Mental" value={profile.mentalBattery} />
             </div>
           </div>
         </article>

@@ -889,18 +889,38 @@
 /* Bottom Live Stats Mini-View */
 .dash-stats-mini {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.78fr) minmax(0, 1fr);
+  gap: 0;
   align-items: center;
-  justify-items: center;
+}
+
+.dash-stats-zone--radar {
+  padding-right: 24px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.dash-stats-zone--quota {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  border-left: 1px solid var(--border-subtle);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .dash-stats-batteries {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding-left: 24px;
+  border-left: 1px solid var(--border-subtle);
   width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 /* ── Quick Capture Modals ──────────────────────────────────────────────── */
@@ -1057,14 +1077,22 @@
   .dash-grid {
     grid-template-columns: 1fr;
   }
+}
 
+@media (max-width: 900px) {
   .dash-stats-mini {
     grid-template-columns: 1fr;
-    justify-items: center;
   }
 
+  .dash-stats-zone--radar {
+    padding: 0 0 18px;
+  }
+
+  .dash-stats-zone--quota,
   .dash-stats-batteries {
-    width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+    padding: 18px 0 0;
   }
 }
 
