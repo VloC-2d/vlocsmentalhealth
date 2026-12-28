@@ -1,5 +1,5 @@
-// 2 — HOLO WIREFRAME Interactive Anatomical Body Scanner SVG
-// Strict #000000/#0A0A0E + Violet #A855F7/#C084FC + Crimson #EF4444 palette, zero shadows, filesystem-backed.
+// Interactive Anatomical Body Scanner SVG
+// Dual-theme Daylight Paper / Studio Mono tokens + Violet #A855F7/#C084FC + Crimson #EF4444 palette.
 
 import React, { useId, useState } from 'react'
 import type { BodyZone } from './types'
@@ -260,8 +260,8 @@ export const AnatomicalScannerSvg: React.FC<AnatomicalScannerSvgProps> = ({
       style={{
         position: 'relative',
         width: '100%',
-        background: '#000000',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
+        background: 'var(--bg-subtle)',
+        border: '1px solid var(--border-subtle)',
         borderRadius: '2px',
         padding: compact ? '6px' : '10px',
         fontFamily: SCANNER_MONO,
@@ -278,7 +278,7 @@ export const AnatomicalScannerSvg: React.FC<AnatomicalScannerSvgProps> = ({
           width: '100%',
           height: 'auto',
           maxHeight: compact ? '310px' : '430px',
-          background: '#0A0A0E',
+          background: 'var(--bg-surface)',
         }}
       >
         <title>Anatomical Body Scan v2.0</title>
