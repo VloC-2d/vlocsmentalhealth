@@ -510,7 +510,7 @@ export function LiveGymLogger({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">01 / Live Gym Session</h2>
+            <h2 className="stats-panel__title">Live Gym Session</h2>
           </div>
           <div className="stats-panel__head-right">
             <span className="stats-pill">
@@ -812,7 +812,7 @@ export function LiveGymLogger({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">02 / Exercise Picker</h2>
+            <h2 className="stats-panel__title">Exercise Picker</h2>
           </div>
           <span className="stats-pill">{filteredExercises.length} Exercises</span>
         </div>
@@ -995,7 +995,7 @@ export function LiveGymLogger({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">03 / Recent Gym Sessions</h2>
+            <h2 className="stats-panel__title">Recent Gym Sessions</h2>
           </div>
           <span className="stats-pill">{gymSessions.length} Logged</span>
         </div>

@@ -1128,14 +1128,14 @@ export function SystemHub({
                   <div key={cb.id} className="stats-comeback-box">
                     <div className="stats-comeback-head">
                       <span className="stats-comeback-title">
-                        DEBTOR · QUOTA COMEBACK ({cb.cleanDaysLogged} / 2 CLEAN DAYS)
+                        Debtor · Quota Comeback ({cb.cleanDaysLogged} / 2 clean days)
                       </span>
                       <span className="stats-pill stats-pill--debtor">
                         Expires {formatExpiry(cb.expiresAt)}
                       </span>
                     </div>
                     <div className="stats-alerts-row">
-                      <span className="stats-mono stats-label">
+                      <span className="stats-label">
                         0h gaming · &lt;= 20m social · micro-missions
                       </span>
                       <button

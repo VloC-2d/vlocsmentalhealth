@@ -778,17 +778,18 @@
 .stats-kv {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 9px 10px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
+  gap: 4px;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
 }
 
 .stats-kv__val {
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
@@ -796,27 +797,26 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  background: var(--bg-surface);
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  border-left: 2px solid var(--color-danger);
-  border-radius: var(--radius-control);
+  padding: 14px 18px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  border-radius: 16px;
 }
 
 .stats-comeback-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .stats-comeback-title {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-transform: none;
   color: var(--color-danger);
 }
 
@@ -2467,6 +2467,14 @@
 
 /* ── Mental Agility Hub & Chess Sync Panel ──────────────────────────────────────────────── */
 
+.stats-mental-cap-readout {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
 .stats-mental-cap-segments {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2477,7 +2485,7 @@
   height: 6px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   overflow: hidden;
 }
 
@@ -2487,16 +2495,93 @@
   transition: width 0.25s ease;
 }
 
+.stats-mental-disciplines {
+  gap: 24px;
+  padding-top: 6px;
+}
+
+.stats-mental-discipline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+  min-width: 0;
+}
+
+.stats-mental-discipline__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stats-mental-discipline__foot {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.stats-mental-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.stats-metric-flat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stats-metric-flat__val {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.stats-mental-empty {
+  margin: 4px 0;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.stats-mental-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.stats-chess-table td {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.stats-chess-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
 .stats-mental-kpis-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
 }
 
 .stats-mental-sprint-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 .stats-mental-sprint-row {
@@ -2504,13 +2589,18 @@
   grid-template-columns: minmax(0, 1.2fr) repeat(4, minmax(0, 0.8fr));
   gap: 8px;
   align-items: center;
-  padding: 6px 9px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
+}
+
+.stats-mental-sprint-row:last-child {
+  border-bottom: none;
 }
 
 .stats-chess-handles {
@@ -2638,6 +2728,7 @@
   }
 
   .stats-mental-kpis-4,
+  .stats-mental-metrics-row,
   .stats-chess-elo-cells {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -123,6 +123,7 @@ export function IoaiPanel({
   const [addNodeError, setAddNodeError] = useState('')
 
   // Deliverable logger state
+  const [delFormOpen, setDelFormOpen] = useState(false)
   const [delTitle, setDelTitle] = useState('')
   const [delNodeId, setDelNodeId] = useState<string>('')
   const [delMetric, setDelMetric] = useState('')
@@ -381,6 +382,7 @@ export function IoaiPanel({
       setDelDuration('')
       setDelNotes('')
       setDelBanner(`Deliverable logged · +${created.creditsAwarded} cr`)
+      setDelFormOpen(false)
     } catch (err) {
       setDelError(err instanceof Error ? err.message : 'Unable to log deliverable.')
     } finally {
@@ -618,11 +620,30 @@ export function IoaiPanel({
             <span className="stats-panel__glyph" aria-hidden="true" />
             <h2 className="stats-panel__title">Objective Deliverables Logger</h2>
           </div>
-          <span className="stats-pill stats-pill--healthy">+25 / +32 / +40 cr</span>
+          <div className="stats-panel__head-right">
+            <span className="stats-pill stats-pill--healthy">+25 / +32 / +40 cr</span>
+            <button
+              type="button"
+              className="stats-btn stats-btn--accent"
+              aria-expanded={delFormOpen}
+              onClick={() => {
+                setDelFormOpen((v) => !v)
+                setDelError('')
+              }}
+            >
+              {delFormOpen ? 'Close' : '+ Log Deliverable'}
+            </button>
+          </div>
         </div>
 
         <div className="stats-panel__body">
-          <form className="stats-deliverable-form" onSubmit={(e) => void handleLogDeliverable(e)}>
+          {delBanner && !delFormOpen && (
+            <div className="stats-preview-bar">{delBanner}</div>
+          )}
+
+          {delFormOpen && (
+            <>
+              <form className="stats-deliverable-form" onSubmit={(e) => void handleLogDeliverable(e)}>
             <div className="stats-custom-grid">
               <div className="stats-field">
                 <label className="stats-label" htmlFor="ioai-del-title">
@@ -755,8 +776,9 @@ export function IoaiPanel({
               </button>
             </div>
           </form>
-
-          <div className="stats-divider" />
+              <div className="stats-divider" />
+            </>
+          )}
 
           {ioaiDeliverables.length === 0 ? (
             <div className="stats-label">NO IOAI DELIVERABLES LOGGED</div>

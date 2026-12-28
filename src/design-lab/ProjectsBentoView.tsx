@@ -7,6 +7,7 @@ import type {
   ProjectStatus,
 } from '../types'
 import { InlineDraftInput } from './BentoWidgets'
+import './personal.css'
 
 export interface ProjectsBentoViewProps {
   projectsFile: ProjectsFile
@@ -83,13 +84,21 @@ export function ProjectsBentoView({
   const [filter, setFilter] = useState<ProjectFilter>('all')
   const [editMode, setEditMode] = useState(false)
 
-  // Quick-add project form
+  // Quick-add project modal
+  const [createOpen, setCreateOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<ProjectCategory>('personal')
   const [status, setStatus] = useState<ProjectStatus>('active')
   const [url, setUrl] = useState('')
   const [summary, setSummary] = useState('')
   const titleInputRef = useRef<HTMLInputElement>(null)
+
+  const closeCreateModal = (): void => {
+    setCreateOpen(false)
+    setTitle('')
+    setUrl('')
+    setSummary('')
+  }
 
   // Per-card milestone draft text
   const [milestoneDrafts, setMilestoneDrafts] = useState<Record<string, string>>({})
@@ -158,6 +167,7 @@ export function ProjectsBentoView({
     setTitle('')
     setUrl('')
     setSummary('')
+    setCreateOpen(false)
   }
 
   const handleDeleteProject = (id: string): void => {
@@ -224,12 +234,12 @@ export function ProjectsBentoView({
 
   return (
     <div className="dlab-proj">
-      {/* ── Control Bar + Quick-Add Composer ───────────────────────────────────────────── */}
+      {/* ── Control Bar ────────────────────────────────────────────────────────────────── */}
       <article className="dlab-proj-panel">
         <div className="dlab-proj-panel__head">
           <div className="dlab-proj-panel__title-wrap">
             <span className="dlab-proj-glyph" aria-hidden="true" />
-            <h2 className="dlab-proj-panel__title">01 / PROJECT REGISTRY</h2>
+            <h2 className="dlab-proj-panel__title">Project Registry</h2>
           </div>
 
           <div className="dlab-proj-head-right">
@@ -246,6 +256,17 @@ export function ProjectsBentoView({
                 {editMode ? 'Done' : 'Edit'}
               </button>
             )}
+            <button
+              type="button"
+              className="personal-action-btn"
+              disabled={!isReady}
+              onClick={() => {
+                setCreateOpen(true)
+                window.setTimeout(() => titleInputRef.current?.focus(), 0)
+              }}
+            >
+              + New project
+            </button>
           </div>
         </div>
 
@@ -264,62 +285,119 @@ export function ProjectsBentoView({
             ))}
           </div>
         </div>
-
-        <form className="dlab-proj-form" onSubmit={handleAddProject}>
-          <input
-            ref={titleInputRef}
-            type="text"
-            className="dlab-proj-input dlab-proj-input--title"
-            placeholder="Project title…"
-            aria-label="Project title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <select
-            className="dlab-proj-select"
-            aria-label="Project category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as ProjectCategory)}
-          >
-            {CATEGORY_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <select
-            className="dlab-proj-select"
-            aria-label="Project status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-          >
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="url"
-            className="dlab-proj-input dlab-proj-input--url"
-            placeholder="Repo / URL (optional)…"
-            aria-label="Repository or URL"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <input
-            type="text"
-            className="dlab-proj-input dlab-proj-input--summary"
-            placeholder="Summary / next step (optional)…"
-            aria-label="Summary or next step"
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-          />
-          <button type="submit" className="dlab-proj-btn is-sage-solid" disabled={!isReady}>
-            Add Project
-          </button>
-        </form>
       </article>
+
+      {createOpen && (
+        <div
+          className="personal-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="New project"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeCreateModal()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') closeCreateModal()
+          }}
+        >
+          <form className="personal-modal" onSubmit={handleAddProject}>
+            <div className="personal-modal__head">
+              <h3 className="personal-modal__title">New Project</h3>
+              <button
+                type="button"
+                className="personal-modal__close"
+                aria-label="Close modal"
+                onClick={closeCreateModal}
+              >
+                ×
+              </button>
+            </div>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Title</span>
+              <input
+                ref={titleInputRef}
+                type="text"
+                className="personal-modal__input"
+                placeholder="Project title…"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </label>
+
+            <div className="personal-modal__row">
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Category</span>
+                <select
+                  className="personal-modal__select"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as ProjectCategory)}
+                >
+                  {CATEGORY_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Status</span>
+                <select
+                  className="personal-modal__select"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Repository or URL (optional)</span>
+              <input
+                type="url"
+                className="personal-modal__input"
+                placeholder="https://…"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            </label>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Summary / next step (optional)</span>
+              <textarea
+                className="personal-modal__textarea"
+                placeholder="Brief goal or next milestone…"
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+              />
+            </label>
+
+            <div className="personal-modal__actions">
+              <button
+                type="button"
+                className="personal-action-btn personal-action-btn--ghost"
+                onClick={closeCreateModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="personal-action-btn"
+                disabled={!isReady || !title.trim()}
+              >
+                Create project
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* ── Bento Project Cards Grid ───────────────────────────────────────────────────── */}
       {visibleProjects.length === 0 ? (

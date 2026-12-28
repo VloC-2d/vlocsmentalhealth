@@ -64,6 +64,7 @@ export function ClubAndHomePanel({
   }
 
   // Card 2: Club GAM Post-Training state
+  const [clubFormOpen, setClubFormOpen] = useState<boolean>(false)
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([])
   const [clubNote, setClubNote] = useState<string>('')
   const [clubBusy, setClubBusy] = useState<boolean>(false)
@@ -121,6 +122,7 @@ export function ClubAndHomePanel({
       setClubBanner(`Club session logged · +${clubBreakdown.totalCredits} cr`)
       setSelectedNodeIds([])
       setClubNote('')
+      setClubFormOpen(false)
     } finally {
       setClubBusy(false)
     }
@@ -133,7 +135,7 @@ export function ClubAndHomePanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">01 / GAM Home Micro-Mission</h2>
+            <h2 className="stats-panel__title">GAM Home Micro-Mission</h2>
           </div>
           <span
             className={`stats-pill${
@@ -186,7 +188,7 @@ export function ClubAndHomePanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">02 / Club GAM Post-Training</h2>
+            <h2 className="stats-panel__title">Club GAM Post-Training</h2>
           </div>
           <div className="stats-panel__head-right">
             <span className="stats-pill">Tue / Thu 19:00–20:30 · Sat 10:00–13:30</span>
@@ -195,77 +197,89 @@ export function ClubAndHomePanel({
                 Logged today · +{todayClubSession.totalCredits} cr
               </span>
             ) : (
-              <span className="stats-pill">
-                Selected: {selectedNodeIds.length} / 2–3 target
-              </span>
+              <button
+                type="button"
+                className="stats-btn stats-btn--accent"
+                aria-expanded={clubFormOpen}
+                onClick={() => setClubFormOpen((v) => !v)}
+              >
+                {clubFormOpen ? 'Close' : '+ Log Club Session'}
+              </button>
             )}
           </div>
         </div>
 
-        <form
-          className="stats-panel__body"
-          onSubmit={(e) => void handleSubmitClubSession(e)}
-        >
-          <div className="stats-club-branches">
-            {nodesByBranch.map((group) => (
-              <div key={group.branch} className="stats-club-branch">
-                <div className="stats-label">{group.branch}</div>
-                <div className="stats-chip-row">
-                  {group.nodes.map((node) => {
-                    const selected = selectedNodeIds.includes(node.id)
-                    return (
-                      <button
-                        key={node.id}
-                        type="button"
-                        disabled={Boolean(todayClubSession)}
-                        aria-pressed={selected}
-                        className={`stats-chip stats-club-node-btn${
-                          selected ? ' is-active' : ''
-                        }${node.isWeakPoint ? ' is-weak' : ''}`}
-                        onClick={() => toggleNodeSelection(node.id)}
-                      >
-                        <span>{node.title}</span>
-                        {node.isWeakPoint && (
-                          <span className="stats-club-weak-tag">WEAK POINT +5 cr</span>
-                        )}
-                      </button>
-                    )
-                  })}
+        {(clubFormOpen || clubBanner) && (
+          <div className="stats-panel__body">
+            {clubBanner && !clubFormOpen && (
+              <div className="stats-preview-bar">{clubBanner}</div>
+            )}
+            {clubFormOpen && !todayClubSession && (
+              <form
+                className="stats-deliverable-form"
+                onSubmit={(e) => void handleSubmitClubSession(e)}
+              >
+                <div className="stats-club-branches">
+                  {nodesByBranch.map((group) => (
+                    <div key={group.branch} className="stats-club-branch">
+                      <div className="stats-label">{group.branch}</div>
+                      <div className="stats-chip-row">
+                        {group.nodes.map((node) => {
+                          const selected = selectedNodeIds.includes(node.id)
+                          return (
+                            <button
+                              key={node.id}
+                              type="button"
+                              disabled={Boolean(todayClubSession)}
+                              aria-pressed={selected}
+                              className={`stats-chip stats-club-node-btn${
+                                selected ? ' is-active' : ''
+                              }${node.isWeakPoint ? ' is-weak' : ''}`}
+                              onClick={() => toggleNodeSelection(node.id)}
+                            >
+                              <span>{node.title}</span>
+                              {node.isWeakPoint && (
+                                <span className="stats-club-weak-tag">Weak Point +5 cr</span>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ))}
-          </div>
 
-          <div className="stats-preview-bar">
-            +{clubBreakdown.baseCredits} base + {clubBreakdown.weakPointBonus} weak-point ={' '}
-            {clubBreakdown.totalCredits} cr
-          </div>
+                <div className="stats-preview-bar">
+                  Selected: {selectedNodeIds.length} (2–3 target) · +{clubBreakdown.baseCredits} base +{' '}
+                  {clubBreakdown.weakPointBonus} weak-point = {clubBreakdown.totalCredits} cr
+                </div>
 
-          <div className="stats-session-save-row">
-            <input
-              type="text"
-              className="stats-input"
-              placeholder="Post-training note (optional)…"
-              aria-label="Club post-training note"
-              disabled={Boolean(todayClubSession) || clubBusy}
-              value={clubNote}
-              onChange={(e) => setClubNote(e.target.value)}
-            />
-            <button
-              type="submit"
-              className="stats-btn stats-btn--accent"
-              disabled={Boolean(todayClubSession) || clubBusy}
-            >
-              {clubBusy
-                ? 'Logging…'
-                : todayClubSession
-                  ? `Logged Today (+${todayClubSession.totalCredits} cr)`
-                  : `Log Club Session (+${clubBreakdown.totalCredits} cr)`}
-            </button>
-          </div>
+                <div className="stats-session-save-row">
+                  <input
+                    type="text"
+                    className="stats-input"
+                    placeholder="Post-training note (optional)…"
+                    aria-label="Club post-training note"
+                    disabled={Boolean(todayClubSession) || clubBusy}
+                    value={clubNote}
+                    onChange={(e) => setClubNote(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="stats-btn stats-btn--accent"
+                    disabled={Boolean(todayClubSession) || clubBusy}
+                  >
+                    {clubBusy
+                      ? 'Logging…'
+                      : `Log Club Session (+${clubBreakdown.totalCredits} cr)`}
+                  </button>
+                </div>
 
-          {clubBanner && <div className="stats-preview-bar">{clubBanner}</div>}
-        </form>
+                {clubBanner && <div className="stats-preview-bar">{clubBanner}</div>}
+              </form>
+            )}
+          </div>
+        )}
       </article>
 
       {/* ── Card 3: Recent Club Sessions ─────────────────────────────────────────────────── */}
@@ -273,7 +287,7 @@ export function ClubAndHomePanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">03 / Recent Club Sessions</h2>
+            <h2 className="stats-panel__title">Recent Club Sessions</h2>
           </div>
           <span className="stats-pill">{clubSessions.length} Logged</span>
         </div>

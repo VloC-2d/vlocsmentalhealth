@@ -26,6 +26,7 @@ import type {
   WorkoutSplit,
   WorkoutsFile,
 } from '../types'
+import './personal.css'
 
 const HABIT_DAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
 const HABIT_DAYS_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -740,7 +741,7 @@ export function QuietFinanceAdder({
           setOpen(true)
         }}
       >
-        + Log entry
+        + Add transaction
       </button>
     )
   }

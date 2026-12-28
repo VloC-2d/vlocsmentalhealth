@@ -178,7 +178,7 @@ export function GamSkillTree({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">01 / GAM Skill Tree</h2>
+            <h2 className="stats-panel__title">GAM Skill Tree</h2>
           </div>
           <div className="stats-panel__head-right">
             {activeBoss ? (

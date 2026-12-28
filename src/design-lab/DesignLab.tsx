@@ -77,6 +77,7 @@ import { PracticeHubView, type PracticeToolId } from './PracticeHubView'
 import { PlanningView } from './PlanningView'
 import { DashboardView } from './DashboardView'
 import './design-lab.css'
+import './personal.css'
 
 export type SectionId = 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats'
 type PersonalView = 'root' | 'notes' | 'habits' | 'finances' | 'workouts' | 'projects'
@@ -1834,140 +1835,133 @@ function DesignLabInner({
         const formattedBalance = `${balancePrefix}${Math.abs(financesSummary.balance).toFixed(2)} ${financesSummary.currency}`
 
         return (
-          <section className="dlab-module-page">
-            <header className="dlab-page-head">
-              <div>
-                <h1 className="dlab-page-title">Personal</h1>
-                <p className="dlab-page-sub dlab-page-sub--mono">
-                  5 quiet workspaces synced to local disk
-                </p>
-              </div>
+          <section className="personal-hub">
+            <header className="personal-hub__head">
+              <h1 className="personal-hub__title">Personal</h1>
+              <p className="personal-hub__sub">
+                Five quiet spaces for notes, habits, finances, training, and builds
+              </p>
             </header>
 
-            <div className="dlab-personal-concept-grid">
+            <div className="personal-hub-grid">
               <button
                 type="button"
-                className="dlab-course-card dlab-course-card--concept"
+                className="personal-card"
                 onClick={() => setPersonalView('notes')}
               >
-                <div className="dlab-course-card__preview">
-                  <span className="dlab-course-card__kicker">WRITING &amp; ITEMS</span>
-                  <span className="dlab-course-card__corner">
-                    {pendingWishlistCount} PENDING
+                <div className="personal-card__top">
+                  <span className="personal-card__icon-wrap">
+                    <span className="personal-card__dot personal-card__dot--notes" aria-hidden="true" />
+                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <line x1="8" y1="13" x2="16" y2="13" />
+                      <line x1="8" y1="17" x2="13" y2="17" />
+                    </svg>
                   </span>
-                  <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                    Notes
-                  </span>
+                  <span className="personal-card__stat">{pendingWishlistCount} pending</span>
                 </div>
-                <div className="dlab-course-card__body">
-                  <div className="dlab-course-card__title">Notes &amp; Wishlist</div>
-                  <div className="dlab-course-card__meta">
-                    {quickNotes.data.trim() ? `${quickNotes.data.length} chars` : 'Empty notes'} ·{' '}
-                    {sortedWishlist.length} wishlist {sortedWishlist.length === 1 ? 'item' : 'items'}
-                  </div>
-                  <div className="dlab-course-card__desc">
-                    Borderless quick notes and personal wishlist synced to disk
-                  </div>
+                <div className="personal-card__body">
+                  <h2 className="personal-card__title">Notes &amp; Wishlist</h2>
+                  <p className="personal-card__desc">
+                    Quick writing pad and tracked personal items
+                  </p>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="dlab-course-card dlab-course-card--concept"
+                className="personal-card"
                 onClick={() => setPersonalView('habits')}
               >
-                <div className="dlab-course-card__preview">
-                  <span className="dlab-course-card__kicker">CUSTOM CADENCE</span>
-                  <span className="dlab-course-card__corner">{weeklyHabitsPct}% WEEK</span>
-                  <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                    Habits
+                <div className="personal-card__top">
+                  <span className="personal-card__icon-wrap">
+                    <span className="personal-card__dot personal-card__dot--habits" aria-hidden="true" />
+                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                      <polyline points="22 4 12 14.01 9 11.01" />
+                    </svg>
                   </span>
+                  <span className="personal-card__stat">{weeklyHabitsPct}% week</span>
                 </div>
-                <div className="dlab-course-card__body">
-                  <div className="dlab-course-card__title">Habits</div>
-                  <div className="dlab-course-card__meta">
-                    {habitsFile.data.habits.length} tracked · {weeklyHabitsPct}% scheduled completion
-                  </div>
-                  <div className="dlab-course-card__desc">
-                    7-day custom weekday tracking, monthly streak grid, and pulse
-                  </div>
+                <div className="personal-card__body">
+                  <h2 className="personal-card__title">Habits</h2>
+                  <p className="personal-card__desc">
+                    Scheduled weekday cadence and monthly streak grid
+                  </p>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="dlab-course-card dlab-course-card--concept"
+                className="personal-card"
                 onClick={() => setPersonalView('finances')}
               >
-                <div className="dlab-course-card__preview">
-                  <span className="dlab-course-card__kicker">LEDGER &amp; FLOW</span>
-                  <span className="dlab-course-card__corner">{financesSummary.currency}</span>
-                  <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                    Finances
+                <div className="personal-card__top">
+                  <span className="personal-card__icon-wrap">
+                    <span className="personal-card__dot personal-card__dot--finances" aria-hidden="true" />
+                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="12" y1="2" x2="12" y2="22" />
+                      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                    </svg>
                   </span>
+                  <span className="personal-card__stat">{formattedBalance}</span>
                 </div>
-                <div className="dlab-course-card__body">
-                  <div className="dlab-course-card__title">Finances</div>
-                  <div className="dlab-course-card__meta">
-                    {formattedBalance} · {financesFile.data.transactions.length}{' '}
-                    {financesFile.data.transactions.length === 1 ? 'entry' : 'entries'}
-                  </div>
-                  <div className="dlab-course-card__desc">
-                    Running balance trend, 6-month cashflow, and transaction ledger
-                  </div>
+                <div className="personal-card__body">
+                  <h2 className="personal-card__title">Finances</h2>
+                  <p className="personal-card__desc">
+                    Balance trend, monthly cashflow, and ledger
+                  </p>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="dlab-course-card dlab-course-card--concept"
+                className="personal-card"
                 onClick={() => setPersonalView('workouts')}
               >
-                <div className="dlab-course-card__preview">
-                  <span className="dlab-course-card__kicker">STRENGTH &amp; SPLITS</span>
-                  <span className="dlab-course-card__corner">
-                    {workoutsThisMonthCount} THIS MONTH
+                <div className="personal-card__top">
+                  <span className="personal-card__icon-wrap">
+                    <span className="personal-card__dot personal-card__dot--workouts" aria-hidden="true" />
+                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6.5 6.5h11" />
+                      <path d="M6.5 17.5h11" />
+                      <rect x="3" y="8" width="3.5" height="8" rx="1" />
+                      <rect x="17.5" y="8" width="3.5" height="8" rx="1" />
+                      <line x1="6.5" y1="12" x2="17.5" y2="12" />
+                    </svg>
                   </span>
-                  <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                    Workouts
-                  </span>
+                  <span className="personal-card__stat">{workoutsThisMonthCount} this month</span>
                 </div>
-                <div className="dlab-course-card__body">
-                  <div className="dlab-course-card__title">Workouts</div>
-                  <div className="dlab-course-card__meta">
-                    {workoutsThisMonthCount}{' '}
-                    {workoutsThisMonthCount === 1 ? 'session' : 'sessions'} this month ·{' '}
-                    {workoutsFile.data.splits.length}{' '}
-                    {workoutsFile.data.splits.length === 1 ? 'split' : 'splits'}
-                  </div>
-                  <div className="dlab-course-card__desc">
-                    Training splits, session log, sets/reps, and monthly volume
-                  </div>
+                <div className="personal-card__body">
+                  <h2 className="personal-card__title">Workouts</h2>
+                  <p className="personal-card__desc">
+                    Training splits, session log, and monthly volume
+                  </p>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="dlab-course-card dlab-course-card--concept"
+                className="personal-card"
                 onClick={() => setPersonalView('projects')}
               >
-                <div className="dlab-course-card__preview">
-                  <span className="dlab-course-card__kicker">BUILDS &amp; IDEAS</span>
-                  <span className="dlab-course-card__corner">
-                    {projectsSummary.total} TRACKED
+                <div className="personal-card__top">
+                  <span className="personal-card__icon-wrap">
+                    <span className="personal-card__dot personal-card__dot--projects" aria-hidden="true" />
+                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                      <polyline points="2 17 12 22 22 17" />
+                      <polyline points="2 12 12 17 22 12" />
+                    </svg>
                   </span>
-                  <span className="dlab-course-card__monogram dlab-course-card__monogram--concept">
-                    Projects
-                  </span>
+                  <span className="personal-card__stat">{projectsSummary.active} active</span>
                 </div>
-                <div className="dlab-course-card__body">
-                  <div className="dlab-course-card__title">Projects</div>
-                  <div className="dlab-course-card__meta">
-                    {projectsSummary.active} active · {projectsSummary.done} done
-                  </div>
-                  <div className="dlab-course-card__desc">
-                    Personal builds, milestones, links, and active ideas
-                  </div>
+                <div className="personal-card__body">
+                  <h2 className="personal-card__title">Projects</h2>
+                  <p className="personal-card__desc">
+                    Personal builds, milestones, and active ideas
+                  </p>
                 </div>
               </button>
             </div>
@@ -1976,7 +1970,7 @@ function DesignLabInner({
       }
 
       return (
-        <section className="dlab-module-page">
+        <section className="dlab-module-page personal-subview">
           <div>
             <button
               type="button"

@@ -77,6 +77,7 @@ export function LibraryPanel({
   const [bookBusyId, setBookBusyId] = useState<string | null>(null)
 
   // 3-Block synthesis card form
+  const [noteFormOpen, setNoteFormOpen] = useState(false)
   const [noteEbookId, setNoteEbookId] = useState<string>(ebooks[0]?.id ?? '')
   const [chapterLabel, setChapterLabel] = useState('')
   const [authorIdea, setAuthorIdea] = useState('')
@@ -202,8 +203,11 @@ export function LibraryPanel({
     setNoteEbookId(bookId)
     setNoteBanner('')
     setNoteError('')
-    noteFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    window.setTimeout(() => authorIdeaRef.current?.focus(), 180)
+    setNoteFormOpen(true)
+    window.setTimeout(() => {
+      noteFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      authorIdeaRef.current?.focus()
+    }, 120)
   }
 
   const handleSaveNote = async (e: React.FormEvent): Promise<void> => {
@@ -225,6 +229,7 @@ export function LibraryPanel({
       setWhyDefended('')
       setExampleConnection('')
       setNoteBanner('3-Block synthesis card saved · +6 cr')
+      setNoteFormOpen(false)
     } catch (err) {
       setNoteError(err instanceof Error ? err.message : 'Unable to save synthesis card.')
     } finally {
@@ -240,7 +245,7 @@ export function LibraryPanel({
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
             <h2 className="stats-panel__title">
-              01 / Daily Reading Minimum · 5–10 min · +8 cr · -25% gaming
+              Daily Reading Minimum · 5–10 min · +8 cr · -25% gaming
             </h2>
           </div>
           <span
@@ -289,7 +294,7 @@ export function LibraryPanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">02 / Ebook Shelf</h2>
+            <h2 className="stats-panel__title">Ebook Shelf</h2>
           </div>
           <div className="stats-panel__head-right">
             <button
@@ -521,12 +526,31 @@ export function LibraryPanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">03 / 3-Block Synthesis Card</h2>
+            <h2 className="stats-panel__title">3-Block Synthesis Card</h2>
           </div>
-          <span className="stats-pill stats-pill--healthy">+6 cr</span>
+          <div className="stats-panel__head-right">
+            <span className="stats-pill stats-pill--healthy">+6 cr</span>
+            <button
+              type="button"
+              className="stats-btn stats-btn--accent"
+              aria-expanded={noteFormOpen}
+              onClick={() => {
+                setNoteFormOpen((v) => !v)
+                setNoteError('')
+              }}
+            >
+              {noteFormOpen ? 'Close' : '+ Write Synthesis'}
+            </button>
+          </div>
         </div>
 
-        <form className="stats-panel__body" onSubmit={(e) => void handleSaveNote(e)}>
+        {(noteFormOpen || noteBanner) && (
+          <div className="stats-panel__body">
+            {noteBanner && !noteFormOpen && (
+              <div className="stats-preview-bar">{noteBanner}</div>
+            )}
+            {noteFormOpen && (
+              <form className="stats-deliverable-form" onSubmit={(e) => void handleSaveNote(e)}>
           <div className="stats-custom-grid">
             <div className="stats-field">
               <label className="stats-label" htmlFor="lib-note-ebook">
@@ -628,6 +652,9 @@ export function LibraryPanel({
             </button>
           </div>
         </form>
+            )}
+          </div>
+        )}
       </article>
 
       {/* ── Card 4: Synthesis Archive ────────────────────────────────────────────────────── */}
@@ -635,7 +662,7 @@ export function LibraryPanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">04 / Synthesis Archive</h2>
+            <h2 className="stats-panel__title">Synthesis Archive</h2>
           </div>
           <div className="stats-panel__head-right">
             <select

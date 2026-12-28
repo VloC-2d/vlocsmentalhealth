@@ -62,7 +62,14 @@ function formatRating(val: number | null | undefined): string {
 }
 
 function platformLabel(platform: ChessPlatform): string {
-  return platform === 'chess_com' ? 'CHESS.COM' : 'LICHESS'
+  return platform === 'chess_com' ? 'Chess.com' : 'Lichess'
+}
+
+function toTitleCase(raw: string): string {
+  if (!raw) return '—'
+  return raw
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
 }
 
 export function MentalAgilityPanel({
@@ -104,6 +111,24 @@ export function MentalAgilityPanel({
     () => state.mentalMathSessions.slice(0, 5),
     [state.mentalMathSessions],
   )
+
+  // Progressive disclosure modal state
+  const [configModalOpen, setConfigModalOpen] = useState(false)
+  const [logModalOpen, setLogModalOpen] = useState(false)
+
+  useEffect(() => {
+    if (!configModalOpen && !logModalOpen) return
+    const handleEsc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setConfigModalOpen(false)
+        setLogModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleEsc, true)
+    return () => window.removeEventListener('keydown', handleEsc, true)
+  }, [configModalOpen, logModalOpen])
 
   // Chess handle form & sync state
   const [chessComInput, setChessComInput] = useState(state.profile.chessComUsername ?? '')
@@ -156,10 +181,10 @@ export function MentalAgilityPanel({
         chessComUsername: chessComInput,
         lichessUsername: lichessInput,
       })
-      setChessNotice({ text: 'HANDLES SAVED', tone: 'accent' })
+      setChessNotice({ text: 'Handles saved', tone: 'accent' })
     } catch (err) {
       setChessNotice({
-        text: err instanceof Error ? err.message : 'SAVE FAILED',
+        text: err instanceof Error ? err.message : 'Save failed',
         tone: 'neg',
       })
     } finally {
@@ -178,12 +203,15 @@ export function MentalAgilityPanel({
       })
       const hasPlatformErr = Boolean(snap.chessCom?.error || snap.lichess?.error)
       setChessNotice({
-        text: hasPlatformErr ? 'SYNC COMPLETED WITH WARNINGS' : 'CHESS APIS SYNCED',
+        text: hasPlatformErr ? 'Synced with warnings' : 'Chess accounts synced',
         tone: hasPlatformErr ? 'warn' : 'accent',
       })
+      if (!hasPlatformErr) {
+        setConfigModalOpen(false)
+      }
     } catch (err) {
       setChessNotice({
-        text: err instanceof Error ? err.message : 'CHESS SYNC FAILED',
+        text: err instanceof Error ? err.message : 'Chess sync failed',
         tone: 'neg',
       })
     } finally {
@@ -206,16 +234,17 @@ export function MentalAgilityPanel({
         notes: trainingNote,
       })
       setTrainingNote('')
+      setLogModalOpen(false)
       setChessNotice({
         text:
           res.creditsAwarded > 0
-            ? `+${res.creditsAwarded} CR · CHESS TRAINING`
-            : 'CHESS TRAINING LOGGED · 0 CR',
+            ? `+${res.creditsAwarded} cr · Chess training logged`
+            : 'Chess training logged · 0 cr',
         tone: res.creditsAwarded > 0 ? 'accent' : 'warn',
       })
     } catch (err) {
       setChessNotice({
-        text: err instanceof Error ? err.message : 'LOG FAILED',
+        text: err instanceof Error ? err.message : 'Log failed',
         tone: 'neg',
       })
     } finally {
@@ -224,6 +253,10 @@ export function MentalAgilityPanel({
   }
 
   const chessCapDisabled = dailyCap.chessClaimed || dailyCap.remainingCr <= 0
+  const capStatusLabel =
+    dailyCap.totalCr >= dailyCap.cap
+      ? 'Daily cap complete'
+      : `Axis ${axisBreakdown.weightedScore}`
 
   return (
     <div className="stats-bento-stack">
@@ -232,29 +265,18 @@ export function MentalAgilityPanel({
         <div className="stats-panel__head">
           <div className="stats-panel__title-wrap">
             <span className="stats-panel__glyph" aria-hidden="true" />
-            <h2 className="stats-panel__title">
-              MENTAL AGILITY DAILY CAP · {dailyCap.totalCr} / {dailyCap.cap} CR
-            </h2>
+            <h2 className="stats-panel__title">Mental Agility</h2>
           </div>
           <div className="stats-panel__head-right">
-            <span className="stats-pill stats-pill--healthy">
-              {axisBreakdown.weights.typing}% TYPING · {axisBreakdown.weights.math}% MATH ·{' '}
-              {axisBreakdown.weights.chess}% CHESS · AXIS {axisBreakdown.weightedScore}
+            <span className="stats-mental-cap-readout">
+              {dailyCap.totalCr} / {dailyCap.cap} cr
             </span>
             <span
-              className={`stats-pill${dailyCap.typingClaimed ? ' stats-pill--healthy' : ''}`}
+              className={`stats-pill${
+                dailyCap.totalCr >= dailyCap.cap ? ' stats-pill--healthy' : ''
+              }`}
             >
-              TYPING {dailyCap.typingCr}/5
-            </span>
-            <span
-              className={`stats-pill${dailyCap.zetamacClaimed ? ' stats-pill--healthy' : ''}`}
-            >
-              ZETAMAC {dailyCap.zetamacCr}/5
-            </span>
-            <span
-              className={`stats-pill${dailyCap.chessClaimed ? ' stats-pill--healthy' : ''}`}
-            >
-              CHESS {dailyCap.chessCr}/5
+              {capStatusLabel}
             </span>
           </div>
         </div>
@@ -289,78 +311,76 @@ export function MentalAgilityPanel({
           </div>
 
           {/* ── Typing Lab + Zetamac Telemetry ──────────────────────────────────────────── */}
-          <div className="stats-two-col">
-            <div className="stats-overview-card">
-              <div className="stats-overview-card__head">
+          <div className="stats-two-col stats-mental-disciplines">
+            <div className="stats-mental-discipline">
+              <div className="stats-mental-discipline__head">
                 <h3 className="stats-overview-card__title">Typing Lab</h3>
                 <span
-                  className={`stats-overview-card__tag${
-                    dailyCap.typingClaimed ? ' is-live' : ''
-                  }`}
+                  className={`stats-pill${dailyCap.typingClaimed ? ' stats-pill--healthy' : ''}`}
                 >
-                  {dailyCap.typingClaimed ? 'CLAIMED' : 'READY'}
+                  {dailyCap.typingClaimed ? 'Claimed · 5/5 cr' : 'Ready · 0/5 cr'}
                 </span>
               </div>
 
-              <div className="stats-mental-kpis-4">
-                <div className="stats-kv">
-                  <span className="stats-label">Best WPM (PR)</span>
-                  <span className="stats-kv__val is-pos">{typingBestWpm}</span>
+              <div className="stats-mental-metrics-row">
+                <div className="stats-metric-flat">
+                  <span className="stats-label">Best WPM</span>
+                  <span className="stats-metric-flat__val is-pos">{typingBestWpm}</span>
                 </div>
-                <div className="stats-kv">
-                  <span className="stats-label">30d Avg WPM</span>
-                  <span className="stats-kv__val">{typingStats.avgWpm30d}</span>
+                <div className="stats-metric-flat">
+                  <span className="stats-label">30d Avg</span>
+                  <span className="stats-metric-flat__val">{typingStats.avgWpm30d}</span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Valid (&gt;=96%)</span>
-                  <span className="stats-kv__val">{typingStats.validSessions30d}</span>
+                  <span className="stats-metric-flat__val">{typingStats.validSessions30d}</span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Daily +5 cr</span>
-                  <span className={`stats-kv__val${dailyCap.typingClaimed ? ' is-pos' : ''}`}>
-                    {dailyCap.typingClaimed ? 'CLAIMED' : 'READY'}
+                  <span className={`stats-metric-flat__val${dailyCap.typingClaimed ? ' is-pos' : ''}`}>
+                    {dailyCap.typingClaimed ? 'Done' : 'Open'}
                   </span>
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="stats-btn stats-btn--accent"
-                onClick={() => onOpenPractice?.('typing')}
-              >
-                Open Typing Lab →
-              </button>
+              <div className="stats-mental-discipline__foot">
+                <button
+                  type="button"
+                  className="stats-btn stats-btn--accent"
+                  onClick={() => onOpenPractice?.('typing')}
+                >
+                  Open Typing Lab →
+                </button>
+              </div>
             </div>
 
-            <div className="stats-overview-card">
-              <div className="stats-overview-card__head">
+            <div className="stats-mental-discipline">
+              <div className="stats-mental-discipline__head">
                 <h3 className="stats-overview-card__title">Zetamac</h3>
                 <span
-                  className={`stats-overview-card__tag${
-                    dailyCap.zetamacClaimed ? ' is-live' : ''
-                  }`}
+                  className={`stats-pill${dailyCap.zetamacClaimed ? ' stats-pill--healthy' : ''}`}
                 >
-                  {dailyCap.zetamacClaimed ? 'CLAIMED' : 'READY'}
+                  {dailyCap.zetamacClaimed ? 'Claimed · 5/5 cr' : 'Ready · 0/5 cr'}
                 </span>
               </div>
 
-              <div className="stats-mental-kpis-4">
-                <div className="stats-kv">
+              <div className="stats-mental-metrics-row">
+                <div className="stats-metric-flat">
                   <span className="stats-label">PR</span>
-                  <span className="stats-kv__val is-pos">{zetamacStats.prScore}</span>
+                  <span className="stats-metric-flat__val is-pos">{zetamacStats.prScore}</span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">30d Avg</span>
-                  <span className="stats-kv__val">{zetamacStats.avg30d}</span>
+                  <span className="stats-metric-flat__val">{zetamacStats.avg30d}</span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">30d Acc</span>
-                  <span className="stats-kv__val">{zetamacStats.avgAccuracy30d}%</span>
+                  <span className="stats-metric-flat__val">{zetamacStats.avgAccuracy30d}%</span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Daily +5 cr</span>
-                  <span className={`stats-kv__val${dailyCap.zetamacClaimed ? ' is-pos' : ''}`}>
-                    {dailyCap.zetamacClaimed ? 'CLAIMED' : 'READY'}
+                  <span className={`stats-metric-flat__val${dailyCap.zetamacClaimed ? ' is-pos' : ''}`}>
+                    {dailyCap.zetamacClaimed ? 'Done' : 'Open'}
                   </span>
                 </div>
               </div>
@@ -374,22 +394,24 @@ export function MentalAgilityPanel({
                       <span className="is-pos">{s.score}</span>
                       <span>{s.accuracy}%</span>
                       <span className={s.creditsAwarded > 0 ? 'is-pos' : ''}>
-                        {s.creditsAwarded > 0 ? `+${s.creditsAwarded} CR` : '0 CR'}
+                        {s.creditsAwarded > 0 ? `+${s.creditsAwarded} cr` : '0 cr'}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <span className="stats-label">No sprints recorded</span>
+                <p className="stats-mental-empty">No sprints recorded yet.</p>
               )}
 
-              <button
-                type="button"
-                className="stats-btn stats-btn--accent"
-                onClick={() => onOpenPractice?.('zetamac')}
-              >
-                Open Zetamac →
-              </button>
+              <div className="stats-mental-discipline__foot">
+                <button
+                  type="button"
+                  className="stats-btn stats-btn--accent"
+                  onClick={() => onOpenPractice?.('zetamac')}
+                >
+                  Open Zetamac →
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -404,55 +426,34 @@ export function MentalAgilityPanel({
           </div>
           <div className="stats-panel__head-right">
             {chessSnapshot?.syncedAt && (
-              <span className="stats-pill">
-                SYNCED {formatSyncTimestamp(chessSnapshot.syncedAt)}
+              <span className="stats-label">
+                Synced {formatSyncTimestamp(chessSnapshot.syncedAt)}
               </span>
             )}
             <span
               className={`stats-pill${dailyCap.chessClaimed ? ' stats-pill--healthy' : ''}`}
             >
-              DAILY {dailyCap.chessClaimed ? '5/5 CR' : '0/5 CR'}
+              {dailyCap.chessClaimed ? 'Claimed · 5/5 cr' : '0/5 cr'}
             </span>
-          </div>
-        </div>
-
-        <div className="stats-panel__body">
-          {/* Handles & Sync Controls */}
-          <div className="stats-chess-handles">
-            <input
-              type="text"
-              className="stats-input"
-              placeholder="Chess.com handle"
-              aria-label="Chess.com username"
-              value={chessComInput}
-              onChange={(e) => setChessComInput(e.target.value)}
-            />
-            <input
-              type="text"
-              className="stats-input"
-              placeholder="Lichess handle"
-              aria-label="Lichess username"
-              value={lichessInput}
-              onChange={(e) => setLichessInput(e.target.value)}
-            />
             <button
               type="button"
-              className="stats-btn"
-              disabled={saveHandlesBusy || syncBusy}
-              onClick={() => void handleSaveHandles()}
+              className="stats-btn stats-btn--ghost"
+              onClick={() => setConfigModalOpen(true)}
             >
-              {saveHandlesBusy ? 'Saving…' : 'Save'}
+              Configure / Sync
             </button>
             <button
               type="button"
               className="stats-btn stats-btn--accent"
-              disabled={syncBusy}
-              onClick={() => void handleSyncChess()}
+              disabled={chessCapDisabled}
+              onClick={() => setLogModalOpen(true)}
             >
-              {syncBusy ? 'Syncing…' : 'Sync APIs'}
+              + Log
             </button>
           </div>
+        </div>
 
+        <div className="stats-panel__body">
           {(chessNotice || chessSnapshot?.chessCom?.error || chessSnapshot?.lichess?.error) && (
             <div className="stats-badges-cluster">
               {chessNotice && (
@@ -470,83 +471,83 @@ export function MentalAgilityPanel({
               )}
               {chessSnapshot?.chessCom?.error && (
                 <span className="stats-pill stats-pill--debtor">
-                  CHESS.COM · {chessSnapshot.chessCom.error}
+                  Chess.com · {chessSnapshot.chessCom.error}
                 </span>
               )}
               {chessSnapshot?.lichess?.error && (
                 <span className="stats-pill stats-pill--debtor">
-                  LICHESS · {chessSnapshot.lichess.error}
+                  Lichess · {chessSnapshot.lichess.error}
                 </span>
               )}
             </div>
           )}
 
-          {/* Live Elo Matrix */}
-          <div className="stats-chess-elo-grid">
-            <div className="stats-chess-platform-card">
-              <div className="stats-overview-card__head">
+          {/* Live Elo Matrix — Flat inline metrics, zero boxes inside boxes */}
+          <div className="stats-two-col stats-mental-disciplines">
+            <div className="stats-mental-discipline">
+              <div className="stats-mental-discipline__head">
                 <h3 className="stats-overview-card__title">Chess.com</h3>
                 <span className="stats-label">
-                  {chessSnapshot?.chessCom?.username || chessComInput.trim() || '—'}
+                  {chessSnapshot?.chessCom?.username || chessComInput.trim() || 'Not configured'}
                 </span>
               </div>
-              <div className="stats-chess-elo-cells">
-                <div className="stats-kv">
+              <div className="stats-mental-metrics-row">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Rapid</span>
-                  <span className="stats-kv__val is-pos">
+                  <span className="stats-metric-flat__val is-pos">
                     {formatRating(chessSnapshot?.chessCom?.rapid)}
                   </span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Blitz</span>
-                  <span className="stats-kv__val">
+                  <span className="stats-metric-flat__val">
                     {formatRating(chessSnapshot?.chessCom?.blitz)}
                   </span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Bullet</span>
-                  <span className="stats-kv__val">
+                  <span className="stats-metric-flat__val">
                     {formatRating(chessSnapshot?.chessCom?.bullet)}
                   </span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Puzzles</span>
-                  <span className="stats-kv__val">
+                  <span className="stats-metric-flat__val">
                     {formatRating(chessSnapshot?.chessCom?.puzzles)}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="stats-chess-platform-card">
-              <div className="stats-overview-card__head">
+            <div className="stats-mental-discipline">
+              <div className="stats-mental-discipline__head">
                 <h3 className="stats-overview-card__title">Lichess</h3>
                 <span className="stats-label">
-                  {chessSnapshot?.lichess?.username || lichessInput.trim() || '—'}
+                  {chessSnapshot?.lichess?.username || lichessInput.trim() || 'Not configured'}
                 </span>
               </div>
-              <div className="stats-chess-elo-cells">
-                <div className="stats-kv">
+              <div className="stats-mental-metrics-row">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Rapid</span>
-                  <span className="stats-kv__val is-pos">
+                  <span className="stats-metric-flat__val is-pos">
                     {formatRating(chessSnapshot?.lichess?.rapid)}
                   </span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Blitz</span>
-                  <span className="stats-kv__val">
+                  <span className="stats-metric-flat__val">
                     {formatRating(chessSnapshot?.lichess?.blitz)}
                   </span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Bullet</span>
-                  <span className="stats-kv__val">
+                  <span className="stats-metric-flat__val">
                     {formatRating(chessSnapshot?.lichess?.bullet)}
                   </span>
                 </div>
-                <div className="stats-kv">
+                <div className="stats-metric-flat">
                   <span className="stats-label">Puzzles</span>
-                  <span className="stats-kv__val">
+                  <span className="stats-metric-flat__val">
                     {formatRating(chessSnapshot?.lichess?.puzzles)}
                   </span>
                 </div>
@@ -557,9 +558,9 @@ export function MentalAgilityPanel({
           {/* Blitz/Bullet Today Leisure Warning */}
           {chessSnapshot && chessSnapshot.blitzBulletTodayCount > 0 && (
             <div className="stats-chess-leisure-bar">
-              <span className="stats-pill stats-pill--warn">
-                BLITZ/BULLET TODAY: {chessSnapshot.blitzBulletTodayCount} GAMES (
-                {chessSnapshot.blitzBulletTodayMinutes}M) · LEISURE
+              <span className="stats-label">
+                Blitz/bullet today: {chessSnapshot.blitzBulletTodayCount} games (
+                {chessSnapshot.blitzBulletTodayMinutes}m) · Leisure
               </span>
               <button
                 type="button"
@@ -571,128 +572,296 @@ export function MentalAgilityPanel({
             </div>
           )}
 
-          {/* External Chess Training Logger */}
-          <form className="stats-chess-logger" onSubmit={(e) => void handleLogTraining(e)}>
-            <select
-              aria-label="Chess training kind"
-              className="stats-select"
-              value={trainingKind}
-              onChange={(e) => setTrainingKind(e.target.value as ChessTrainingKind)}
-            >
-              {TRAINING_KIND_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Chess training platform"
-              className="stats-select"
-              value={trainingPlatform}
-              onChange={(e) => setTrainingPlatform(e.target.value as ChessTrainingPlatform)}
-            >
-              {TRAINING_PLATFORM_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              min={0}
-              max={9999}
-              className="stats-input"
-              aria-label="Puzzles solved"
-              placeholder="Puzzles"
-              value={puzzlesSolvedStr}
-              onChange={(e) => setPuzzlesSolvedStr(e.target.value)}
-            />
-            <input
-              type="text"
-              className="stats-input"
-              aria-label="Training note"
-              placeholder="Note (optional)"
-              value={trainingNote}
-              onChange={(e) => setTrainingNote(e.target.value)}
-            />
-            <button
-              type="submit"
-              className="stats-btn stats-btn--accent"
-              disabled={trainingBusy || chessCapDisabled}
-            >
-              {trainingBusy
-                ? 'Logging…'
-                : dailyCap.chessClaimed
-                  ? 'CLAIMED TODAY (+5 CR)'
-                  : dailyCap.remainingCr <= 0
-                    ? 'CAP 15/15 REACHED'
-                    : 'Log Training (+5 cr)'}
-            </button>
-          </form>
-
-          {/* Recent Games Feed */}
-          {recentChessGames.length === 0 ? (
-            <span className="stats-label">No synced games yet.</span>
-          ) : (
-            <div className="stats-club-table-wrap">
-              <table className="stats-club-table">
-                <thead>
-                  <tr>
-                    <th>Platform</th>
-                    <th>Speed</th>
-                    <th>Class</th>
-                    <th>Result</th>
-                    <th>Duration</th>
-                    <th>Played</th>
-                    <th>Link</th>
-                  </tr>
-                </thead>
-                <tbody className="stats-mono">
-                  {recentChessGames.map((game) => {
-                    const classification =
-                      game.classification ?? classifyChessTimeClass(game.timeClass)
-                    const isLeisure = classification === 'leisure'
-                    return (
-                      <tr key={game.id}>
-                        <td>{platformLabel(game.platform)}</td>
-                        <td>{game.timeClass.toUpperCase()}</td>
-                        <td>
-                          <span
-                            className={`stats-pill ${
-                              isLeisure ? 'stats-pill--warn' : 'stats-pill--healthy'
-                            }`}
-                          >
-                            {isLeisure ? 'LEISURE · 0 CR' : 'STANDARD'}
-                          </span>
-                        </td>
-                        <td>{game.result.toUpperCase()}</td>
-                        <td>
-                          {game.durationMinutes !== null ? `${game.durationMinutes}m` : '—'}
-                        </td>
-                        <td>{formatGameTime(game.playedAt)}</td>
-                        <td>
-                          {game.url ? (
-                            <a
-                              href={game.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="stats-chess-link"
-                            >
-                              ↗
-                            </a>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+          {/* Recent Games Feed — Clean hairline-separated table */}
+          <div className="stats-mental-history">
+            <div className="stats-mental-discipline__head">
+              <h3 className="stats-overview-card__title">Recent Games</h3>
+              <span className="stats-label">{recentChessGames.length} shown</span>
             </div>
-          )}
+
+            {recentChessGames.length === 0 ? (
+              <p className="stats-mental-empty">No synced games yet.</p>
+            ) : (
+              <div className="stats-club-table-wrap">
+                <table className="stats-club-table stats-chess-table">
+                  <thead>
+                    <tr>
+                      <th>Platform</th>
+                      <th>Speed</th>
+                      <th>Class</th>
+                      <th>Result</th>
+                      <th>Duration</th>
+                      <th>Played</th>
+                      <th>Link</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentChessGames.map((game) => {
+                      const classification =
+                        game.classification ?? classifyChessTimeClass(game.timeClass)
+                      const isLeisure = classification === 'leisure'
+                      return (
+                        <tr key={game.id}>
+                          <td>{platformLabel(game.platform)}</td>
+                          <td>{toTitleCase(game.timeClass)}</td>
+                          <td>
+                            <span
+                              className={`stats-pill ${
+                                isLeisure ? 'stats-pill--warn' : 'stats-pill--healthy'
+                              }`}
+                            >
+                              {isLeisure ? 'Leisure · 0 cr' : 'Standard'}
+                            </span>
+                          </td>
+                          <td>{toTitleCase(game.result)}</td>
+                          <td>
+                            {game.durationMinutes !== null ? `${game.durationMinutes}m` : '—'}
+                          </td>
+                          <td>{formatGameTime(game.playedAt)}</td>
+                          <td>
+                            {game.url ? (
+                              <a
+                                href={game.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="stats-chess-link"
+                                aria-label="Open game"
+                              >
+                                ↗
+                              </a>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </article>
+
+      {/* ── Configure / Sync Modal ──────────────────────────────────────────────────────── */}
+      {configModalOpen && (
+        <div
+          className="stats-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Configure and sync chess accounts"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setConfigModalOpen(false)
+          }}
+        >
+          <div className="stats-modal stats-modal--compact">
+            <div className="stats-modal__head">
+              <div className="stats-panel__title-wrap">
+                <span className="stats-panel__glyph" aria-hidden="true" />
+                <span className="stats-panel__title">Configure &amp; Sync Chess</span>
+              </div>
+              <button
+                type="button"
+                className="stats-btn stats-btn--ghost stats-modal__close-btn"
+                onClick={() => setConfigModalOpen(false)}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="stats-modal__body">
+              <div className="stats-field">
+                <label className="stats-label" htmlFor="chess-com-handle">
+                  Chess.com handle
+                </label>
+                <input
+                  id="chess-com-handle"
+                  type="text"
+                  className="stats-input"
+                  placeholder="Chess.com username"
+                  value={chessComInput}
+                  onChange={(e) => setChessComInput(e.target.value)}
+                />
+              </div>
+
+              <div className="stats-field">
+                <label className="stats-label" htmlFor="lichess-handle">
+                  Lichess handle
+                </label>
+                <input
+                  id="lichess-handle"
+                  type="text"
+                  className="stats-input"
+                  placeholder="Lichess username"
+                  value={lichessInput}
+                  onChange={(e) => setLichessInput(e.target.value)}
+                />
+              </div>
+
+              {chessNotice && (
+                <div
+                  className={`stats-preview-bar${
+                    chessNotice.tone === 'warn'
+                      ? ' is-warn'
+                      : chessNotice.tone === 'neg'
+                        ? ' is-neg'
+                        : ''
+                  }`}
+                >
+                  {chessNotice.text}
+                </div>
+              )}
+
+              <div className="stats-modal__footer">
+                <button
+                  type="button"
+                  className="stats-btn"
+                  disabled={saveHandlesBusy || syncBusy}
+                  onClick={() => void handleSaveHandles()}
+                >
+                  {saveHandlesBusy ? 'Saving…' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  className="stats-btn stats-btn--accent"
+                  disabled={syncBusy}
+                  onClick={() => void handleSyncChess()}
+                >
+                  {syncBusy ? 'Syncing…' : 'Sync APIs'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Log Chess Training Modal ────────────────────────────────────────────────────── */}
+      {logModalOpen && (
+        <div
+          className="stats-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log chess training session"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setLogModalOpen(false)
+          }}
+        >
+          <div className="stats-modal stats-modal--compact">
+            <div className="stats-modal__head">
+              <div className="stats-panel__title-wrap">
+                <span className="stats-panel__glyph" aria-hidden="true" />
+                <span className="stats-panel__title">Log Chess Training</span>
+              </div>
+              <button
+                type="button"
+                className="stats-btn stats-btn--ghost stats-modal__close-btn"
+                onClick={() => setLogModalOpen(false)}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              className="stats-modal__body"
+              onSubmit={(e) => void handleLogTraining(e)}
+            >
+              <div className="stats-modal-grid-2">
+                <div className="stats-field">
+                  <label className="stats-label" htmlFor="chess-train-kind">
+                    Session kind
+                  </label>
+                  <select
+                    id="chess-train-kind"
+                    className="stats-select"
+                    value={trainingKind}
+                    onChange={(e) => setTrainingKind(e.target.value as ChessTrainingKind)}
+                  >
+                    {TRAINING_KIND_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="stats-field">
+                  <label className="stats-label" htmlFor="chess-train-platform">
+                    Platform
+                  </label>
+                  <select
+                    id="chess-train-platform"
+                    className="stats-select"
+                    value={trainingPlatform}
+                    onChange={(e) => setTrainingPlatform(e.target.value as ChessTrainingPlatform)}
+                  >
+                    {TRAINING_PLATFORM_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="stats-field">
+                <label className="stats-label" htmlFor="chess-train-puzzles">
+                  Puzzles solved
+                </label>
+                <input
+                  id="chess-train-puzzles"
+                  type="number"
+                  min={0}
+                  max={9999}
+                  className="stats-input"
+                  placeholder="10"
+                  value={puzzlesSolvedStr}
+                  onChange={(e) => setPuzzlesSolvedStr(e.target.value)}
+                />
+              </div>
+
+              <div className="stats-field">
+                <label className="stats-label" htmlFor="chess-train-note">
+                  Note (optional)
+                </label>
+                <input
+                  id="chess-train-note"
+                  type="text"
+                  className="stats-input"
+                  placeholder="Tactics motif or game review note…"
+                  value={trainingNote}
+                  onChange={(e) => setTrainingNote(e.target.value)}
+                />
+              </div>
+
+              <div className="stats-modal__footer">
+                <button
+                  type="button"
+                  className="stats-btn stats-btn--ghost"
+                  onClick={() => setLogModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="stats-btn stats-btn--accent"
+                  disabled={trainingBusy || chessCapDisabled}
+                >
+                  {trainingBusy
+                    ? 'Logging…'
+                    : dailyCap.chessClaimed
+                      ? 'Claimed today'
+                      : dailyCap.remainingCr <= 0
+                        ? 'Cap 15/15 reached'
+                        : 'Log Training (+5 cr)'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
