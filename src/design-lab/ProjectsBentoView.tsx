@@ -6,6 +6,7 @@ import type {
   ProjectsFile,
   ProjectStatus,
 } from '../types'
+import { HoldToConfirmButton } from '../components/MotionPrimitives'
 import { InlineDraftInput } from './BentoWidgets'
 import './personal.css'
 
@@ -461,14 +462,15 @@ export function ProjectsBentoView({
                   </div>
 
                   {editMode && (
-                    <button
-                      type="button"
-                      className="dlab-proj-btn is-ghost is-danger"
-                      onClick={() => handleDeleteProject(project.id)}
-                      aria-label={`Delete project ${project.title}`}
-                    >
-                      Delete
-                    </button>
+                    <HoldToConfirmButton
+                      holdMs={750}
+                      compact
+                      label="Delete"
+                      holdingLabel="Hold…"
+                      ariaLabel={`Delete project ${project.title}`}
+                      title={`Hold to delete ${project.title}`}
+                      onConfirm={() => handleDeleteProject(project.id)}
+                    />
                   )}
                 </div>
 

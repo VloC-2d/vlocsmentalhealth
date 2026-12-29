@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTabGlide } from '../components/MotionPrimitives'
 import type {
   CalendarEvent,
   LearningProgressFile,
@@ -367,6 +368,13 @@ export function SystemHub({
     currentTab === 'gym' ||
     currentTab === 'club' ||
     currentTab === 'gam-tree'
+
+  const mainTabsRef = useRef<HTMLElement>(null)
+  const mainTabGlideKey = isPhysicalTab ? 'physical' : currentTab
+  const mainTabGlide = useTabGlide(mainTabsRef, mainTabGlideKey)
+
+  const physicalTabsRef = useRef<HTMLDivElement>(null)
+  const physicalTabGlide = useTabGlide(physicalTabsRef, isPhysicalTab ? physicalSubTab : '')
 
   const [modalOpen, setModalOpen] = useState<boolean>(
     initialQuickView === 'checkin' || initialQuickView === 'night',
@@ -988,7 +996,7 @@ export function SystemHub({
       </header>
 
       {/* ── Sub-Tab Navigation (6 clean underline tabs) ────────────────────────────────── */}
-      <nav className="stats-subnav" aria-label="Stats sections">
+      <nav ref={mainTabsRef} className="stats-subnav dos-tab-track" aria-label="Stats sections">
         {(
           [
             { id: 'hub', label: 'Overview', active: currentTab === 'hub' },
@@ -1003,7 +1011,9 @@ export function SystemHub({
             key={tab.id}
             type="button"
             className={`stats-subnav__tab${tab.active ? ' is-active' : ''}`}
+            data-tab-active={tab.active ? 'true' : undefined}
             aria-current={tab.active ? 'page' : undefined}
+            style={{ borderBottomColor: 'transparent' }}
             onClick={() =>
               selectTab(tab.id === 'physical' ? physicalSubTab : tab.id)
             }
@@ -1011,11 +1021,24 @@ export function SystemHub({
             {tab.label}
           </button>
         ))}
+        <span
+          className="dos-tab-indicator dos-tab-indicator--underline"
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${mainTabGlide.x}px, 0, 0) scaleX(${mainTabGlide.width})`,
+            opacity: mainTabGlide.ready ? 1 : 0,
+          }}
+        />
       </nav>
 
       {isPhysicalTab ? (
         <div className="stats-subview">
-          <div className="stats-physical-subnav" role="tablist" aria-label="Physical views">
+          <div
+            ref={physicalTabsRef}
+            className="stats-physical-subnav dos-tab-track"
+            role="tablist"
+            aria-label="Physical views"
+          >
             {(
               [
                 { id: 'gym', label: 'Gym Logger' },
@@ -1030,7 +1053,14 @@ export function SystemHub({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  data-tab-active={active ? 'true' : undefined}
                   className={`stats-physical-subnav__pill${active ? ' is-active' : ''}`}
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    background: 'transparent',
+                    boxShadow: 'none',
+                  }}
                   onClick={() => {
                     setPhysicalSubTab(sub.id)
                     selectTab(sub.id)
@@ -1040,6 +1070,15 @@ export function SystemHub({
                 </button>
               )
             })}
+            <span
+              className="dos-tab-indicator dos-tab-indicator--pill"
+              aria-hidden="true"
+              style={{
+                borderRadius: 'calc(var(--radius-control) - 3px)',
+                transform: `translate3d(${physicalTabGlide.x}px, 0, 0) scaleX(${physicalTabGlide.width})`,
+                opacity: physicalTabGlide.ready ? 1 : 0,
+              }}
+            />
           </div>
 
           {physicalSubTab === 'gym' ? (
@@ -1420,14 +1459,14 @@ export function SystemHub({
       {/* ── Social Leak Log Modal (Progressive Disclosure) ─────────────────────────────── */}
       {socialModalOpen && (
         <div
-          className="stats-modal-backdrop"
+          className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
           aria-modal="true"
           aria-labelledby="stats-social-modal-title"
           onClick={() => setSocialModalOpen(false)}
         >
           <div
-            className="stats-modal stats-modal--compact"
+            className="stats-modal stats-modal--compact dos-modal-enter"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="stats-modal__head">
@@ -1491,14 +1530,14 @@ export function SystemHub({
       {/* ── Interrail Add Transaction Modal (Progressive Disclosure) ──────────────────── */}
       {gemModalOpen && (
         <div
-          className="stats-modal-backdrop"
+          className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
           aria-modal="true"
           aria-labelledby="stats-gem-modal-title"
           onClick={() => setGemModalOpen(false)}
         >
           <div
-            className="stats-modal stats-modal--compact"
+            className="stats-modal stats-modal--compact dos-modal-enter"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="stats-modal__head">

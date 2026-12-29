@@ -26,6 +26,7 @@ import type {
   WorkoutSplit,
   WorkoutsFile,
 } from '../types'
+import { HoldToConfirmButton, useTransientFlag } from '../components/MotionPrimitives'
 import './personal.css'
 
 const HABIT_DAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
@@ -1162,6 +1163,8 @@ export function HabitsBentoView({
 }: HabitsBentoViewProps) {
   const [selectedHabitId, setSelectedHabitId] = useState<string>('all')
   const [editMode, setEditMode] = useState(false)
+  const [pulsedHabitKey, setPulsedHabitKey] = useState<string | null>(null)
+  const [habitPulse, triggerHabitPulse] = useTransientFlag(260)
 
   const habits = habitsFile.habits
   const activeHabit =
@@ -1474,15 +1477,15 @@ export function HabitsBentoView({
                             name={h.name}
                             onRename={(nextName) => onRenameHabit(h.id, nextName)}
                           />
-                          <button
-                            type="button"
-                            className="dlab-habit-del-btn"
-                            onClick={() => onDeleteHabit(h.id)}
-                            aria-label={`Delete ${h.name}`}
-                            title={`Delete ${h.name}`}
-                          >
-                            ×
-                          </button>
+                          <HoldToConfirmButton
+                            holdMs={750}
+                            compact
+                            label="Delete"
+                            holdingLabel="Hold…"
+                            ariaLabel={`Delete ${h.name}`}
+                            title={`Hold to delete ${h.name}`}
+                            onConfirm={() => onDeleteHabit(h.id)}
+                          />
                         </div>
 
                         <div className="dlab-habit-schedule-editor">
@@ -1556,6 +1559,7 @@ export function HabitsBentoView({
                             {HABIT_DAYS_NAMES.map((dayName, idx) => {
                               const isScheduled = scheduledSet.has(idx)
                               const isChecked = isScheduled && Boolean(row[idx])
+                              const dotKey = `${h.id}-${idx}`
                               return (
                                 <button
                                   key={dayName}
@@ -1563,8 +1567,14 @@ export function HabitsBentoView({
                                   disabled={!isScheduled}
                                   className={`dlab-habit-micro${isChecked ? ' is-checked' : ''}${
                                     isScheduled ? '' : ' is-off'
-                                  }`}
-                                  onClick={() => onToggleHabit(h.id, idx)}
+                                  }${habitPulse && pulsedHabitKey === dotKey ? ' dos-pulse' : ''}`}
+                                  onClick={() => {
+                                    onToggleHabit(h.id, idx)
+                                    if (!isChecked) {
+                                      setPulsedHabitKey(dotKey)
+                                      triggerHabitPulse()
+                                    }
+                                  }}
                                   title={
                                     isScheduled
                                       ? `${h.name} · ${dayName}`
@@ -2057,15 +2067,15 @@ export function FinancesBentoView({
                       if (amount !== null) onUpdateFinance(tx.id, { amount })
                     }}
                   />
-                  <button
-                    type="button"
-                    className="dlab-habit-del-btn"
-                    onClick={() => onDeleteFinance(tx.id)}
-                    aria-label={`Delete ${tx.label}`}
-                    title={`Delete ${tx.label}`}
-                  >
-                    ×
-                  </button>
+                  <HoldToConfirmButton
+                    holdMs={750}
+                    compact
+                    label="Delete"
+                    holdingLabel="Hold…"
+                    ariaLabel={`Delete ${tx.label}`}
+                    title={`Hold to delete ${tx.label}`}
+                    onConfirm={() => onDeleteFinance(tx.id)}
+                  />
                 </div>
               ) : (
                 <div key={tx.id} className="dlab-ledger-row">
@@ -2306,15 +2316,15 @@ export function WorkoutsBentoView({
                         placeholder="Split name…"
                         onCommit={(name) => onUpdateSplit({ ...split, name })}
                       />
-                      <button
-                        type="button"
-                        className="dlab-habit-del-btn"
-                        onClick={() => onDeleteSplit(split.id)}
-                        aria-label={`Delete ${split.name}`}
-                        title={`Delete ${split.name}`}
-                      >
-                        ×
-                      </button>
+                      <HoldToConfirmButton
+                        holdMs={750}
+                        compact
+                        label="Delete"
+                        holdingLabel="Hold…"
+                        ariaLabel={`Delete ${split.name}`}
+                        title={`Hold to delete ${split.name}`}
+                        onConfirm={() => onDeleteSplit(split.id)}
+                      />
                     </div>
 
                     <div
@@ -2741,15 +2751,15 @@ export function WorkoutsBentoView({
                         onCommit={(title) => onUpdateSession({ ...session, title })}
                       />
                       <span className="dlab-fin-pill">{formatKg(vol)} kg</span>
-                      <button
-                        type="button"
-                        className="dlab-habit-del-btn"
-                        onClick={() => onDeleteSession(session.id)}
-                        aria-label={`Delete ${session.title}`}
-                        title={`Delete ${session.title}`}
-                      >
-                        ×
-                      </button>
+                      <HoldToConfirmButton
+                        holdMs={750}
+                        compact
+                        label="Delete"
+                        holdingLabel="Hold…"
+                        ariaLabel={`Delete ${session.title}`}
+                        title={`Hold to delete ${session.title}`}
+                        onConfirm={() => onDeleteSession(session.id)}
+                      />
                     </div>
 
                     <div className="dlab-session-exercises">

@@ -194,7 +194,7 @@ export function PracticeHubView({
         </div>
       </header>
 
-      <div className="practice-hub__grid">
+      <div className="practice-hub__grid dos-stagger-grid">
         {/* 1. Typing Lab */}
         <button
           type="button"

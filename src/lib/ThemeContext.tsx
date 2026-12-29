@@ -35,6 +35,21 @@ function readInitialTheme(): Theme {
   return resolveDefaultTheme()
 }
 
+function applyThemeInstant(next: Theme): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  root.dataset.theme = next
+  const clear = () => root.classList.remove('theme-switching')
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(clear)
+    })
+  } else {
+    clear()
+  }
+}
+
 export interface ThemeContextValue {
   theme: Theme
   setTheme: (next: Theme) => void
@@ -51,8 +66,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme])
 
   const setTheme = useCallback((next: Theme): void => {
+    applyThemeInstant(next)
     setThemeState(next)
-    document.documentElement.dataset.theme = next
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next)
     } catch {
@@ -63,7 +78,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const toggleTheme = useCallback((): void => {
     setThemeState((prev) => {
       const next: Theme = prev === 'light' ? 'dark' : 'light'
-      document.documentElement.dataset.theme = next
+      applyThemeInstant(next)
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, next)
       } catch {

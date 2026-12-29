@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SmoothCollapse, useTransientFlag } from '../components/MotionPrimitives'
 import { toLocalIsoDate } from '../gamification/engine'
 import type { UseGamificationReturn } from '../gamification/useGamification'
 import {
@@ -70,6 +71,8 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
   }))
 
   const [configOpen, setConfigOpen] = useState<boolean>(false)
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false)
+  const [shakeActive, triggerShake] = useTransientFlag(240)
   const [phase, setPhase] = useState<SprintPhase>('idle')
   const [activeDurationSec, setActiveDurationSec] = useState<number>(DEFAULT_ZETAMAC_CONFIG.durationSec)
   const [remainingMs, setRemainingMs] = useState<number>(DEFAULT_ZETAMAC_CONFIG.durationSec * 1000)
@@ -321,8 +324,24 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
         mistakesRef.current += 1
         countedWrongRef.current = true
       }
+      triggerShake()
     } else {
       countedWrongRef.current = false
+    }
+  }
+
+  const handleAnswerKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== 'Enter') return
+    if (phase !== 'running' || finishedGuardRef.current) return
+    event.preventDefault()
+    if (answerInput === '') return
+    const numericVal = Number(answerInput)
+    if (numericVal !== question.answer) {
+      if (!countedWrongRef.current) {
+        mistakesRef.current += 1
+        countedWrongRef.current = true
+      }
+      triggerShake()
     }
   }
 
@@ -410,7 +429,7 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
           {configOpen && phase !== 'running' && (
             <div
               id="dlab-zetamac-config-popover"
-              className="dlab-zetamac-popover"
+              className="dlab-zetamac-popover dos-popover-enter"
               role="dialog"
               aria-label="Zetamac sprint configuration"
             >
@@ -574,9 +593,10 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
                 inputMode="numeric"
                 autoComplete="off"
                 aria-label="Mental math answer"
-                className="dlab-zetamac-input"
+                className={`dlab-zetamac-input${shakeActive ? ' dos-shake' : ''}`}
                 value={answerInput}
                 onChange={(e) => handleAnswerChange(e.target.value)}
+                onKeyDown={handleAnswerKeyDown}
               />
 
               <button
@@ -630,43 +650,51 @@ export function ZetamacPractice({ gamification, onSprintSaved }: ZetamacPractice
       </div>
 
       {/* ── Collapsible Recent Sprints Accordion ───────────────────────────────────────── */}
-      <details className="dlab-zetamac-history">
-        <summary className="dlab-zetamac-history__summary">
-          Recent sprints ({recentSessions.length})
-        </summary>
-        <div className="dlab-zetamac-history__body">
-          {recentSessions.length === 0 ? (
-            <span className="dlab-zetamac-label">No sprints recorded yet.</span>
-          ) : (
-            <div className="dlab-zetamac-table-wrap">
-              <table className="dlab-zetamac-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Duration</th>
-                    <th>Score</th>
-                    <th>Accuracy</th>
-                    <th>Credits</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentSessions.map((session) => (
-                    <tr key={session.id}>
-                      <td>{session.date}</td>
-                      <td>{session.durationSec}s</td>
-                      <td>{session.score}</td>
-                      <td>{session.accuracy}%</td>
-                      <td className={session.creditsAwarded > 0 ? 'is-violet' : ''}>
-                        {session.creditsAwarded > 0 ? `+${session.creditsAwarded} cr` : '0 cr'}
-                      </td>
+      <div className={`dlab-zetamac-history${historyOpen ? ' is-open' : ''}`}>
+        <button
+          type="button"
+          className="dlab-zetamac-history__summary"
+          aria-expanded={historyOpen}
+          aria-controls="dlab-zetamac-history-panel"
+          onClick={() => setHistoryOpen((prev) => !prev)}
+        >
+          <span>Recent sprints ({recentSessions.length})</span>
+        </button>
+        <SmoothCollapse open={historyOpen}>
+          <div id="dlab-zetamac-history-panel" className="dlab-zetamac-history__body">
+            {recentSessions.length === 0 ? (
+              <span className="dlab-zetamac-label">No sprints recorded yet.</span>
+            ) : (
+              <div className="dlab-zetamac-table-wrap">
+                <table className="dlab-zetamac-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Duration</th>
+                      <th>Score</th>
+                      <th>Accuracy</th>
+                      <th>Credits</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </details>
+                  </thead>
+                  <tbody>
+                    {recentSessions.map((session) => (
+                      <tr key={session.id}>
+                        <td>{session.date}</td>
+                        <td>{session.durationSec}s</td>
+                        <td>{session.score}</td>
+                        <td>{session.accuracy}%</td>
+                        <td className={session.creditsAwarded > 0 ? 'is-violet' : ''}>
+                          {session.creditsAwarded > 0 ? `+${session.creditsAwarded} cr` : '0 cr'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </SmoothCollapse>
+      </div>
     </div>
   )
 }

@@ -17,6 +17,12 @@ import type {
   TaskPriority,
   TaskType,
 } from '../types'
+import {
+  HoldToConfirmButton,
+  SmoothCollapse,
+  useTabGlide,
+  useTransientFlag,
+} from '../components/MotionPrimitives'
 import { WeeklyTimeline } from './WeeklyTimeline'
 import './planning.css'
 
@@ -255,6 +261,18 @@ export function PlanningView({
   const [taskFilter, setTaskFilter] = useState<PlanningTaskFilter>('today')
   const [timetableOpen, setTimetableOpen] = useState(false)
   const [timetableEditMode, setTimetableEditMode] = useState(false)
+  const viewTabsRef = useRef<HTMLDivElement>(null)
+  const viewGlide = useTabGlide(viewTabsRef, viewMode)
+  const [pulsedTaskId, setPulsedTaskId] = useState<string | null>(null)
+  const [taskPulse, triggerTaskPulse] = useTransientFlag(260)
+
+  const handleToggleTaskWithPulse = (taskId: string, currentlyDone: boolean): void => {
+    onToggleTask(taskId)
+    if (!currentlyDone) {
+      setPulsedTaskId(taskId)
+      triggerTaskPulse()
+    }
+  }
   const [calCursor, setCalCursor] = useState(() => {
     const d = fromISODate(today)
     return { year: d.getFullYear(), month: d.getMonth() }
@@ -412,9 +430,9 @@ export function PlanningView({
       <div key={task.id} className={`pl-row${task.done ? ' is-done' : ''}`}>
         <button
           type="button"
-          className={`pl-check${task.done ? ' is-done' : ''}`}
+          className={`pl-check${task.done ? ' is-done' : ''}${taskPulse && pulsedTaskId === task.id ? ' dos-pulse' : ''}`}
           aria-label={task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
-          onClick={() => onToggleTask(task.id)}
+          onClick={() => handleToggleTaskWithPulse(task.id, task.done)}
         >
           {task.done && (
             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -464,22 +482,15 @@ export function PlanningView({
                 />
               </svg>
             </button>
-            <button
-              type="button"
-              className="pl-icon-btn is-danger"
-              aria-label={`Delete ${task.title}`}
-              title="Delete"
-              onClick={() => onDeleteTask(task.id)}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M4 4L12 12M12 4L4 12"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
+            <HoldToConfirmButton
+              holdMs={750}
+              compact
+              label="Delete"
+              holdingLabel="Hold…"
+              ariaLabel={`Delete ${task.title}`}
+              title="Hold to delete task"
+              onConfirm={() => onDeleteTask(task.id)}
+            />
           </div>
         </div>
       </div>
@@ -535,22 +546,15 @@ export function PlanningView({
                 />
               </svg>
             </button>
-            <button
-              type="button"
-              className="pl-icon-btn is-danger"
-              aria-label={`Delete ${ev.title}`}
-              title="Delete"
-              onClick={() => onDeleteEvent(ev.id)}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M4 4L12 12M12 4L4 12"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
+            <HoldToConfirmButton
+              holdMs={750}
+              compact
+              label="Delete"
+              holdingLabel="Hold…"
+              ariaLabel={`Delete ${ev.title}`}
+              title="Hold to delete event"
+              onConfirm={() => onDeleteEvent(ev.id)}
+            />
           </div>
         </div>
       </div>
@@ -692,9 +696,9 @@ export function PlanningView({
                     <div key={t.id} className={`pl-horizon-item${t.done ? ' is-done' : ''}`}>
                       <button
                         type="button"
-                        className={`pl-check${t.done ? ' is-done' : ''}`}
+                        className={`pl-check${t.done ? ' is-done' : ''}${taskPulse && pulsedTaskId === t.id ? ' dos-pulse' : ''}`}
                         aria-label={t.done ? `Mark ${t.title} incomplete` : `Complete ${t.title}`}
-                        onClick={() => onToggleTask(t.id)}
+                        onClick={() => handleToggleTaskWithPulse(t.id, t.done)}
                       >
                         {t.done && (
                           <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -784,13 +788,27 @@ export function PlanningView({
 
       {/* 2. Minimalist View Selector */}
       <div className="pl-toolbar">
-        <div className="pl-segmented" role="tablist" aria-label="Schedule view">
+        <div
+          ref={viewTabsRef}
+          className="pl-segmented dos-tab-track"
+          role="tablist"
+          aria-label="Schedule view"
+        >
+          <span
+            className="dos-tab-indicator dos-tab-indicator--pill"
+            aria-hidden="true"
+            style={{
+              transform: `translate3d(${viewGlide.x}px, 0, 0) scaleX(${viewGlide.width})`,
+              opacity: viewGlide.ready ? 1 : 0,
+            }}
+          />
           {viewOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
               role="tab"
               aria-selected={viewMode === opt.id}
+              data-tab-active={viewMode === opt.id ? 'true' : undefined}
               className={`pl-segmented__btn${viewMode === opt.id ? ' is-active' : ''}`}
               onClick={() => setViewMode(opt.id)}
             >
@@ -1042,7 +1060,7 @@ export function PlanningView({
           </div>
         </div>
 
-        {timetableOpen && (
+        <SmoothCollapse open={timetableOpen}>
           <div className="pl-card__body pl-card__body--flush">
             {timetableEditMode && (
               <datalist id="pl-schedule-subjects">
@@ -1177,7 +1195,7 @@ export function PlanningView({
               </div>
             )}
           </div>
-        )}
+        </SmoothCollapse>
       </article>
 
       {/* Lightweight Creation / Edit Modal */}
@@ -1248,6 +1266,7 @@ function PlanningModal({
     state.editingEvent?.kind ?? 'event',
   )
   const [error, setError] = useState('')
+  const [modalShake, triggerModalShake] = useTransientFlag(240)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -1267,6 +1286,7 @@ function PlanningModal({
     const trimmed = title.trim()
     if (!trimmed) {
       setError('Enter a title.')
+      triggerModalShake()
       inputRef.current?.focus()
       return
     }
@@ -1326,7 +1346,7 @@ function PlanningModal({
 
   return (
     <div
-      className="pl-modal-backdrop"
+      className="pl-modal-backdrop dos-backdrop-enter"
       role="dialog"
       aria-modal="true"
       aria-label={isEditing ? 'Edit item' : 'Create task or event'}
@@ -1334,7 +1354,7 @@ function PlanningModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="pl-modal">
+      <div className={`pl-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}>
         <div className="pl-modal__head">
           <h2 className="pl-modal__title">
             {isEditingTask ? 'Edit task' : isEditingEvent ? 'Edit event' : 'New item'}

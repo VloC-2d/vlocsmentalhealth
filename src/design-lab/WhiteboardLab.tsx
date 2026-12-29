@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { HoldToConfirmButton } from '../components/MotionPrimitives'
 import { getInitialDocument } from '../lib/defaultSeed'
 import { useDiskFile } from '../lib/useDiskFile'
 import type {
@@ -1637,14 +1638,16 @@ export function WhiteboardLab() {
             >
               Redo
             </button>
-            <button
-              type="button"
-              className="dlab-wb-btn is-danger"
-              onClick={handleClear}
+            <HoldToConfirmButton
+              onConfirm={handleClear}
+              holdMs={750}
+              compact
+              label="Clear"
+              holdingLabel="Hold…"
+              ariaLabel="Hold to clear board"
+              title="Hold 750ms to clear board"
               disabled={activeBoard.strokes.length === 0 || whiteboardFile.status !== 'ready'}
-            >
-              Clear
-            </button>
+            />
             <button
               type="button"
               className="dlab-wb-btn is-active"

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ProgressButton } from '../components/MotionPrimitives'
 import type { TypingProgressFile } from '../types'
 import { toLocalIsoDate } from './engine'
 import { computeMentalAgilityBreakdown } from './hudAnalytics'
@@ -647,7 +648,7 @@ export function MentalAgilityPanel({
       {/* ── Configure / Sync Modal ──────────────────────────────────────────────────────── */}
       {configModalOpen && (
         <div
-          className="stats-modal-backdrop"
+          className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
           aria-modal="true"
           aria-label="Configure and sync chess accounts"
@@ -655,7 +656,7 @@ export function MentalAgilityPanel({
             if (e.target === e.currentTarget) setConfigModalOpen(false)
           }}
         >
-          <div className="stats-modal stats-modal--compact">
+          <div className="stats-modal stats-modal--compact dos-modal-enter">
             <div className="stats-modal__head">
               <div className="stats-panel__title-wrap">
                 <span className="stats-panel__glyph" aria-hidden="true" />
@@ -715,22 +716,25 @@ export function MentalAgilityPanel({
               )}
 
               <div className="stats-modal__footer">
-                <button
+                <ProgressButton
                   type="button"
                   className="stats-btn"
-                  disabled={saveHandlesBusy || syncBusy}
+                  loading={saveHandlesBusy}
+                  loadingLabel="Saving…"
+                  disabled={syncBusy}
                   onClick={() => void handleSaveHandles()}
                 >
-                  {saveHandlesBusy ? 'Saving…' : 'Save'}
-                </button>
-                <button
+                  Save
+                </ProgressButton>
+                <ProgressButton
                   type="button"
                   className="stats-btn stats-btn--accent"
-                  disabled={syncBusy}
+                  loading={syncBusy}
+                  loadingLabel="Syncing…"
                   onClick={() => void handleSyncChess()}
                 >
-                  {syncBusy ? 'Syncing…' : 'Sync APIs'}
-                </button>
+                  Sync APIs
+                </ProgressButton>
               </div>
             </div>
           </div>
@@ -740,7 +744,7 @@ export function MentalAgilityPanel({
       {/* ── Log Chess Training Modal ────────────────────────────────────────────────────── */}
       {logModalOpen && (
         <div
-          className="stats-modal-backdrop"
+          className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
           aria-modal="true"
           aria-label="Log chess training session"
@@ -748,7 +752,7 @@ export function MentalAgilityPanel({
             if (e.target === e.currentTarget) setLogModalOpen(false)
           }}
         >
-          <div className="stats-modal stats-modal--compact">
+          <div className="stats-modal stats-modal--compact dos-modal-enter">
             <div className="stats-modal__head">
               <div className="stats-panel__title-wrap">
                 <span className="stats-panel__glyph" aria-hidden="true" />
@@ -844,19 +848,19 @@ export function MentalAgilityPanel({
                 >
                   Cancel
                 </button>
-                <button
+                <ProgressButton
                   type="submit"
                   className="stats-btn stats-btn--accent"
-                  disabled={trainingBusy || chessCapDisabled}
+                  loading={trainingBusy}
+                  loadingLabel="Logging…"
+                  disabled={chessCapDisabled}
                 >
-                  {trainingBusy
-                    ? 'Logging…'
-                    : dailyCap.chessClaimed
-                      ? 'Claimed today'
-                      : dailyCap.remainingCr <= 0
-                        ? 'Cap 15/15 reached'
-                        : 'Log Training (+5 cr)'}
-                </button>
+                  {dailyCap.chessClaimed
+                    ? 'Claimed today'
+                    : dailyCap.remainingCr <= 0
+                      ? 'Cap 15/15 reached'
+                      : 'Log Training (+5 cr)'}
+                </ProgressButton>
               </div>
             </form>
           </div>

@@ -443,6 +443,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  transform-origin: top right;
 }
 
 :root[data-theme="light"] .dlab-zetamac-popover {
@@ -795,6 +796,10 @@
 }
 
 .dlab-zetamac-history__summary {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
   padding: 14px 20px;
   font-family: var(--font-sans);
   font-size: 0.875rem;
@@ -806,10 +811,7 @@
   align-items: center;
   justify-content: space-between;
   user-select: none;
-}
-
-.dlab-zetamac-history__summary::-webkit-details-marker {
-  display: none;
+  transition: background-color 0.14s ease;
 }
 
 .dlab-zetamac-history__summary::after {
@@ -818,7 +820,7 @@
   color: var(--text-secondary);
 }
 
-.dlab-zetamac-history[open] .dlab-zetamac-history__summary::after {
+.dlab-zetamac-history.is-open .dlab-zetamac-history__summary::after {
   content: '−';
 }
 

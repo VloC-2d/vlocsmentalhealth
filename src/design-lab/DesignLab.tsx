@@ -1843,7 +1843,7 @@ function DesignLabInner({
               </p>
             </header>
 
-            <div className="personal-hub-grid">
+            <div className="personal-hub-grid dos-stagger-grid">
               <button
                 type="button"
                 className="personal-card"

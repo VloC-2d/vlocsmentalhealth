@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTheme } from '../lib/ThemeContext'
 import { TopbarTimerWidget } from './TopbarTimerWidget'
 
@@ -191,6 +191,51 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { theme, toggleTheme } = useTheme()
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed())
+  const [hoveredItem, setHoveredItem] = useState<SidebarSectionId | null>(null)
+  const openTimerRef = useRef<number | null>(null)
+  const lastClosedAtRef = useRef<number>(0)
+
+  const clearTooltipTimer = useCallback(() => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+  }, [])
+
+  const handleTooltipOpen = useCallback(
+    (id: SidebarSectionId) => {
+      if (!collapsed) return
+      clearTooltipTimer()
+      if (Date.now() - lastClosedAtRef.current < 500) {
+        setHoveredItem(id)
+      } else {
+        openTimerRef.current = window.setTimeout(() => {
+          openTimerRef.current = null
+          setHoveredItem(id)
+        }, 300)
+      }
+    },
+    [collapsed, clearTooltipTimer],
+  )
+
+  const handleTooltipClose = useCallback(() => {
+    clearTooltipTimer()
+    setHoveredItem((prev) => {
+      if (prev !== null) {
+        lastClosedAtRef.current = Date.now()
+      }
+      return null
+    })
+  }, [clearTooltipTimer])
+
+  useEffect(() => {
+    if (!collapsed) {
+      clearTooltipTimer()
+      setHoveredItem(null)
+    }
+  }, [collapsed, clearTooltipTimer])
+
+  useEffect(() => clearTooltipTimer, [clearTooltipTimer])
 
   useEffect(() => {
     try {
@@ -245,12 +290,20 @@ export function AppSidebar({
                 type="button"
                 className={`dlab-sidebar__item${active ? ' is-active' : ''}`}
                 onClick={() => onSelect(item.id)}
-                title={collapsed ? item.label : undefined}
+                onMouseEnter={() => handleTooltipOpen(item.id)}
+                onMouseLeave={handleTooltipClose}
+                onFocus={() => handleTooltipOpen(item.id)}
+                onBlur={handleTooltipClose}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
               >
                 <NavIcon id={item.id} active={active} />
                 {!collapsed && <span className="dlab-sidebar__label">{item.label}</span>}
+                {collapsed && hoveredItem === item.id && (
+                  <span className="dlab-sidebar-tooltip" role="tooltip">
+                    {item.label}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -274,7 +327,9 @@ export function AppSidebar({
             title={themeLabel}
             aria-label={`Switch to ${themeLabel.toLowerCase()}`}
           >
-            {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+            <span key={theme} className="dlab-theme-icon-swap">
+              {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+            </span>
             {!collapsed && <span className="dlab-sidebar__label">{themeLabel}</span>}
           </button>
 
@@ -322,7 +377,9 @@ export function AppSidebar({
           title={themeLabel}
           aria-label={`Switch to ${themeLabel.toLowerCase()}`}
         >
-          {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+          <span key={theme} className="dlab-theme-icon-swap">
+            {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+          </span>
         </button>
       </nav>
     </>

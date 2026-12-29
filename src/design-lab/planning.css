@@ -165,6 +165,8 @@
 }
 
 .pl-segmented__btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -187,6 +189,11 @@
   background: var(--bg-surface);
   color: var(--text-primary);
   box-shadow: var(--shadow-card);
+}
+
+.pl-segmented.dos-tab-track .pl-segmented__btn.is-active {
+  background: transparent;
+  box-shadow: none;
 }
 
 .pl-segmented__count {

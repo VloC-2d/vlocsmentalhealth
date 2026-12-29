@@ -182,3 +182,43 @@ The following patterns are **strictly forbidden** anywhere in `src/` and `index.
 2. **Decorative gradient / glow exclusion**: `grep -rnE "drop-shadow|radial-gradient|text-shadow" src/ index.html` → **0 matches** (and any CSS `linear-gradient` must be strictly functional SVG/chart use only, never decorative cards).
 3. **`localStorage` audit**: `grep -rnE "localStorage|sessionStorage" src/` → only `dailyos_theme` and `dailyos_sidebar_collapsed` allowed.
 4. **UI cleanliness**: Confirm zero `01/`–`04/` prefixes, zero duplicate `Stats` clock, zero open edit/config forms by default, and 100% English UI copy.
+
+---
+
+## 8. Motion System & Tactile Feedback
+
+DailyOS motion is calm, crisp, and purposeful — engineered to feel instantaneous (`< 400ms` Doherty threshold) with zero elastic bounce or decorative flourishes. All 8 rules below are binding across `src/`:
+
+1. **Asymmetric Curves & Durations (No Elastic Bounce)**:
+   - **Enter** (modals, popovers, dropdowns): `180ms cubic-bezier(0.16, 1, 0.3, 1)` (`ease-out`), animating from `scale(0.96)` and `opacity: 0` (never from `scale(0)`), with `transform-origin` anchored relative to the trigger.
+   - **Exit**: shorter and faster — `110ms ease-in`.
+   - **On-screen glide** (sidebar expand/collapse, active tab indicator): `200ms ease-in-out`.
+   - **GPU-accelerated properties only**: animate `transform` and `opacity` exclusively; never animate `top`, `left`, or `width` on frequent interactions.
+   - **Reduced motion**: always include `@media (prefers-reduced-motion: reduce)` to disable keyframe animations and collapse transition durations cleanly.
+
+2. **Instant Theme Switch**:
+   - Apply `.theme-switching` (`transition: none !important`) for a single frame during `Daylight Paper` ↔ `Studio Mono` switching so every surface snaps in sync with zero laggy cross-fade desync.
+   - Animate **only** the Sun/Moon toggle icon with a `150ms` crossfade and subtle blur (`dosThemeIconSwap`).
+
+3. **Press Feedback**:
+   - Buttons, chips, pills, and interactive cards respond with `transform: scale(0.97)` on `:active` (`~100ms`).
+
+4. **Sidebar Tooltip Skip Delay**:
+   - Collapsed (`56px`) sidebar icons display their floating tooltip after a `300ms` delay on initial hover, then `0ms` skip-delay when moving across sibling icons within a `500ms` warm window.
+
+5. **Tab Pill / Underline Glide**:
+   - Active indicators in `Stats`, `Study`, `Dashboard → Agenda`, and `Planning` slide smoothly using GPU `transform` (`translate3d` + `scaleX`).
+
+6. **Smooth `height: auto`**:
+   - Collapsible panels and accordions (`Agenda → Week`, `Zetamac` `Recent sprints`, `Planning` `Weekly Timetable`) animate via `grid-template-rows: 0fr → 1fr`.
+
+7. **Contained Stagger (Short Hub Grids Only)**:
+   - Apply a `25ms` stagger (`max 6–8` items) strictly on short card hubs (`Study → Class`, `Practice Hub`, `Personal` Hub).
+   - **Never** apply stagger to long lists or data tables.
+
+8. **Tactile Feedback & Doherty `< 400ms`**:
+   - **Input error**: `240ms` horizontal `shake` (`Zetamac` and form validation).
+   - **Completion**: subtle `260ms` `pulse` on task/habit completion.
+   - **Destructive confirmation**: `~750ms` `Hold to confirm` progressive fill inside destructive buttons (**zero** `window.confirm()`).
+   - **Async loading**: fixed-width `Button to progress` loading state on async buttons (`Save`, `Sync APIs`, submit) to prevent layout shift.
+   - **Optimistic UI**: task/habit toggles update immediately with automatic rollback if persistence fails.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTabGlide } from '../components/MotionPrimitives'
 import { fetchLessonDetail } from '../lib/api'
 import { todayISO, uid } from '../lib/dates'
 import { useDiskFile } from '../lib/useDiskFile'
@@ -338,6 +339,9 @@ function StudyHeader({
   subtitle: string
   onSelectView: (next: StudyView) => void
 }) {
+  const tabsRef = useRef<HTMLElement>(null)
+  const tabGlide = useTabGlide(tabsRef, activeView)
+
   return (
     <header className="study-hub__header">
       <div className="study-hub__header-top">
@@ -346,19 +350,33 @@ function StudyHeader({
           <p className="study-hub__subtitle">{subtitle}</p>
         </div>
       </div>
-      <nav className="study-hub__tabs" role="tablist" aria-label="Study sections">
+      <nav
+        ref={tabsRef}
+        className="study-hub__tabs dos-tab-track"
+        role="tablist"
+        aria-label="Study sections"
+      >
         {STUDY_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={activeView === tab.id}
+            data-tab-active={activeView === tab.id ? 'true' : undefined}
             className={`study-hub__tab${activeView === tab.id ? ' is-active' : ''}`}
             onClick={() => onSelectView(tab.id)}
           >
             {tab.label}
           </button>
         ))}
+        <span
+          className="dos-tab-indicator dos-tab-indicator--underline"
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${tabGlide.x}px, 0, 0) scaleX(${tabGlide.width})`,
+            opacity: tabGlide.ready ? 1 : 0,
+          }}
+        />
       </nav>
     </header>
   )
@@ -1568,7 +1586,7 @@ export function StudyHubViews({
           onSelectView={handleSelectStudyTab}
         />
 
-        <div className="study-class-grid">
+        <div className="study-class-grid dos-stagger-grid">
           {classSubjects.map((subj) => {
             const dotColor = getSubjectDotColor(subj.name)
             const subjectKey = resolvePauSubjectKey(subj.name)

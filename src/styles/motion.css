@@ -1,0 +1,412 @@
+/* ==========================================================================
+   Daily OS — Core Motion System
+   Daylight Paper + Studio Mono shared motion tokens & primitives
+   ========================================================================== */
+
+:root {
+  --motion-enter: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-exit: 110ms ease-in;
+  --motion-glide: 200ms ease-in-out;
+  --motion-press: 100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Instant Theme Switch (disables transitions during theme swap frame) */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/* Sun / Moon icon swap */
+@keyframes dosThemeIconSwap {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+.dlab-theme-icon-swap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: dosThemeIconSwap 150ms ease-out both;
+}
+
+/* Asymmetric Modal & Popover Enter / Exit */
+@keyframes dosModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dosModalExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes dosBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dosPopoverEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.dos-modal-enter {
+  animation: dosModalEnter var(--motion-enter) both;
+}
+
+.dos-modal-exit {
+  animation: dosModalExit var(--motion-exit) both;
+}
+
+.dos-backdrop-enter {
+  animation: dosBackdropEnter 180ms ease-out both;
+}
+
+.dos-popover-enter {
+  animation: dosPopoverEnter var(--motion-enter) both;
+}
+
+/* Press Feedback */
+.dash-capture-pill,
+.dash-btn-primary,
+.dash-btn-soft,
+.dash-btn-ghost,
+.dash-now__cta,
+.dash-habit-tile,
+.personal-card,
+.study-class-card,
+.practice-card,
+.stats-btn,
+.plan-btn-primary,
+.dlab-sidebar__item,
+.dos-hold-btn,
+.dos-progress-btn {
+  transition: transform var(--motion-press);
+}
+
+.dash-capture-pill:active:not(:disabled),
+.dash-btn-primary:active:not(:disabled),
+.dash-btn-soft:active:not(:disabled),
+.dash-btn-ghost:active:not(:disabled),
+.dash-now__cta:active:not(:disabled),
+.dash-habit-tile:active:not(:disabled),
+.personal-card:active:not(:disabled),
+.study-class-card:active:not(:disabled),
+.practice-card:active:not(:disabled),
+.stats-btn:active:not(:disabled),
+.plan-btn-primary:active:not(:disabled),
+.dlab-sidebar__item:active:not(:disabled),
+.dos-hold-btn:active:not(:disabled),
+.dos-progress-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Smooth height: auto collapsible */
+.dos-collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dos-collapsible.is-open {
+  grid-template-rows: 1fr;
+}
+
+.dos-collapsible__inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Contained Stagger (25ms step, max 8 items, short hub grids ONLY) */
+@keyframes dosCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dos-stagger-grid > * {
+  animation: dosCardRise var(--motion-enter) both;
+}
+
+.dos-stagger-grid > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+.dos-stagger-grid > *:nth-child(2) {
+  animation-delay: 25ms;
+}
+
+.dos-stagger-grid > *:nth-child(3) {
+  animation-delay: 50ms;
+}
+
+.dos-stagger-grid > *:nth-child(4) {
+  animation-delay: 75ms;
+}
+
+.dos-stagger-grid > *:nth-child(5) {
+  animation-delay: 100ms;
+}
+
+.dos-stagger-grid > *:nth-child(6) {
+  animation-delay: 125ms;
+}
+
+.dos-stagger-grid > *:nth-child(7) {
+  animation-delay: 150ms;
+}
+
+.dos-stagger-grid > *:nth-child(8) {
+  animation-delay: 175ms;
+}
+
+.dos-stagger-grid > *:nth-child(n + 9) {
+  animation-delay: 175ms;
+}
+
+/* Tactile Feedback */
+@keyframes dosShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.dos-shake {
+  animation: dosShake 240ms ease-in-out;
+}
+
+@keyframes dosCompletePulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.dos-pulse {
+  animation: dosCompletePulse 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Sliding Tab Indicator (GPU transform ONLY) */
+.dos-tab-track {
+  position: relative;
+}
+
+.dos-tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  pointer-events: none;
+  transform-origin: left center;
+  transition: transform 200ms ease-in-out, opacity 150ms ease;
+  will-change: transform;
+}
+
+.dos-tab-indicator--underline {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.dos-tab-indicator--pill {
+  top: 3px;
+  bottom: 3px;
+  background: var(--bg-surface);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border-subtle);
+  z-index: 0;
+}
+
+/* HoldToConfirmButton */
+.dos-hold-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  background: rgba(239, 68, 68, 0.06);
+  color: var(--color-danger, #EF4444);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.dos-hold-btn--compact {
+  font-size: 11.5px;
+  padding: 4px 10px;
+}
+
+.dos-hold-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dos-hold-btn__fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(239, 68, 68, 0.20);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 110ms ease-in;
+}
+
+.dos-hold-btn.is-holding .dos-hold-btn__fill {
+  transform: scaleX(1);
+  transition: transform var(--hold-ms, 750ms) linear;
+}
+
+.dos-hold-btn__label {
+  position: relative;
+  z-index: 1;
+}
+
+/* ProgressButton (zero width shift) */
+.dos-progress-btn {
+  display: inline-grid;
+  place-items: center;
+}
+
+.dos-progress-btn > * {
+  grid-area: 1 / 1;
+}
+
+.dos-progress-btn__idle.is-hidden {
+  visibility: hidden;
+}
+
+.dos-progress-btn__loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+@keyframes dosSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dos-spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1.75px solid currentColor;
+  border-right-color: transparent;
+  animation: dosSpin 650ms linear infinite;
+}
+
+/* Sidebar Floating Tooltip */
+.dlab-sidebar__item {
+  position: relative;
+}
+
+@keyframes dosTooltipIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+.dlab-sidebar-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  transform-origin: left center;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 80;
+  animation: dosTooltipIn var(--motion-enter) both;
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -20,12 +20,14 @@ export function useDiskFile<T>(key: FileKey, kind: FileKind, fallback: T) {
   const statusRef = useRef<LoadStatus>('loading')
   const dirtyRef = useRef(false)
   const latestRef = useRef<T>(fallback)
+  const lastCommittedRef = useRef<T>(fallback)
 
   useEffect(() => {
     let cancelled = false
     readFile<T>(key, kind)
       .then((loaded) => {
         if (cancelled) return
+        lastCommittedRef.current = loaded
         latestRef.current = loaded
         setData(loaded)
         statusRef.current = 'ready'
@@ -55,13 +57,27 @@ export function useDiskFile<T>(key: FileKey, kind: FileKind, fallback: T) {
   // Debounced save whenever data changes through `update`.
   useEffect(() => {
     if (!dirtyRef.current) return
+    let cancelled = false
     const timer = window.setTimeout(() => {
+      const snapshot = data
       dirtyRef.current = false
-      writeFile(key, kind, data).catch(() => {
-        dirtyRef.current = true // keep it dirty so the next edit / flush retries
-      })
+      writeFile(key, kind, snapshot)
+        .then(() => {
+          lastCommittedRef.current = snapshot
+          if (!cancelled) setError(null)
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return
+          dirtyRef.current = false
+          latestRef.current = lastCommittedRef.current
+          setData(lastCommittedRef.current)
+          setError(err instanceof Error ? err.message : String(err))
+        })
     }, SAVE_DELAY_MS)
-    return () => window.clearTimeout(timer)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
   }, [data, key, kind])
 
   // Flush pending changes when the page is hidden or the widget unmounts.
@@ -87,6 +103,7 @@ export function useDiskFile<T>(key: FileKey, kind: FileKind, fallback: T) {
       void readFile<T>(key, kind)
         .then((loaded) => {
           if (cancelled || dirtyRef.current) return
+          lastCommittedRef.current = loaded
           latestRef.current = loaded
           setData(loaded)
         })

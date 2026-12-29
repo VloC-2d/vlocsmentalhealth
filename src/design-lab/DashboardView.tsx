@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, fromISODate, minutesOf, monthKey, toISODate, weekdayIndex } from '../lib/dates'
 import { useGlobalTimer } from '../lib/GlobalTimerContext'
+import {
+  ProgressButton,
+  SmoothCollapse,
+  useTabGlide,
+  useTransientFlag,
+} from '../components/MotionPrimitives'
 import type {
   CalendarEvent,
   CalendarFile,
@@ -207,6 +213,13 @@ export function DashboardView({
   const [agendaMode, setAgendaMode] = useState<AgendaMode>('list')
   const [selectedWeekIso, setSelectedWeekIso] = useState<string>(today)
   const [modalKind, setModalKind] = useState<CaptureModalKind>(null)
+  const agendaTabsRef = useRef<HTMLDivElement>(null)
+  const agendaGlide = useTabGlide(agendaTabsRef, agendaMode)
+  const [optimisticReading, setOptimisticReading] = useState<boolean | null>(null)
+  const [readingPulse, triggerReadingPulse] = useTransientFlag(260)
+  const [pulsedTaskId, setPulsedTaskId] = useState<string | null>(null)
+  const [taskPulse, triggerTaskPulse] = useTransientFlag(260)
+  const [modalShake, triggerModalShake] = useTransientFlag(240)
 
   // Modal form states (never open inline)
   const [noteMode, setNoteMode] = useState<'append' | 'edit'>('append')
@@ -508,6 +521,19 @@ export function DashboardView({
     () => checkins[todayIsoLocal] ?? createEmptyCheckin(todayIsoLocal, profile, profile.updatedAt),
     [checkins, todayIsoLocal, profile],
   )
+  const readingDone = optimisticReading ?? todayCheckin.readingDone
+
+  useEffect(() => {
+    setOptimisticReading(null)
+  }, [todayCheckin.readingDone])
+
+  const handleToggleTaskWithPulse = (taskId: string, currentlyDone: boolean): void => {
+    onToggleTask(taskId)
+    if (!currentlyDone) {
+      setPulsedTaskId(taskId)
+      triggerTaskPulse()
+    }
+  }
   const mentalCap = useMemo(
     () => computeMentalAgilityDailyCap(ledger, todayIsoLocal),
     [ledger, todayIsoLocal],
@@ -646,7 +672,10 @@ export function DashboardView({
       showSyncToast('Quick note updated')
     } else {
       const trimmed = noteDraft.trim()
-      if (!trimmed) return
+      if (!trimmed) {
+        triggerModalShake()
+        return
+      }
       const timeTag = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
       quickNotes.update((prev) =>
         prev.trim().length > 0 ? `${prev.trimEnd()}\n[${timeTag}] ${trimmed}` : `[${timeTag}] ${trimmed}`,
@@ -659,7 +688,10 @@ export function DashboardView({
   const handleTaskSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
     const title = taskTitle.trim()
-    if (!title) return
+    if (!title) {
+      triggerModalShake()
+      return
+    }
     const dateVal = taskDate || today
     if (taskType === 'exam') {
       onAddEvent(title, dateVal, 'exam', taskTime || undefined)
@@ -689,7 +721,10 @@ export function DashboardView({
   const handleFinanceSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     const parsed = Number.parseFloat(finAmount.replace(',', '.'))
-    if (!Number.isFinite(parsed) || parsed <= 0 || finBusy) return
+    if (!Number.isFinite(parsed) || parsed <= 0 || finBusy) {
+      if (!finBusy) triggerModalShake()
+      return
+    }
     const cleanAmount = Math.round(parsed * 100) / 100
     const cleanLabel = finLabel.trim() || finCategory
     const txDate = finDate || today
@@ -715,7 +750,10 @@ export function DashboardView({
   const handleWorkoutSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
     const title = workoutTitle.trim()
-    if (!title) return
+    if (!title) {
+      triggerModalShake()
+      return
+    }
     const mins = Math.max(1, Number.parseInt(workoutDuration, 10) || 45)
     const composedNote = workoutNotes.trim()
       ? `${mins} min · ${workoutNotes.trim()}`
@@ -897,13 +935,27 @@ export function DashboardView({
             <header className="dash-card__head">
               <h2 className="dash-card__title">Agenda</h2>
               <div className="dash-card__head-actions">
-                <div className="dash-segmented" role="tablist" aria-label="Agenda view mode">
+                <div
+                  ref={agendaTabsRef}
+                  className="dash-segmented dos-tab-track"
+                  role="tablist"
+                  aria-label="Agenda view mode"
+                >
+                  <span
+                    className="dos-tab-indicator dos-tab-indicator--pill"
+                    aria-hidden="true"
+                    style={{
+                      transform: `translate3d(${agendaGlide.x}px, 0, 0) scaleX(${agendaGlide.width})`,
+                      opacity: agendaGlide.ready ? 1 : 0,
+                    }}
+                  />
                   {(['list', 'timeline', 'week'] as const).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       role="tab"
                       aria-selected={agendaMode === mode}
+                      data-tab-active={agendaMode === mode ? 'true' : undefined}
                       className={`dash-seg-btn${agendaMode === mode ? ' is-active' : ''}`}
                       onClick={() => setAgendaMode(mode)}
                     >
@@ -941,10 +993,10 @@ export function DashboardView({
                   <div key={task.id} className={`dash-agenda-row${task.done ? ' is-done' : ''}`}>
                     <button
                       type="button"
-                      className={`dash-check${task.done ? ' is-checked' : ''}`}
+                      className={`dash-check${task.done ? ' is-checked' : ''}${taskPulse && pulsedTaskId === task.id ? ' dos-pulse' : ''}`}
                       aria-label={task.done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
                       aria-pressed={task.done}
-                      onClick={() => onToggleTask(task.id)}
+                      onClick={() => handleToggleTaskWithPulse(task.id, task.done)}
                     >
                       {task.done ? '✓' : ''}
                     </button>
@@ -1084,65 +1136,67 @@ export function DashboardView({
                   })}
                 </div>
 
-                {selectedWeekDayData && (
-                  <div className="dash-week-detail dash-agenda-list">
-                    {selectedWeekDayData.slots.map((slot) => (
-                      <div key={slot.id} className="dash-agenda-row">
-                        <span
-                          className="dash-dot"
-                          style={{
-                            background: resolveColorDot(slot.name, subjects, scheduleFile.data),
-                          }}
-                          aria-hidden="true"
-                        />
-                        <span className="dash-agenda-row__title">{slot.name}</span>
-                        <span className="dash-agenda-row__meta">{`${slot.start}–${slot.end}`}</span>
-                      </div>
-                    ))}
-                    {selectedWeekDayData.tasks.map((task) => (
-                      <div
-                        key={task.id}
-                        className={`dash-agenda-row${task.done ? ' is-done' : ''}`}
-                      >
-                        <button
-                          type="button"
-                          className={`dash-check${task.done ? ' is-checked' : ''}`}
-                          aria-label={task.done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
-                          aria-pressed={task.done}
-                          onClick={() => onToggleTask(task.id)}
+                <SmoothCollapse open={Boolean(selectedWeekDayData)}>
+                  {selectedWeekDayData && (
+                    <div className="dash-week-detail dash-agenda-list">
+                      {selectedWeekDayData.slots.map((slot) => (
+                        <div key={slot.id} className="dash-agenda-row">
+                          <span
+                            className="dash-dot"
+                            style={{
+                              background: resolveColorDot(slot.name, subjects, scheduleFile.data),
+                            }}
+                            aria-hidden="true"
+                          />
+                          <span className="dash-agenda-row__title">{slot.name}</span>
+                          <span className="dash-agenda-row__meta">{`${slot.start}–${slot.end}`}</span>
+                        </div>
+                      ))}
+                      {selectedWeekDayData.tasks.map((task) => (
+                        <div
+                          key={task.id}
+                          className={`dash-agenda-row${task.done ? ' is-done' : ''}`}
                         >
-                          {task.done ? '✓' : ''}
-                        </button>
-                        <span className="dash-agenda-row__title">{task.title}</span>
-                        {task.time && <span className="dash-agenda-row__meta">{task.time}</span>}
-                      </div>
-                    ))}
-                    {selectedWeekDayData.events.map((ev) => (
-                      <div key={ev.id} className="dash-agenda-row">
-                        <span
-                          className="dash-dot"
-                          style={{
-                            background: resolveColorDot(
-                              ev.subjectSlug ?? ev.title,
-                              subjects,
-                              scheduleFile.data,
-                            ),
-                          }}
-                          aria-hidden="true"
-                        />
-                        <span className="dash-agenda-row__title">{ev.title}</span>
-                        {ev.kind === 'exam' && (
-                          <span className="dash-badge dash-badge--warn">Exam</span>
+                          <button
+                            type="button"
+                            className={`dash-check${task.done ? ' is-checked' : ''}${taskPulse && pulsedTaskId === task.id ? ' dos-pulse' : ''}`}
+                            aria-label={task.done ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
+                            aria-pressed={task.done}
+                            onClick={() => handleToggleTaskWithPulse(task.id, task.done)}
+                          >
+                            {task.done ? '✓' : ''}
+                          </button>
+                          <span className="dash-agenda-row__title">{task.title}</span>
+                          {task.time && <span className="dash-agenda-row__meta">{task.time}</span>}
+                        </div>
+                      ))}
+                      {selectedWeekDayData.events.map((ev) => (
+                        <div key={ev.id} className="dash-agenda-row">
+                          <span
+                            className="dash-dot"
+                            style={{
+                              background: resolveColorDot(
+                                ev.subjectSlug ?? ev.title,
+                                subjects,
+                                scheduleFile.data,
+                              ),
+                            }}
+                            aria-hidden="true"
+                          />
+                          <span className="dash-agenda-row__title">{ev.title}</span>
+                          {ev.kind === 'exam' && (
+                            <span className="dash-badge dash-badge--warn">Exam</span>
+                          )}
+                        </div>
+                      ))}
+                      {selectedWeekDayData.slots.length === 0 &&
+                        selectedWeekDayData.tasks.length === 0 &&
+                        selectedWeekDayData.events.length === 0 && (
+                          <div className="dash-empty">No items for this day.</div>
                         )}
-                      </div>
-                    ))}
-                    {selectedWeekDayData.slots.length === 0 &&
-                      selectedWeekDayData.tasks.length === 0 &&
-                      selectedWeekDayData.events.length === 0 && (
-                        <div className="dash-empty">No items for this day.</div>
-                      )}
-                  </div>
-                )}
+                    </div>
+                  )}
+                </SmoothCollapse>
               </>
             )}
           </article>
@@ -1229,21 +1283,32 @@ export function DashboardView({
               <div className="dash-habits-grid">
                 <button
                   type="button"
-                  className={`dash-habit-tile${todayCheckin.readingDone ? ' is-done' : ''}`}
-                  aria-pressed={todayCheckin.readingDone}
+                  className={`dash-habit-tile${readingDone ? ' is-done' : ''}${readingPulse ? ' dos-pulse' : ''}`}
+                  aria-pressed={readingDone}
                   onClick={() => {
-                    void gamification.toggleDailyReading().then((done) => {
-                      showSyncToast(done ? 'Reading checked' : 'Reading unchecked')
-                    })
+                    const prev = readingDone
+                    const next = !prev
+                    setOptimisticReading(next)
+                    if (next) triggerReadingPulse()
+                    void gamification
+                      .toggleDailyReading()
+                      .then((done) => {
+                        setOptimisticReading(null)
+                        showSyncToast(done ? 'Reading checked' : 'Reading unchecked')
+                      })
+                      .catch(() => {
+                        setOptimisticReading(prev)
+                        showSyncToast('Could not update reading')
+                      })
                   }}
                 >
                   <span className="dash-habit-tile__check" aria-hidden="true">
-                    {todayCheckin.readingDone ? '✓' : ''}
+                    {readingDone ? '✓' : ''}
                   </span>
                   <span className="dash-habit-tile__copy">
                     <span>Reading</span>
                     <span className="dash-habit-tile__sub">
-                      {todayCheckin.readingDone ? 'Done' : 'Tap to check'}
+                      {readingDone ? 'Done' : 'Tap to check'}
                     </span>
                   </span>
                 </button>
@@ -1368,12 +1433,17 @@ export function DashboardView({
       {/* ── Quick Capture Modals ───────────────────────────────────────── */}
       {modalKind && (
         <div
-          className="dash-modal-backdrop"
+          className="dash-modal-backdrop dos-backdrop-enter"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalKind(null)
           }}
         >
-          <div className="dash-modal" role="dialog" aria-modal="true" aria-label={modalKind}>
+          <div
+            className={`dash-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={modalKind}
+          >
             <div className="dash-modal__head">
               <h3 className="dash-modal__title">
                 {modalKind === 'note'
@@ -1435,11 +1505,7 @@ export function DashboardView({
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    className="dash-btn-primary"
-                    disabled={noteMode === 'append' && !noteDraft.trim()}
-                  >
+                  <button type="submit" className="dash-btn-primary">
                     Save
                   </button>
                 </div>
@@ -1535,7 +1601,7 @@ export function DashboardView({
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="dash-btn-primary" disabled={!taskTitle.trim()}>
+                  <button type="submit" className="dash-btn-primary">
                     Add
                   </button>
                 </div>
@@ -1628,13 +1694,14 @@ export function DashboardView({
                   >
                     Cancel
                   </button>
-                  <button
+                  <ProgressButton
                     type="submit"
                     className="dash-btn-primary"
-                    disabled={finBusy || !(Number.parseFloat(finAmount.replace(',', '.')) > 0)}
+                    loading={finBusy}
+                    loadingLabel="Saving…"
                   >
-                    {finBusy ? 'Saving…' : 'Save'}
-                  </button>
+                    Save
+                  </ProgressButton>
                 </div>
               </form>
             )}
@@ -1697,11 +1764,7 @@ export function DashboardView({
                     >
                       Cancel
                     </button>
-                    <button
-                      type="submit"
-                      className="dash-btn-primary"
-                      disabled={!workoutTitle.trim()}
-                    >
+                    <button type="submit" className="dash-btn-primary">
                       Log
                     </button>
                   </div>

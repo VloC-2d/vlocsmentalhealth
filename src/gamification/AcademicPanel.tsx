@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { HoldToConfirmButton } from '../components/MotionPrimitives'
 import type { Task } from '../types'
 import {
   GRADE_TRAFFIC_HEX,
@@ -879,15 +880,16 @@ export function AcademicPanel({
                         Edit
                       </button>
 
-                      <button
-                        type="button"
-                        className="stats-btn stats-btn--danger"
-                        aria-label={`Delete exam ${exam.title}`}
+                      <HoldToConfirmButton
+                        onConfirm={() => void handleDeleteExam(exam.id)}
+                        holdMs={750}
+                        compact
+                        label="Delete"
+                        holdingLabel="Hold…"
+                        ariaLabel={`Hold to delete exam ${exam.title}`}
+                        title="Hold 750ms to delete exam"
                         disabled={busy}
-                        onClick={() => void handleDeleteExam(exam.id)}
-                      >
-                        Delete
-                      </button>
+                      />
                     </div>
 
                     {errMsg && <div className="stats-exam-row__err">{errMsg}</div>}
@@ -993,15 +995,16 @@ export function AcademicPanel({
                         Edit
                       </button>
 
-                      <button
-                        type="button"
-                        className="stats-btn stats-btn--danger"
-                        aria-label={`Delete settled exam ${exam.title}`}
+                      <HoldToConfirmButton
+                        onConfirm={() => void handleDeleteExam(exam.id)}
+                        holdMs={750}
+                        compact
+                        label="Delete"
+                        holdingLabel="Hold…"
+                        ariaLabel={`Hold to delete settled exam ${exam.title}`}
+                        title="Hold 750ms to delete settled exam"
                         disabled={busy}
-                        onClick={() => void handleDeleteExam(exam.id)}
-                      >
-                        Delete
-                      </button>
+                      />
                     </div>
 
                     {errMsg && <div className="stats-exam-row__err">{errMsg}</div>}
