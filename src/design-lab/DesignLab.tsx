@@ -23,7 +23,6 @@ import type {
   FinancesFile,
   HabitsFile,
   LearningProgressFile,
-  Priority,
   ProjectsFile,
   ScheduleFile,
   StudyNote,
@@ -44,12 +43,15 @@ import type {
   WorkoutsFile,
 } from '../types'
 import {
-  FinancesBentoView,
   HabitsBentoView,
-  InlineDraftInput,
   WorkoutsBentoView,
   normalizeHabitDays,
 } from './BentoWidgets'
+import { FinancesView } from './FinancesView'
+import personalHabitsImg from './assets/personal-habits.jpg'
+import personalFinancesImg from './assets/personal-finances.jpg'
+import personalWorkoutsImg from './assets/personal-workouts.jpg'
+import personalProjectsImg from './assets/personal-projects.jpg'
 import { GradeExamModal } from '../gamification/GradeExamModal'
 import {
   buildStatsCalendarBadges,
@@ -86,7 +88,7 @@ import { DashboardView } from './DashboardView'
 import './personal.css'
 
 export type SectionId = 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats'
-type PersonalView = 'root' | 'notes' | 'habits' | 'finances' | 'workouts' | 'projects'
+type PersonalView = 'root' | 'habits' | 'finances' | 'workouts' | 'projects'
 
 const EMPTY_TASKS: TasksFile = { tasks: [] }
 const EMPTY_CALENDAR: CalendarFile = { events: [] }
@@ -143,14 +145,6 @@ const FALLBACK_SCHEDULE: ScheduleFile = {
   grid: [],
 }
 
-const PRIORITY_RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 }
-
-function nextPriority(current: Priority): Priority {
-  if (current === 'mid') return 'high'
-  if (current === 'high') return 'low'
-  return 'mid'
-}
-
 function normalizeScheduleTime(raw: string): string | null {
   const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(raw.trim())
   if (!match) return null
@@ -164,133 +158,8 @@ function formatMinutesHHMM(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-function parseWishlistPrice(raw: string): { valid: boolean; value: number | null } {
-  const normalized = raw.trim().replace(',', '.')
-  if (!normalized) return { valid: true, value: null }
-  const parsed = Number.parseFloat(normalized)
-  if (!Number.isFinite(parsed) || parsed < 0) return { valid: false, value: null }
-  return { valid: true, value: Math.round(parsed * 100) / 100 }
-}
-
 function formatClock(now: Date): string {
   return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-}
-
-/* ── Quiet Progressive Disclosure Composers ─────────────────────────────────────────────── */
-
-function QuietWishlistAdder({
-  currency,
-  onAdd,
-}: {
-  currency: string
-  onAdd: (item: Omit<WishlistItem, 'id' | 'bought'>) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [price, setPrice] = useState('')
-  const [priority, setPriority] = useState<Priority>('mid')
-  const [error, setError] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open])
-
-  const resetAndClose = (): void => {
-    setName('')
-    setPrice('')
-    setPriority('mid')
-    setError('')
-    setOpen(false)
-  }
-
-  if (!open) {
-    return (
-      <button type="button" className="dlab-inline-trigger" onClick={() => setOpen(true)}>
-        + Add item
-      </button>
-    )
-  }
-
-  return (
-    <form
-      className="dlab-inline-composer"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const trimmed = name.trim()
-        if (!trimmed) {
-          setError('Enter an item name.')
-          inputRef.current?.focus()
-          return
-        }
-        const rawPrice = price.trim().replace(',', '.')
-        const parsed = Number.parseFloat(rawPrice)
-        if (rawPrice && (!Number.isFinite(parsed) || parsed < 0)) {
-          setError('Enter a valid non-negative price.')
-          return
-        }
-        onAdd({
-          name: trimmed,
-          type: '',
-          price: rawPrice ? Math.round(parsed * 100) / 100 : null,
-          priority,
-          description: '',
-        })
-        resetAndClose()
-      }}
-    >
-      <div className="dlab-inline-form dlab-inline-form--wrap">
-        <input
-          ref={inputRef}
-          type="text"
-          className="dlab-inline-input"
-          placeholder="Item name…"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            if (error) setError('')
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') resetAndClose()
-          }}
-        />
-        <input
-          type="text"
-          inputMode="decimal"
-          className="dlab-inline-input dlab-inline-input--amount"
-          placeholder={currency}
-          value={price}
-          onChange={(e) => {
-            setPrice(e.target.value)
-            if (error) setError('')
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') resetAndClose()
-          }}
-        />
-        <button
-          type="button"
-          className="dlab-pill-toggle"
-          onClick={() => setPriority((p) => nextPriority(p))}
-          title="Cycle priority"
-        >
-          {priority.toUpperCase()}
-        </button>
-        <button type="submit" className="dlab-white-btn dlab-inline-submit">
-          Add
-        </button>
-        <button
-          type="button"
-          className="dlab-inline-cancel"
-          onClick={resetAndClose}
-          aria-label="Cancel wishlist item"
-        >
-          ×
-        </button>
-      </div>
-      {error && <p className="dlab-inline-error">{error}</p>}
-    </form>
-  )
 }
 
 /* ── Main DesignLab Component (Refined V1) ──────────────────────────────────────────────── */
@@ -360,9 +229,6 @@ function DesignLabInner({
   // Selected day in Planning
   const [selectedDay, setSelectedDay] = useState<string>(() => todayISO())
 
-  // Section edit mode toggles (always initialized to false)
-  const [wishlistEditMode, setWishlistEditMode] = useState(false)
-
   // Real disk/cloud files via useDiskFile
   const tasksFile = useDiskFile<TasksFile>('tasks', 'json', EMPTY_TASKS)
   const quickNotes = useDiskFile<string>('quick-notes', 'text', '')
@@ -415,6 +281,7 @@ function DesignLabInner({
   } | null>(null)
   const syncToastTimerRef = useRef<number | null>(null)
   const reconciledRef = useRef(false)
+  const vaultMigratedRef = useRef(false)
   const [planningGradeTarget, setPlanningGradeTarget] = useState<{
     exam: ExamRecord
     mode: 'grade' | 'edit'
@@ -946,6 +813,56 @@ function DesignLabInner({
     return { active, done, total: projectsFile.data.projects.length }
   }, [projectsFile.data.projects])
 
+  // Auto-migrate Interrail Vault once into FinancesFile (idempotent)
+  useEffect(() => {
+    if (vaultMigratedRef.current) return
+    if (financesFile.status !== 'ready' || gamification.status !== 'ready') return
+    if (financesFile.data.vaults !== undefined) {
+      vaultMigratedRef.current = true
+      return
+    }
+    vaultMigratedRef.current = true
+    const targetAmount = gamification.state.profile.interrailGoal || 850
+    const savedAmount = Math.max(0, gamification.state.profile.interrailVault ?? 65)
+    const txNet = financesFile.data.transactions.reduce(
+      (acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount),
+      0,
+    )
+    const targetTotal = Math.max(
+      savedAmount,
+      (gamification.state.profile.freeBalance ?? 0) + savedAmount,
+    )
+    const openingBalance = Number((targetTotal - txNet).toFixed(2))
+    financesFile.update((prev) => {
+      if (prev.vaults !== undefined) return prev
+      return {
+        ...prev,
+        openingBalance,
+        vaults: [
+          {
+            id: 'vault-interrail',
+            name: 'Interrail',
+            accentColor: '#A78BFA',
+            targetAmount,
+            savedAmount,
+            isPrimary: true,
+            createdAt: todayISO(),
+          },
+        ],
+        activeVaultId: 'vault-interrail',
+      }
+    })
+  }, [
+    financesFile.status,
+    financesFile.data.vaults,
+    financesFile.data.transactions,
+    financesFile.update,
+    gamification.status,
+    gamification.state.profile.interrailGoal,
+    gamification.state.profile.interrailVault,
+    gamification.state.profile.freeBalance,
+  ])
+
   const financesSummary = useMemo(() => {
     let income = 0
     let expense = 0
@@ -953,32 +870,15 @@ function DesignLabInner({
       if (tx.type === 'income') income += tx.amount
       else expense += tx.amount
     }
+    const opening = financesFile.data.openingBalance ?? 0
     return {
       currency: financesFile.data.currency || 'EUR',
       income,
       expense,
-      balance: income - expense,
+      balance: opening + income - expense,
       recent: financesFile.data.transactions.slice(-8).reverse(),
     }
   }, [financesFile.data])
-
-  const sortedWishlist = useMemo(
-    () =>
-      [...wishlistFile.data.items].sort(
-        (a, b) =>
-          Number(a.bought) - Number(b.bought) ||
-          PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority],
-      ),
-    [wishlistFile.data.items],
-  )
-
-  const wishlistPendingTotal = useMemo(
-    () =>
-      wishlistFile.data.items
-        .filter((i) => !i.bought)
-        .reduce((sum, i) => sum + (i.price ?? 0), 0),
-    [wishlistFile.data.items],
-  )
 
   const statsBadgesByDay = useMemo(
     () => buildStatsCalendarBadges(gamification.state),
@@ -1961,138 +1861,140 @@ function DesignLabInner({
 
     if (section === 'personal') {
       if (personalView === 'root') {
-        const pendingWishlistCount = sortedWishlist.filter((i) => !i.bought).length
         const balancePrefix = financesSummary.balance < 0 ? '−' : ''
-        const formattedBalance = `${balancePrefix}${Math.abs(financesSummary.balance).toFixed(2)} ${financesSummary.currency}`
+        const formattedTotalBalance = `${balancePrefix}${Math.abs(financesSummary.balance).toFixed(2)} ${financesSummary.currency}`
 
         return (
           <section className="personal-hub">
             <header className="personal-hub__head">
               <h1 className="personal-hub__title">Personal</h1>
               <p className="personal-hub__sub">
-                Five quiet spaces for notes, habits, finances, training, and builds
+                Four quiet spaces for habits, finances, training, and builds
               </p>
             </header>
 
             <div className="personal-hub-grid dos-stagger-grid">
               <button
                 type="button"
-                className="personal-card"
-                onClick={() => setPersonalView('notes')}
-              >
-                <div className="personal-card__top">
-                  <span className="personal-card__icon-wrap">
-                    <span className="personal-card__dot personal-card__dot--notes" aria-hidden="true" />
-                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                      <polyline points="14 2 14 8 20 8" />
-                      <line x1="8" y1="13" x2="16" y2="13" />
-                      <line x1="8" y1="17" x2="13" y2="17" />
-                    </svg>
-                  </span>
-                  <span className="personal-card__stat">{pendingWishlistCount} pending</span>
-                </div>
-                <div className="personal-card__body">
-                  <h2 className="personal-card__title">Notes &amp; Wishlist</h2>
-                  <p className="personal-card__desc">
-                    Quick writing pad and tracked personal items
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="personal-card"
+                className="personal-bento-card"
                 onClick={() => setPersonalView('habits')}
               >
-                <div className="personal-card__top">
-                  <span className="personal-card__icon-wrap">
-                    <span className="personal-card__dot personal-card__dot--habits" aria-hidden="true" />
-                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                      <polyline points="22 4 12 14.01 9 11.01" />
-                    </svg>
-                  </span>
-                  <span className="personal-card__stat">{weeklyHabitsPct}% week</span>
+                <div className="personal-bento-card__preview">
+                  <img src={personalHabitsImg} alt="" />
+                  <div className="personal-bento-card__scrim" aria-hidden="true" />
+                  <div className="personal-bento-card__fade" aria-hidden="true" />
+                  <div className="personal-bento-card__overlay-top">
+                    <span className="personal-bento-card__icon-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                        <polyline points="22 4 12 14.01 9 11.01" />
+                      </svg>
+                    </span>
+                    <span className="personal-bento-card__status-pill">{weeklyHabitsPct}% week</span>
+                  </div>
                 </div>
-                <div className="personal-card__body">
-                  <h2 className="personal-card__title">Habits</h2>
-                  <p className="personal-card__desc">
+                <div className="personal-bento-card__body">
+                  <h2 className="personal-bento-card__title">Habits</h2>
+                  <p className="personal-bento-card__desc">
                     Scheduled weekday cadence and monthly streak grid
                   </p>
+                  <div className="personal-bento-card__footer">
+                    <span aria-hidden="true">→</span>
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="personal-card"
+                className="personal-bento-card"
                 onClick={() => setPersonalView('finances')}
               >
-                <div className="personal-card__top">
-                  <span className="personal-card__icon-wrap">
-                    <span className="personal-card__dot personal-card__dot--finances" aria-hidden="true" />
-                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <line x1="12" y1="2" x2="12" y2="22" />
-                      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                    </svg>
-                  </span>
-                  <span className="personal-card__stat">{formattedBalance}</span>
+                <div className="personal-bento-card__preview">
+                  <img src={personalFinancesImg} alt="" />
+                  <div className="personal-bento-card__scrim" aria-hidden="true" />
+                  <div className="personal-bento-card__fade" aria-hidden="true" />
+                  <div className="personal-bento-card__overlay-top">
+                    <span className="personal-bento-card__icon-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="12" y1="2" x2="12" y2="22" />
+                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                      </svg>
+                    </span>
+                    <span className="personal-bento-card__status-pill">{formattedTotalBalance}</span>
+                  </div>
                 </div>
-                <div className="personal-card__body">
-                  <h2 className="personal-card__title">Finances</h2>
-                  <p className="personal-card__desc">
-                    Balance trend, monthly cashflow, and ledger
+                <div className="personal-bento-card__body">
+                  <h2 className="personal-bento-card__title">Finances</h2>
+                  <p className="personal-bento-card__desc">
+                    Balance trend, savings vaults, and wishlist
                   </p>
+                  <div className="personal-bento-card__footer">
+                    <span aria-hidden="true">→</span>
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="personal-card"
+                className="personal-bento-card"
                 onClick={() => setPersonalView('workouts')}
               >
-                <div className="personal-card__top">
-                  <span className="personal-card__icon-wrap">
-                    <span className="personal-card__dot personal-card__dot--workouts" aria-hidden="true" />
-                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M6.5 6.5h11" />
-                      <path d="M6.5 17.5h11" />
-                      <rect x="3" y="8" width="3.5" height="8" rx="1" />
-                      <rect x="17.5" y="8" width="3.5" height="8" rx="1" />
-                      <line x1="6.5" y1="12" x2="17.5" y2="12" />
-                    </svg>
-                  </span>
-                  <span className="personal-card__stat">{workoutsThisMonthCount} this month</span>
+                <div className="personal-bento-card__preview">
+                  <img src={personalWorkoutsImg} alt="" />
+                  <div className="personal-bento-card__scrim" aria-hidden="true" />
+                  <div className="personal-bento-card__fade" aria-hidden="true" />
+                  <div className="personal-bento-card__overlay-top">
+                    <span className="personal-bento-card__icon-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6.5 6.5h11" />
+                        <path d="M6.5 17.5h11" />
+                        <rect x="3" y="8" width="3.5" height="8" rx="1" />
+                        <rect x="17.5" y="8" width="3.5" height="8" rx="1" />
+                        <line x1="6.5" y1="12" x2="17.5" y2="12" />
+                      </svg>
+                    </span>
+                    <span className="personal-bento-card__status-pill">{workoutsThisMonthCount} this month</span>
+                  </div>
                 </div>
-                <div className="personal-card__body">
-                  <h2 className="personal-card__title">Workouts</h2>
-                  <p className="personal-card__desc">
+                <div className="personal-bento-card__body">
+                  <h2 className="personal-bento-card__title">Workouts</h2>
+                  <p className="personal-bento-card__desc">
                     Training splits, session log, and monthly volume
                   </p>
+                  <div className="personal-bento-card__footer">
+                    <span aria-hidden="true">→</span>
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
-                className="personal-card"
+                className="personal-bento-card"
                 onClick={() => setPersonalView('projects')}
               >
-                <div className="personal-card__top">
-                  <span className="personal-card__icon-wrap">
-                    <span className="personal-card__dot personal-card__dot--projects" aria-hidden="true" />
-                    <svg className="personal-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                      <polyline points="2 17 12 22 22 17" />
-                      <polyline points="2 12 12 17 22 12" />
-                    </svg>
-                  </span>
-                  <span className="personal-card__stat">{projectsSummary.active} active</span>
+                <div className="personal-bento-card__preview">
+                  <img src={personalProjectsImg} alt="" />
+                  <div className="personal-bento-card__scrim" aria-hidden="true" />
+                  <div className="personal-bento-card__fade" aria-hidden="true" />
+                  <div className="personal-bento-card__overlay-top">
+                    <span className="personal-bento-card__icon-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                        <polyline points="2 17 12 22 22 17" />
+                        <polyline points="2 12 12 17 22 12" />
+                      </svg>
+                    </span>
+                    <span className="personal-bento-card__status-pill">{projectsSummary.active} active</span>
+                  </div>
                 </div>
-                <div className="personal-card__body">
-                  <h2 className="personal-card__title">Projects</h2>
-                  <p className="personal-card__desc">
+                <div className="personal-bento-card__body">
+                  <h2 className="personal-bento-card__title">Projects</h2>
+                  <p className="personal-bento-card__desc">
                     Personal builds, milestones, and active ideas
                   </p>
+                  <div className="personal-bento-card__footer">
+                    <span aria-hidden="true">→</span>
+                  </div>
                 </div>
               </button>
             </div>
@@ -2113,19 +2015,16 @@ function DesignLabInner({
             <header className="dlab-page-head">
               <div>
                 <h1 className="dlab-page-title">
-                  {personalView === 'notes' && 'Notes & Wishlist'}
                   {personalView === 'habits' && 'Habits'}
                   {personalView === 'finances' && 'Finances'}
                   {personalView === 'workouts' && 'Workouts'}
                   {personalView === 'projects' && 'Projects'}
                 </h1>
                 <p className="dlab-page-sub">
-                  {personalView === 'notes' &&
-                    'Borderless notes and personal wishlist synced to local disk.'}
                   {personalView === 'habits' &&
                     `Week ${weekKey} · ${weeklyHabitsPct}% scheduled completion`}
                   {personalView === 'finances' &&
-                    `${financesSummary.currency} ledger · ${financesFile.data.transactions.length} entries synced to disk`}
+                    `${financesSummary.currency} ledger · ${financesFile.data.transactions.length} entries`}
                   {personalView === 'workouts' &&
                     `${workoutsThisMonthCount} sessions this month · ${workoutsFile.data.splits.length} training splits`}
                   {personalView === 'projects' &&
@@ -2134,154 +2033,6 @@ function DesignLabInner({
               </div>
             </header>
           </div>
-
-          {personalView === 'notes' && (
-            <div className="dlab-personal-layout">
-              <article className="dlab-surface-card dlab-personal-notes">
-                <div className="dlab-surface-card__head">
-                  <h2 className="dlab-surface-card__title">Study Notes</h2>
-                  <span className="dlab-mono-label">
-                    {studyNotesFile.data.notes.length} notes
-                  </span>
-                </div>
-                <p className="dlab-muted-line" style={{ marginBottom: 14 }}>
-                  All notes now live in Study → Notes with Pending inbox, subject sync, Markdown
-                  math, and sketches.
-                </p>
-                <button
-                  type="button"
-                  className="dlab-btn-inline"
-                  onClick={handleOpenStudyNotes}
-                >
-                  Study Notes →
-                </button>
-              </article>
-
-              <div className="dlab-personal-side">
-                <article className="dlab-surface-card">
-                  <div className="dlab-surface-card__head">
-                    <h2 className="dlab-surface-card__title">Wishlist</h2>
-                    <div className="dlab-card-head-right">
-                      <span className="dlab-mono-label">
-                        {wishlistPendingTotal > 0
-                          ? `${wishlistPendingTotal.toFixed(2)} ${financesSummary.currency} pending`
-                          : `${sortedWishlist.length} items`}
-                      </span>
-                      {(sortedWishlist.length > 0 || wishlistEditMode) && (
-                        <button
-                          type="button"
-                          className={`dlab-edit-toggle${wishlistEditMode ? ' is-active' : ''}`}
-                          onClick={() => setWishlistEditMode((v) => !v)}
-                          aria-pressed={wishlistEditMode}
-                        >
-                          {wishlistEditMode ? 'Done' : 'Edit'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {wishlistEditMode && sortedWishlist.length > 0 && (
-                    <p className="dlab-edit-helper">
-                      EDITING WISHLIST · RENAME, PRICE, PRIORITY, OR REMOVE
-                    </p>
-                  )}
-
-                  <div className="dlab-task-list">
-                    {sortedWishlist.length === 0 ? (
-                      <p className="dlab-muted-line">No wishlist items recorded.</p>
-                    ) : (
-                      sortedWishlist.map((item) =>
-                        wishlistEditMode ? (
-                          <div key={item.id} className="dlab-task-item is-editing">
-                            <InlineDraftInput
-                              value={item.name}
-                              className="dlab-inline-input"
-                              ariaLabel={`Rename wishlist item ${item.name}`}
-                              placeholder="Item name…"
-                              onCommit={(name) => handleUpdateWishlist(item.id, { name })}
-                            />
-                            <button
-                              type="button"
-                              className="dlab-pill-toggle"
-                              onClick={() =>
-                                handleUpdateWishlist(item.id, {
-                                  priority: nextPriority(item.priority),
-                                })
-                              }
-                              title="Cycle priority"
-                            >
-                              {item.priority.toUpperCase()}
-                            </button>
-                            <InlineDraftInput
-                              value={item.price !== null ? item.price.toFixed(2) : ''}
-                              allowEmpty={true}
-                              className="dlab-inline-input dlab-wl-price-input"
-                              ariaLabel={`Price for ${item.name}`}
-                              inputMode="decimal"
-                              placeholder={financesSummary.currency}
-                              validate={(raw) => parseWishlistPrice(raw).valid}
-                              onCommit={(raw) => {
-                                const parsed = parseWishlistPrice(raw)
-                                if (parsed.valid) {
-                                  handleUpdateWishlist(item.id, { price: parsed.value })
-                                }
-                              }}
-                            />
-                            <button
-                              type="button"
-                              className="dlab-habit-del-btn"
-                              onClick={() => handleDeleteWishlist(item.id)}
-                              aria-label={`Delete ${item.name}`}
-                              title={`Delete ${item.name}`}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ) : (
-                          <div
-                            key={item.id}
-                            className={`dlab-task-item${item.bought ? ' is-done' : ''}`}
-                          >
-                            <button
-                              type="button"
-                              className="dlab-task-item__toggle"
-                              onClick={() => handleToggleWishlist(item.id)}
-                            >
-                              <span className="dlab-check" aria-hidden="true">
-                                {item.bought ? '✓' : ''}
-                              </span>
-                              <span className="dlab-wl-name">{item.name}</span>
-                            </button>
-                            <span className="dlab-wl-prio">{item.priority.toUpperCase()}</span>
-                            <span className="dlab-wl-price">
-                              {item.price !== null
-                                ? `${item.price.toFixed(2)} ${financesSummary.currency}`
-                                : '—'}
-                            </span>
-                          </div>
-                        ),
-                      )
-                    )}
-                  </div>
-
-                  <QuietWishlistAdder
-                    currency={financesSummary.currency}
-                    onAdd={handleAddWishlist}
-                  />
-                </article>
-
-                <article className="dlab-surface-card dlab-slot-placeholder">
-                  <div className="dlab-surface-card__head">
-                    <h2 className="dlab-surface-card__title">Personal Log</h2>
-                    <span className="dlab-mono-label">OPEN SLOT</span>
-                  </div>
-                  <p className="dlab-muted-line">
-                    Quiet space reserved for future personal records and reflections.
-                  </p>
-                </article>
-              </div>
-            </div>
-          )}
 
           {personalView === 'habits' && (
             <HabitsBentoView
@@ -2299,16 +2050,19 @@ function DesignLabInner({
           )}
 
           {personalView === 'finances' && (
-            <FinancesBentoView
-              currency={financesSummary.currency}
-              balance={financesSummary.balance}
-              income={financesSummary.income}
-              expense={financesSummary.expense}
-              transactions={financesFile.data.transactions}
+            <FinancesView
+              financesFile={financesFile.data}
+              wishlistItems={wishlistFile.data.items}
+              now={now}
+              onUpdateFinances={financesFile.update}
               onAddFinance={handleAddFinance}
               onUpdateFinance={handleUpdateFinance}
               onDeleteFinance={handleDeleteFinance}
               onChangeCurrency={handleChangeCurrency}
+              onAddWishlist={handleAddWishlist}
+              onUpdateWishlist={handleUpdateWishlist}
+              onToggleWishlist={handleToggleWishlist}
+              onDeleteWishlist={handleDeleteWishlist}
             />
           )}
 
@@ -2424,7 +2178,7 @@ function DesignLabInner({
   }, [])
 
   const handleOpenPersonalSubView = useCallback(
-    (view: 'habits' | 'finances' | 'workouts' | 'notes'): void => {
+    (view: 'habits' | 'finances' | 'workouts' | 'projects'): void => {
       setStudyInSubview(false)
       setSection('personal')
       setPersonalView(view)
