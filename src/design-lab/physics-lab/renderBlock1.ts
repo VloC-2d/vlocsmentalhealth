@@ -6,17 +6,17 @@ import type {
 import { R_EARTH, type PhysicsParams, type PhysicsVectorKey } from './types'
 
 export const PALETTE = {
-  bg: '#060609',
-  panel: '#0A0A0E',
+  bg: '#161618',
+  panel: '#1D1D1B',
   grid: 'rgba(255, 255, 255, 0.055)',
   axis: 'rgba(255, 255, 255, 0.14)',
   text: '#F4F4F6',
   textMuted: '#9CA3AF',
   textDim: '#6B7280',
-  violet: '#A855F7',
+  violet: '#A78BFA',
   violetSoft: '#C084FC',
   velocity: '#38BDF8',
-  force: '#A855F7',
+  force: '#A78BFA',
   accel: '#F59E0B',
   eField: '#22D3EE',
   bField: '#E879F9',

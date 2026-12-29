@@ -947,13 +947,18 @@ export function PlanningView({
                   <div className="pl-vacation-week-strip__gutter">Off</div>
                   {currentWeekDays.map((day, idx) => {
                     const prevVac = idx > 0 ? currentWeekDays[idx - 1]?.vacation : null
+                    const nextVac = idx < currentWeekDays.length - 1 ? currentWeekDays[idx + 1]?.vacation : null
+                    const isStart = day.vacation !== null && prevVac?.id !== day.vacation.id
+                    const isEnd = day.vacation !== null && nextVac?.id !== day.vacation.id
                     const showLabel =
                       day.vacation !== null &&
                       (idx === 0 || prevVac?.id !== day.vacation.id || day.iso === day.vacation.startDate)
                     return (
                       <div
                         key={day.iso}
-                        className={`pl-vacation-week-strip__cell${day.vacation ? ' is-active' : ''}`}
+                        className={`pl-vacation-week-strip__cell${day.vacation ? ' is-active' : ''}${
+                          isStart ? ' is-start' : ''
+                        }${isEnd ? ' is-end' : ''}`}
                         title={day.vacation ? `Vacation · ${day.vacation.name}` : undefined}
                       >
                         {showLabel && day.vacation && (
@@ -1023,7 +1028,7 @@ export function PlanningView({
                     {wd}
                   </div>
                 ))}
-                {monthGrid.map((cell) => {
+                {monthGrid.map((cell, idx) => {
                   const isToday = cell.iso === today
                   const isSelected = cell.iso === selectedDay
                   const cellEvents = (eventsByDay.get(cell.iso) ?? []).slice().sort(compareEvents)
@@ -1031,12 +1036,15 @@ export function PlanningView({
                   const hasOpenTask = cellTasks.some((t) => !t.done)
                   const hasStats = (statsBadgesByDay.get(cell.iso)?.length ?? 0) > 0
                   const cellVacation = findActiveVacationForDate(cell.iso, vacations)
+                  const showVacationLabel =
+                    cellVacation !== null && (cell.iso === cellVacation.startDate || idx % 7 === 0)
 
                   return (
                     <button
                       key={cell.iso}
                       type="button"
                       onClick={() => onSelectDay(cell.iso)}
+                      title={cellVacation ? `Vacation · ${cellVacation.name}` : undefined}
                       className={`pl-month-cell${cell.inMonth ? '' : ' is-out'}${
                         cellVacation ? ' is-vacation' : ''
                       }${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
@@ -1051,9 +1059,9 @@ export function PlanningView({
                         )}
                       </div>
                       <div className="pl-month-pills">
-                        {cellVacation && (
-                          <span className="pl-vacation-band" title={`Vacation · ${cellVacation.name}`}>
-                            {cellVacation.startDate === cell.iso ? cellVacation.name : 'Vacation'}
+                        {showVacationLabel && cellVacation && (
+                          <span className="pl-vacation-band">
+                            {cellVacation.name}
                           </span>
                         )}
                         {cellEvents.slice(0, 2).map((ev) => {

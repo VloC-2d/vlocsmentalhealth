@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTheme } from '../../lib/ThemeContext'
 import {
   computeLineTraces,
   getPlaneTrace2DRays,
@@ -62,25 +63,95 @@ const MAX_SCALE = 25
 const TAU = Math.PI * 2
 const FULL_CIRCLE_SNAP_RAD = (5 * Math.PI) / 180
 
-const COLORS = {
-  bg: '#0A0A0E',
-  gridMinor: 'rgba(255, 255, 255, 0.04)',
-  gridMajor: 'rgba(255, 255, 255, 0.09)',
-  lt: '#E4E4E7',
-  cornerTag: 'rgba(244, 244, 245, 0.45)',
-  given: '#F4F4F5',
-  givenSubtle: 'rgba(244, 244, 245, 0.28)',
-  construction: '#8B85A1',
+interface CanvasPalette {
+  bg: string
+  gridMinor: string
+  gridMajor: string
+  lt: string
+  ltTick: string
+  cornerTag: string
+  given: string
+  givenSubtle: string
+  construction: string
+  constructionMuted: string
+  result: string
+  solution: string
+  solutionPolygonStroke: string
+  solutionPolygonFill: string
+  solutionRef: string
+  preview: string
+  previewFaint: string
+  snap: string
+  eraserHover: string
+  hudBg: string
+  hudBorder: string
+  hudText: string
+  hudMuted: string
+  hudDim: string
+  hudSnapBorder: string
+  hudDraftBorder: string
+  measureBg: string
+}
+
+const DARK_PALETTE: CanvasPalette = {
+  bg: '#171719',
+  gridMinor: 'rgba(242, 240, 235, 0.045)',
+  gridMajor: 'rgba(242, 240, 235, 0.10)',
+  lt: '#E8E6E1',
+  ltTick: 'rgba(232, 230, 225, 0.45)',
+  cornerTag: 'rgba(232, 230, 225, 0.45)',
+  given: '#E8E6E1',
+  givenSubtle: 'rgba(232, 230, 225, 0.28)',
+  construction: '#9894A6',
   constructionMuted: '#94A3B8',
-  result: '#F59E0B',
-  solution: '#F59E0B',
-  solutionPolygonStroke: '#22D3EE',
-  solutionPolygonFill: 'rgba(34, 211, 238, 0.16)',
-  solutionRef: 'rgba(245, 158, 11, 0.35)',
-  preview: '#A855F7',
-  snap: '#C084FC',
-  eraserHover: '#EF4444',
-} as const
+  result: '#E0A352',
+  solution: '#E0A352',
+  solutionPolygonStroke: '#38BDF8',
+  solutionPolygonFill: 'rgba(56, 189, 248, 0.14)',
+  solutionRef: 'rgba(224, 163, 82, 0.35)',
+  preview: '#9D82FC',
+  previewFaint: 'rgba(157, 130, 252, 0.32)',
+  snap: '#C4B5FD',
+  eraserHover: '#E06C6C',
+  hudBg: 'rgba(23, 23, 25, 0.84)',
+  hudBorder: 'rgba(255, 255, 255, 0.11)',
+  hudText: '#E8E6E1',
+  hudMuted: '#A8A49B',
+  hudDim: '#7E7B74',
+  hudSnapBorder: 'rgba(167, 139, 250, 0.5)',
+  hudDraftBorder: 'rgba(167, 139, 250, 0.4)',
+  measureBg: '#171719',
+}
+
+const LIGHT_PALETTE: CanvasPalette = {
+  bg: '#FAF9F5',
+  gridMinor: 'rgba(28, 27, 25, 0.06)',
+  gridMajor: 'rgba(28, 27, 25, 0.13)',
+  lt: '#1C1B19',
+  ltTick: 'rgba(28, 27, 25, 0.42)',
+  cornerTag: 'rgba(28, 27, 25, 0.46)',
+  given: '#1C1B19',
+  givenSubtle: 'rgba(28, 27, 25, 0.28)',
+  construction: '#6B6860',
+  constructionMuted: '#475569',
+  result: '#B45309',
+  solution: '#B45309',
+  solutionPolygonStroke: '#0284C7',
+  solutionPolygonFill: 'rgba(2, 132, 199, 0.12)',
+  solutionRef: 'rgba(180, 83, 9, 0.32)',
+  preview: '#7C5CFC',
+  previewFaint: 'rgba(124, 92, 252, 0.24)',
+  snap: '#6D4AF0',
+  eraserHover: '#DC2626',
+  hudBg: 'rgba(250, 249, 245, 0.88)',
+  hudBorder: 'rgba(28, 27, 25, 0.12)',
+  hudText: '#1C1B19',
+  hudMuted: '#57534E',
+  hudDim: '#78716C',
+  hudSnapBorder: 'rgba(124, 92, 252, 0.45)',
+  hudDraftBorder: 'rgba(124, 92, 252, 0.38)',
+  measureBg: '#FAF9F5',
+}
 
 function strokeWidthFor(weight: StrokeWeight): number {
   switch (weight) {
@@ -517,6 +588,8 @@ export function DihedralCanvas2D({
   onRedo,
   recenterNonce,
 }: DihedralCanvas2DProps) {
+  const { theme } = useTheme()
+  const COLORS = theme === 'light' ? LIGHT_PALETTE : DARK_PALETTE
   const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
@@ -1118,7 +1191,7 @@ export function DihedralCanvas2D({
 
     // Origin cross tick on LT (x = 0)
     const originScreen = mmToScreen({ x: 0, y: 0 }, view)
-    ctx.strokeStyle = 'rgba(228, 228, 231, 0.45)'
+    ctx.strokeStyle = COLORS.ltTick
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(originScreen.x, ltY - 4)
@@ -1534,7 +1607,7 @@ export function DihedralCanvas2D({
           const text = `${distMm.toFixed(1)} mm · ${angleDeg.toFixed(1)}°`
           ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace'
           const tw = ctx.measureText(text).width
-          ctx.fillStyle = '#0A0A0E'
+          ctx.fillStyle = COLORS.measureBg
           ctx.strokeStyle = measureColor
           ctx.lineWidth = 1
           ctx.setLineDash([])
@@ -1590,7 +1663,7 @@ export function DihedralCanvas2D({
         ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace'
         const txt = `${dist.toFixed(1)} mm · ${ang.toFixed(1)}°`
         const tw = ctx.measureText(txt).width
-        ctx.fillStyle = '#0A0A0E'
+        ctx.fillStyle = COLORS.measureBg
         ctx.strokeStyle = COLORS.preview
         ctx.lineWidth = 1
         ctx.fillRect(sMid.x - tw * 0.5 - 5, sMid.y - 18, tw + 10, 15)
@@ -1648,7 +1721,7 @@ export function DihedralCanvas2D({
         const rPx = draft.radius * view.scale
         drawPointMarker(draft.center, COLORS.preview, undefined, 3)
         ctx.save()
-        ctx.strokeStyle = 'rgba(168, 85, 247, 0.32)'
+        ctx.strokeStyle = COLORS.previewFaint
         ctx.lineWidth = 1
         ctx.setLineDash([3, 4])
         ctx.beginPath()
@@ -1722,6 +1795,7 @@ export function DihedralCanvas2D({
     rawCursorMm,
     screenToMm,
     mmToScreen,
+    COLORS,
   ])
 
   const hudCoords = snapHit ? snapHit.point : rawCursorMm
@@ -1798,34 +1872,38 @@ export function DihedralCanvas2D({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          padding: '4px 8px',
-          backgroundColor: 'rgba(10, 10, 14, 0.92)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: 4,
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          padding: '4px 9px',
+          backgroundColor: COLORS.hudBg,
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: `1px solid ${COLORS.hudBorder}`,
+          borderRadius: 999,
+          fontFamily: 'var(--font-sans, Inter, system-ui, sans-serif)',
+          fontVariantNumeric: 'tabular-nums',
           fontSize: 11,
-          color: '#E4E4E7',
+          color: COLORS.hudText,
           pointerEvents: 'none',
         }}
       >
         <span
           style={{
-            padding: '1px 5px',
-            borderRadius: 3,
-            border: `1px solid ${snapHit ? 'rgba(192, 132, 252, 0.55)' : 'rgba(255, 255, 255, 0.14)'}`,
-            color: snapHit ? COLORS.snap : '#71717A',
+            padding: '1px 6px',
+            borderRadius: 999,
+            border: `1px solid ${snapHit ? COLORS.hudSnapBorder : COLORS.hudBorder}`,
+            color: snapHit ? COLORS.snap : COLORS.hudDim,
             fontWeight: 600,
-            letterSpacing: '0.04em',
+            fontSize: 10,
+            letterSpacing: '0.03em',
           }}
         >
           {snapBadgeText(snapHit)}
         </span>
-        <span style={{ color: '#A1A1AA', minWidth: 96, textAlign: 'right' }}>
+        <span style={{ color: COLORS.hudMuted, minWidth: 92, textAlign: 'right' }}>
           {hudCoords
             ? `${hudCoords.x.toFixed(1)}, ${hudCoords.y.toFixed(1)} mm`
             : '0.0, 0.0 mm'}
         </span>
-        <span style={{ color: '#71717A' }}>{view.scale.toFixed(1)}x</span>
+        <span style={{ color: COLORS.hudDim }}>{view.scale.toFixed(1)}x</span>
       </div>
 
       {draftHint ? (
@@ -1834,12 +1912,15 @@ export function DihedralCanvas2D({
             position: 'absolute',
             left: 10,
             bottom: 10,
-            padding: '4px 8px',
-            backgroundColor: 'rgba(10, 10, 14, 0.92)',
-            border: '1px solid rgba(168, 85, 247, 0.45)',
-            borderRadius: 4,
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            padding: '4px 10px',
+            backgroundColor: COLORS.hudBg,
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: `1px solid ${COLORS.hudDraftBorder}`,
+            borderRadius: 999,
+            fontFamily: 'var(--font-sans, Inter, system-ui, sans-serif)',
             fontSize: 11,
+            fontWeight: 500,
             color: COLORS.snap,
             pointerEvents: 'none',
           }}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SmoothCollapse } from '../../components/MotionPrimitives'
 import { MathText } from '../../learning/renderers/MathText'
 import {
   computeBiotSavartSingle,
@@ -67,7 +68,7 @@ const ALL_VECTOR_KEYS: ReadonlyArray<{
 }> = [
   { key: 'v', label: 'v', color: '#38BDF8' },
   { key: 'a', label: 'a', color: '#F59E0B' },
-  { key: 'F', label: 'F', color: '#A855F7' },
+  { key: 'F', label: 'F', color: '#A78BFA' },
   { key: 'g', label: 'g', color: '#F59E0B' },
   { key: 'E', label: 'E', color: '#22D3EE' },
   { key: 'B', label: 'B', color: '#E879F9' },
@@ -149,6 +150,7 @@ export function PhysicsLabView({ presetRequest, onClearPresetBanner }: PhysicsLa
   const [playing, setPlaying] = useState<boolean>(true)
   const [speedMultiplier, setSpeedMultiplier] = useState<number>(1)
   const [bannerText, setBannerText] = useState<string | null>(null)
+  const [formulasOpen, setFormulasOpen] = useState<boolean>(true)
 
   // Electric interactive state
   const [charges, setCharges] = useState<PointCharge[]>(() =>
@@ -227,6 +229,8 @@ export function PhysicsLabView({ presetRequest, onClearPresetBanner }: PhysicsLa
     () => PHYSICS_SIMULATIONS_REGISTRY.filter((s) => s.block === 'block2'),
     [],
   )
+  const activeBlock = activeSim.block
+  const activeBlockSims = activeBlock === 'block1' ? block1Sims : block2Sims
 
   const resetSimStateFor = useCallback((simId: PhysicsSimId, nextParams: PhysicsParams) => {
     phaseRef.current = 0
@@ -1188,183 +1192,253 @@ export function PhysicsLabView({ presetRequest, onClearPresetBanner }: PhysicsLa
 
   const relevantSet = useMemo(() => new Set(RELEVANT_VECTORS[activeSimId]), [activeSimId])
 
+  const handleResetParams = useCallback(() => {
+    const defaults = { ...activeSim.defaultParams }
+    setParams(defaults)
+    paramsRef.current = defaults
+    resetSimStateFor(activeSimId, defaults)
+  }, [activeSim, activeSimId, resetSimStateFor])
+
   return (
     <div className="plab-root">
-      {/* Top Modular Module Selector */}
+      {/* Top Clean Pill Selector */}
       <header className="plab-header">
-        <div className="plab-header-group">
-          <span className="plab-group-label">Block 1 · Gravitation</span>
-          <div className="plab-module-tabs" role="tablist" aria-label="Block 1 Gravitation Modules">
-            {block1Sims.map((sim) => (
-              <button
-                key={sim.id}
-                type="button"
-                role="tab"
-                aria-selected={activeSimId === sim.id}
-                className={`plab-module-tab ${activeSimId === sim.id ? 'is-active' : ''}`}
-                onClick={() => selectSimulation(sim.id)}
-              >
-                {sim.title}
-              </button>
-            ))}
-          </div>
+        <div className="plab-block-switch" role="tablist" aria-label="Physics Block">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeBlock === 'block1'}
+            className={`plab-block-btn ${activeBlock === 'block1' ? 'is-active' : ''}`}
+            onClick={() => {
+              if (activeBlock !== 'block1' && block1Sims[0]) {
+                selectSimulation(block1Sims[0].id)
+              }
+            }}
+          >
+            Block 1
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeBlock === 'block2'}
+            className={`plab-block-btn ${activeBlock === 'block2' ? 'is-active' : ''}`}
+            onClick={() => {
+              if (activeBlock !== 'block2' && block2Sims[0]) {
+                selectSimulation(block2Sims[0].id)
+              }
+            }}
+          >
+            Block 2
+          </button>
         </div>
 
-        <div className="plab-header-group">
-          <span className="plab-group-label">Block 2 · Electromagnetism</span>
-          <div className="plab-module-tabs" role="tablist" aria-label="Block 2 Electromagnetism Modules">
-            {block2Sims.map((sim) => (
-              <button
-                key={sim.id}
-                type="button"
-                role="tab"
-                aria-selected={activeSimId === sim.id}
-                className={`plab-module-tab ${activeSimId === sim.id ? 'is-active' : ''}`}
-                onClick={() => selectSimulation(sim.id)}
-              >
-                {sim.title}
-              </button>
-            ))}
-          </div>
+        <span className="plab-header-divider" aria-hidden="true" />
+
+        <div
+          className="plab-module-tabs"
+          role="tablist"
+          aria-label={activeBlock === 'block1' ? 'Gravitation simulations' : 'Electromagnetism simulations'}
+        >
+          {activeBlockSims.map((sim) => (
+            <button
+              key={sim.id}
+              type="button"
+              role="tab"
+              aria-selected={activeSimId === sim.id}
+              className={`plab-module-tab ${activeSimId === sim.id ? 'is-active' : ''}`}
+              onClick={() => selectSimulation(sim.id)}
+            >
+              {sim.title}
+            </button>
+          ))}
         </div>
       </header>
 
-      {/* Main Split Workspace */}
+      {/* Main Rebalanced 2-Column Workspace (~65% / ~35%) */}
       <div className="plab-workspace">
-        {/* Left: Stage + Transport + Interactive Canvas */}
-        <section className="plab-stage">
-          <div className="plab-toolbar">
-            <div className="plab-transport">
-              <button
-                type="button"
-                className={`plab-btn ${playing ? 'is-active' : ''}`}
-                onClick={() => setPlaying((p) => !p)}
-              >
-                {playing ? 'Pause' : 'Play'}
-              </button>
-              <button
-                type="button"
-                className="plab-btn"
-                onClick={() => {
-                  setPlaying(false)
-                  advancePhysics(1 / 30)
-                  drawFrame()
-                  setTelemetryTick((t) => t + 1)
-                }}
-              >
-                Step
-              </button>
-              <button
-                type="button"
-                className="plab-btn"
-                onClick={() => resetSimStateFor(activeSimId, params)}
-              >
-                Reset
-              </button>
-            </div>
-
-            <div className="plab-speed-group" role="group" aria-label="Simulation Speed">
-              {SPEED_OPTIONS.map((spd) => (
-                <button
-                  key={spd}
-                  type="button"
-                  className={`plab-pill ${speedMultiplier === spd ? 'is-active' : ''}`}
-                  onClick={() => setSpeedMultiplier(spd)}
-                >
-                  {spd}×
-                </button>
-              ))}
-            </div>
-
-            <div className="plab-vector-toggles" role="group" aria-label="Vector Visibility">
-              {ALL_VECTOR_KEYS.map((vec) => {
-                const isRelevant = relevantSet.has(vec.key)
-                const isOn = vectors[vec.key]
-                return (
-                  <button
-                    key={vec.key}
-                    type="button"
-                    aria-pressed={isOn}
-                    className={`plab-vec-pill ${isOn ? 'is-on' : ''} ${!isRelevant ? 'is-dim' : ''}`}
-                    onClick={() => toggleVector(vec.key)}
-                    title={`Toggle ${vec.label} vector`}
-                  >
-                    <span className="plab-vec-dot" style={{ backgroundColor: vec.color }} />
-                    <span>{vec.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Electrostatics quick charge manipulation bar */}
-          {activeSimId === 'electric' && (
-            <div className="plab-subtoolbar">
-              <div className="plab-subtoolbar-actions">
+        {/* Left Column: Hero Simulator + Live Telemetry Strip + Key Equations */}
+        <div className="plab-main-col">
+          <section className="plab-stage">
+            <div className="plab-toolbar">
+              <div className="plab-transport">
                 <button
                   type="button"
-                  className={`plab-btn-sm ${electricClickMode === 'drag' ? 'is-active' : ''}`}
-                  onClick={() => setElectricClickMode('drag')}
+                  className={`plab-btn ${playing ? 'is-active' : ''}`}
+                  onClick={() => setPlaying((p) => !p)}
                 >
-                  Drag Mode
+                  {playing ? 'Pause' : 'Play'}
                 </button>
                 <button
                   type="button"
-                  className={`plab-btn-sm ${electricClickMode === 'add_pos' ? 'is-active' : ''}`}
+                  className="plab-btn"
                   onClick={() => {
-                    addPointCharge(1)
-                    setElectricClickMode('add_pos')
+                    setPlaying(false)
+                    advancePhysics(1 / 30)
+                    drawFrame()
+                    setTelemetryTick((t) => t + 1)
                   }}
                 >
-                  + Add +q
+                  Step
                 </button>
                 <button
                   type="button"
-                  className={`plab-btn-sm ${electricClickMode === 'add_neg' ? 'is-active' : ''}`}
-                  onClick={() => {
-                    addPointCharge(-1)
-                    setElectricClickMode('add_neg')
-                  }}
+                  className="plab-btn"
+                  onClick={() => resetSimStateFor(activeSimId, params)}
                 >
-                  + Add -q
-                </button>
-                <button
-                  type="button"
-                  className="plab-btn-sm"
-                  onClick={resetElectricCharges}
-                >
-                  Reset Charges
-                </button>
-                <button
-                  type="button"
-                  className={`plab-btn-sm ${testParticleActive ? 'is-active' : ''}`}
-                  onClick={toggleTestCharge}
-                >
-                  {testParticleActive ? 'Hide Test q₀' : 'Test Charge q₀'}
+                  Reset
                 </button>
               </div>
+
+              <div className="plab-speed-group" role="group" aria-label="Simulation Speed">
+                {SPEED_OPTIONS.map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    className={`plab-pill ${speedMultiplier === spd ? 'is-active' : ''}`}
+                    onClick={() => setSpeedMultiplier(spd)}
+                  >
+                    {spd}×
+                  </button>
+                ))}
+              </div>
+
+              <div className="plab-vector-toggles" role="group" aria-label="Vector Visibility">
+                {ALL_VECTOR_KEYS.map((vec) => {
+                  const isRelevant = relevantSet.has(vec.key)
+                  const isOn = vectors[vec.key]
+                  return (
+                    <button
+                      key={vec.key}
+                      type="button"
+                      aria-pressed={isOn}
+                      className={`plab-vec-pill ${isOn ? 'is-on' : ''} ${!isRelevant ? 'is-dim' : ''}`}
+                      onClick={() => toggleVector(vec.key)}
+                      title={`Toggle ${vec.label} vector`}
+                    >
+                      <span className="plab-vec-dot" style={{ backgroundColor: vec.color }} />
+                      <span>{vec.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          )}
 
-          <div className="plab-canvas-wrap" ref={canvasWrapRef}>
-            <canvas
-              ref={canvasRef}
-              className="plab-canvas"
-              onPointerDown={handleCanvasPointerDown}
-              onPointerMove={handleCanvasPointerMove}
-              onPointerUp={handleCanvasPointerUp}
-              onPointerCancel={handleCanvasPointerUp}
-              onPointerLeave={handleCanvasPointerLeave}
-            />
-          </div>
+            {/* Electrostatics quick charge manipulation bar */}
+            {activeSimId === 'electric' && (
+              <div className="plab-subtoolbar">
+                <div className="plab-subtoolbar-actions">
+                  <button
+                    type="button"
+                    className={`plab-btn-sm ${electricClickMode === 'drag' ? 'is-active' : ''}`}
+                    onClick={() => setElectricClickMode('drag')}
+                  >
+                    Drag Mode
+                  </button>
+                  <button
+                    type="button"
+                    className={`plab-btn-sm ${electricClickMode === 'add_pos' ? 'is-active' : ''}`}
+                    onClick={() => {
+                      addPointCharge(1)
+                      setElectricClickMode('add_pos')
+                    }}
+                  >
+                    + Add +q
+                  </button>
+                  <button
+                    type="button"
+                    className={`plab-btn-sm ${electricClickMode === 'add_neg' ? 'is-active' : ''}`}
+                    onClick={() => {
+                      addPointCharge(-1)
+                      setElectricClickMode('add_neg')
+                    }}
+                  >
+                    + Add -q
+                  </button>
+                  <button
+                    type="button"
+                    className="plab-btn-sm"
+                    onClick={resetElectricCharges}
+                  >
+                    Reset Charges
+                  </button>
+                  <button
+                    type="button"
+                    className={`plab-btn-sm ${testParticleActive ? 'is-active' : ''}`}
+                    onClick={toggleTestCharge}
+                  >
+                    {testParticleActive ? 'Hide Test q₀' : 'Test Charge q₀'}
+                  </button>
+                </div>
+              </div>
+            )}
 
-          <div className="plab-stage-footer">
-            <span className="plab-stage-title">{activeSim.title}</span>
-            <span className="plab-stage-subtitle">{activeSim.subtitle}</span>
-          </div>
-        </section>
+            <div className="plab-canvas-wrap" ref={canvasWrapRef}>
+              <canvas
+                ref={canvasRef}
+                className="plab-canvas"
+                onPointerDown={handleCanvasPointerDown}
+                onPointerMove={handleCanvasPointerMove}
+                onPointerUp={handleCanvasPointerUp}
+                onPointerCancel={handleCanvasPointerUp}
+                onPointerLeave={handleCanvasPointerLeave}
+              />
+            </div>
 
-        {/* Right Sidebar: Banner + Controls + Telemetry + Formulas */}
+            <div className="plab-stage-footer">
+              <span className="plab-stage-title">{activeSim.title}</span>
+              <span className="plab-stage-subtitle">{activeSim.subtitle}</span>
+            </div>
+          </section>
+
+          {/* Live Telemetry Horizontal Strip */}
+          <section className="plab-card plab-telemetry-card" aria-label="Live Telemetry">
+            <div className="plab-card-header">
+              <h2 className="plab-card-title">Live Telemetry</h2>
+              {statusBadge && (
+                <span className={`plab-badge is-${statusBadge.tone}`}>{statusBadge.label}</span>
+              )}
+            </div>
+            <div className="plab-telemetry-grid">
+              {telemetryRows.map((row) => (
+                <div key={row.id} className="plab-telemetry-item">
+                  <span className="plab-telemetry-label">{row.label}</span>
+                  <span className={`plab-telemetry-value is-${row.tone ?? 'neutral'}`}>
+                    {row.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Key Equations Compact 2×2 Grid */}
+          <section className="plab-card plab-formulas-card" aria-label="Key Equations">
+            <button
+              type="button"
+              className="plab-collapse-trigger"
+              aria-expanded={formulasOpen}
+              onClick={() => setFormulasOpen((open) => !open)}
+            >
+              <span className="plab-card-title">Key Equations</span>
+              <span className="plab-collapse-label">
+                {formulasOpen ? 'Formulas ▾' : 'Formulas ▸'}
+              </span>
+            </button>
+            <SmoothCollapse open={formulasOpen}>
+              <div className="plab-formulas-grid">
+                {activeSim.formulasLatex.map((f) => (
+                  <div key={f.label} className="plab-formula-item">
+                    <span className="plab-formula-label">{f.label}</span>
+                    <div className="plab-formula-math">
+                      <MathText text={`$$${f.latex}$$`} as="div" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </SmoothCollapse>
+          </section>
+        </div>
+
+        {/* Right Column: Exclusively Parameters (+ preset banner when active) */}
         <aside className="plab-sidebar">
           {bannerText && (
             <div className="plab-preset-banner" role="status">
@@ -1384,9 +1458,16 @@ export function PhysicsLabView({ presetRequest, onClearPresetBanner }: PhysicsLa
           )}
 
           {/* Parameters Panel */}
-          <div className="plab-card">
+          <div className="plab-card plab-params-card">
             <div className="plab-card-header">
               <h2 className="plab-card-title">Parameters</h2>
+              <button
+                type="button"
+                className="plab-ghost-btn"
+                onClick={handleResetParams}
+              >
+                Reset params
+              </button>
             </div>
             <div className="plab-controls-list">
               {activeSim.controls.map((ctrl) => {
@@ -1451,43 +1532,6 @@ export function PhysicsLabView({ presetRequest, onClearPresetBanner }: PhysicsLa
                   </div>
                 )
               })}
-            </div>
-          </div>
-
-          {/* Live Telemetry Card */}
-          <div className="plab-card">
-            <div className="plab-card-header">
-              <h2 className="plab-card-title">Live Telemetry</h2>
-              {statusBadge && (
-                <span className={`plab-badge is-${statusBadge.tone}`}>{statusBadge.label}</span>
-              )}
-            </div>
-            <div className="plab-telemetry-grid">
-              {telemetryRows.map((row) => (
-                <div key={row.id} className="plab-telemetry-item">
-                  <span className="plab-telemetry-label">{row.label}</span>
-                  <span className={`plab-telemetry-value is-${row.tone ?? 'neutral'}`}>
-                    {row.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Formulas Card */}
-          <div className="plab-card">
-            <div className="plab-card-header">
-              <h2 className="plab-card-title">Key Equations</h2>
-            </div>
-            <div className="plab-formulas-list">
-              {activeSim.formulasLatex.map((f) => (
-                <div key={f.label} className="plab-formula-item">
-                  <span className="plab-formula-label">{f.label}</span>
-                  <div className="plab-formula-math">
-                    <MathText text={`$$${f.latex}$$`} as="div" />
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </aside>

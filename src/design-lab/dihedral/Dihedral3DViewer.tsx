@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { useTheme } from '../../lib/ThemeContext'
 import {
   computeLineTraces,
   getPlane3DQuad,
@@ -31,25 +32,92 @@ const SHEET_HALF_X = 110
 const SHEET_SPAN_YZ = 110
 const GRID_STEP_MM = 20
 
-const COLORS = {
-  bg: '#050508',
-  lt: '#E4E4E7',
-  pvFill: '#6D28D9',
-  pvEdge: '#4C1D95',
-  phFill: '#334155',
+interface ViewerPalette {
+  bg: string
+  lt: string
+  pvFill: string
+  pvOpacity: number
+  pvEdge: string
+  phFill: string
+  phOpacity: number
+  phEdge: string
+  gridLine: string
+  gridOpacity: number
+  given: string
+  givenProjection: string
+  givenDashed: string
+  planeFill: string
+  planeOpacity: number
+  planeTrace: string
+  polyFill: string
+  polyOpacity: number
+  polyEdge: string
+  solutionAmber: string
+  solutionCyan: string
+  solutionDashed: string
+  labelBg: string
+  hudBg: string
+  hudBorder: string
+  hudText: string
+}
+
+const DARK_VIEWER_PALETTE: ViewerPalette = {
+  bg: '#171719',
+  lt: '#E8E6E1',
+  pvFill: '#7C5CFC',
+  pvOpacity: 0.08,
+  pvEdge: '#5B4B8A',
+  phFill: '#475569',
+  phOpacity: 0.12,
   phEdge: '#475569',
-  gridLine: '#27272A',
-  given: '#F4F4F5',
-  givenProjection: '#94A3B8',
-  givenDashed: '#71717A',
-  planeFill: '#A855F7',
-  planeTrace: '#C084FC',
-  polyFill: '#8B5CF6',
-  polyEdge: '#E4E4E7',
-  solutionAmber: '#F59E0B',
-  solutionCyan: '#22D3EE',
+  gridLine: '#3F3F46',
+  gridOpacity: 0.34,
+  given: '#E8E6E1',
+  givenProjection: '#9CA3AF',
+  givenDashed: '#78716C',
+  planeFill: '#7C5CFC',
+  planeOpacity: 0.16,
+  planeTrace: '#A78BFA',
+  polyFill: '#7C5CFC',
+  polyOpacity: 0.22,
+  polyEdge: '#E8E6E1',
+  solutionAmber: '#E0A352',
+  solutionCyan: '#38BDF8',
   solutionDashed: '#B45309',
-} as const
+  labelBg: 'rgba(23, 23, 25, 0.78)',
+  hudBg: 'rgba(23, 23, 25, 0.80)',
+  hudBorder: 'rgba(255, 255, 255, 0.10)',
+  hudText: '#9A968E',
+}
+
+const LIGHT_VIEWER_PALETTE: ViewerPalette = {
+  bg: '#FAF9F5',
+  lt: '#1C1B19',
+  pvFill: '#7C5CFC',
+  pvOpacity: 0.06,
+  pvEdge: '#A594F9',
+  phFill: '#64748B',
+  phOpacity: 0.07,
+  phEdge: '#94A3B8',
+  gridLine: '#C8C5BD',
+  gridOpacity: 0.55,
+  given: '#1C1B19',
+  givenProjection: '#64748B',
+  givenDashed: '#94A3B8',
+  planeFill: '#7C5CFC',
+  planeOpacity: 0.12,
+  planeTrace: '#7C5CFC',
+  polyFill: '#7C5CFC',
+  polyOpacity: 0.16,
+  polyEdge: '#1C1B19',
+  solutionAmber: '#B45309',
+  solutionCyan: '#0284C7',
+  solutionDashed: '#D97706',
+  labelBg: 'rgba(250, 249, 245, 0.86)',
+  hudBg: 'rgba(250, 249, 245, 0.85)',
+  hudBorder: 'rgba(28, 27, 25, 0.12)',
+  hudText: '#6B6860',
+}
 
 function toThreeVec(pt: Vec3): THREE.Vector3 {
   const m = toThreeCoords(pt)
@@ -225,7 +293,7 @@ function computeExtendedLineEndpoints(
   ]
 }
 
-function buildReferenceSheetGroup(): THREE.Group {
+function buildReferenceSheetGroup(COLORS: ViewerPalette): THREE.Group {
   const group = new THREE.Group()
 
   // PV Plane: z_three = 0, x in [-110, 110], y_three in [0, 110]
@@ -233,7 +301,7 @@ function buildReferenceSheetGroup(): THREE.Group {
   const pvMat = new THREE.MeshBasicMaterial({
     color: COLORS.pvFill,
     transparent: true,
-    opacity: 0.16,
+    opacity: COLORS.pvOpacity,
     side: THREE.DoubleSide,
     depthWrite: false,
   })
@@ -260,7 +328,7 @@ function buildReferenceSheetGroup(): THREE.Group {
   const phMat = new THREE.MeshBasicMaterial({
     color: COLORS.phFill,
     transparent: true,
-    opacity: 0.16,
+    opacity: COLORS.phOpacity,
     side: THREE.DoubleSide,
     depthWrite: false,
   })
@@ -301,7 +369,7 @@ function buildReferenceSheetGroup(): THREE.Group {
   const gridMat = new THREE.LineBasicMaterial({
     color: COLORS.gridLine,
     transparent: true,
-    opacity: 0.45,
+    opacity: COLORS.gridOpacity,
   })
   group.add(new THREE.LineSegments(gridGeom, gridMat))
 
@@ -341,8 +409,14 @@ export function Dihedral3DViewer({
   showSolution,
   cameraPresetRequest,
 }: Dihedral3DViewerProps) {
+  const { theme } = useTheme()
+  const COLORS = theme === 'light' ? LIGHT_VIEWER_PALETTE : DARK_VIEWER_PALETTE
+  const colorsRef = useRef<ViewerPalette>(COLORS)
+  colorsRef.current = COLORS
+
   const containerRef = useRef<HTMLDivElement | null>(null)
   const threeSceneRef = useRef<THREE.Scene | null>(null)
+  const sheetGroupRef = useRef<THREE.Group | null>(null)
   const contentGroupRef = useRef<THREE.Group | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
@@ -422,13 +496,14 @@ export function Dihedral3DViewer({
 
     applyCameraPreset('isometric', camera, controls)
 
-    const sheetGroup = buildReferenceSheetGroup()
+    const sheetGroup = buildReferenceSheetGroup(colorsRef.current)
     threeScene.add(sheetGroup)
 
     const contentGroup = new THREE.Group()
     threeScene.add(contentGroup)
 
     threeSceneRef.current = threeScene
+    sheetGroupRef.current = sheetGroup
     contentGroupRef.current = contentGroup
     cameraRef.current = camera
     controlsRef.current = controls
@@ -464,6 +539,7 @@ export function Dihedral3DViewer({
         container.removeChild(renderer.domElement)
       }
       threeSceneRef.current = null
+      sheetGroupRef.current = null
       contentGroupRef.current = null
       cameraRef.current = null
       controlsRef.current = null
@@ -483,6 +559,20 @@ export function Dihedral3DViewer({
       applyCameraPreset(cameraPresetRequest.preset, camera, controls)
     }
   }, [cameraPresetRequest])
+
+  // Rebuild reference sheet when theme changes
+  useEffect(() => {
+    const threeScene = threeSceneRef.current
+    if (!threeScene) return
+    const prevSheet = sheetGroupRef.current
+    if (prevSheet) {
+      threeScene.remove(prevSheet)
+      disposeObject3D(prevSheet)
+    }
+    const nextSheet = buildReferenceSheetGroup(COLORS)
+    threeScene.add(nextSheet)
+    sheetGroupRef.current = nextSheet
+  }, [COLORS])
 
   // Rebuild dynamic scene geometry & label anchors
   useEffect(() => {
@@ -537,7 +627,7 @@ export function Dihedral3DViewer({
       const quadMat = new THREE.MeshBasicMaterial({
         color: COLORS.planeFill,
         transparent: true,
-        opacity: 0.24,
+        opacity: COLORS.planeOpacity,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -591,7 +681,7 @@ export function Dihedral3DViewer({
         const meshMat = new THREE.MeshBasicMaterial({
           color: COLORS.polyFill,
           transparent: true,
-          opacity: 0.3,
+          opacity: COLORS.polyOpacity,
           side: THREE.DoubleSide,
           depthWrite: false,
         })
@@ -847,7 +937,7 @@ export function Dihedral3DViewer({
 
     setLabels(nextLabels)
     requestAnimationFrame(() => updateProjectedLabels())
-  }, [scene, showProjectionLines, showSolution])
+  }, [scene, showProjectionLines, showSolution, COLORS])
 
   return (
     <div
@@ -912,9 +1002,9 @@ export function Dihedral3DViewer({
               fontWeight: item.subtle ? 500 : 600,
               lineHeight: 1,
               color: item.color,
-              backgroundColor: 'rgba(5, 5, 8, 0.72)',
+              backgroundColor: COLORS.labelBg,
               padding: '1px 4px',
-              borderRadius: 2,
+              borderRadius: 3,
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
             }}
@@ -931,13 +1021,15 @@ export function Dihedral3DViewer({
             position: 'absolute',
             right: 10,
             bottom: 10,
-            padding: '4px 8px',
-            backgroundColor: 'rgba(5, 5, 8, 0.88)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: 4,
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-            fontSize: 10,
-            color: '#71717A',
+            padding: '4px 10px',
+            backgroundColor: COLORS.hudBg,
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: `1px solid ${COLORS.hudBorder}`,
+            borderRadius: 999,
+            fontFamily: 'var(--font-sans, Inter, system-ui, sans-serif)',
+            fontSize: 10.5,
+            color: COLORS.hudText,
             pointerEvents: 'none',
           }}
         >

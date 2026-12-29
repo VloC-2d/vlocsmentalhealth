@@ -1,6 +1,22 @@
 /* ── SPEC 04 · Planning View & Dual-Theme Weekly Timeline ─────────────────────────────────── */
 /* Strictly dual-theme (Daylight Paper / Studio Mono). Zero #000000, zero legacy green.      */
 
+:root {
+  --pl-vac-bg: rgba(45, 212, 191, 0.08);
+  --pl-vac-border: rgba(94, 234, 212, 0.24);
+  --pl-vac-bar: #5EEAD4;
+  --pl-vac-text: #5EEAD4;
+  --pl-vac-pill-bg: rgba(45, 212, 191, 0.13);
+}
+
+:root[data-theme="light"] {
+  --pl-vac-bg: #E8F5F0;
+  --pl-vac-border: rgba(15, 118, 110, 0.22);
+  --pl-vac-bar: #0F766E;
+  --pl-vac-text: #0F766E;
+  --pl-vac-pill-bg: rgba(15, 118, 110, 0.10);
+}
+
 .pl-root {
   display: flex;
   flex-direction: column;
@@ -627,6 +643,8 @@
 }
 
 .pl-month-cell {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -650,8 +668,19 @@
 }
 
 .pl-month-cell.is-vacation {
-  background: rgba(217, 119, 6, 0.08);
-  border-color: rgba(217, 119, 6, 0.24);
+  background: var(--pl-vac-bg);
+  border-color: var(--pl-vac-border);
+}
+
+.pl-month-cell.is-vacation::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--pl-vac-bar);
+  pointer-events: none;
 }
 
 .pl-month-cell.is-today {
@@ -670,9 +699,9 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(217, 119, 6, 0.12);
-  border: 1px solid rgba(217, 119, 6, 0.26);
-  color: var(--color-warning);
+  background: var(--pl-vac-pill-bg);
+  border: 1px solid var(--pl-vac-border);
+  color: var(--pl-vac-text);
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1.2;
@@ -685,7 +714,7 @@
 .pl-vacation-week-strip {
   display: grid;
   grid-template-columns: 52px repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 0;
   margin-bottom: 10px;
   align-items: stretch;
 }
@@ -702,9 +731,9 @@
 }
 
 .pl-vacation-week-strip__cell {
+  position: relative;
   min-height: 24px;
-  border-radius: 7px;
-  padding: 2px 6px;
+  padding: 2px 7px;
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -712,14 +741,27 @@
 }
 
 .pl-vacation-week-strip__cell.is-active {
-  background: rgba(217, 119, 6, 0.12);
-  border: 1px solid rgba(217, 119, 6, 0.26);
+  background: var(--pl-vac-bg);
+  border-top: 2px solid var(--pl-vac-bar);
+  border-bottom: 1px solid var(--pl-vac-border);
+}
+
+.pl-vacation-week-strip__cell.is-active.is-start {
+  border-left: 1px solid var(--pl-vac-border);
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+.pl-vacation-week-strip__cell.is-active.is-end {
+  border-right: 1px solid var(--pl-vac-border);
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
 }
 
 .pl-vacation-week-strip__label {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
-  color: var(--color-warning);
+  color: var(--pl-vac-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -769,8 +811,8 @@
 }
 
 .pl-day-group.is-vacation {
-  background: rgba(217, 119, 6, 0.08);
-  border-bottom-color: rgba(217, 119, 6, 0.16);
+  background: var(--pl-vac-bg);
+  border-bottom-color: var(--pl-vac-border);
 }
 
 .pl-month-cell__top {

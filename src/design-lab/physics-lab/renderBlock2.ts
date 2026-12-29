@@ -368,7 +368,7 @@ export function renderElectricField({
       ctx.setLineDash([])
     }
 
-    ctx.fillStyle = '#0D0E14'
+    ctx.fillStyle = '#1D1D1B'
     ctx.strokeStyle = color
     ctx.lineWidth = 2.2
     ctx.beginPath()
@@ -426,7 +426,7 @@ export function renderElectricField({
     ctx.font = '500 11px "JetBrains Mono", ui-monospace, monospace'
     const textW = ctx.measureText(label).width
     const boxW = Math.min(width - 24, textW + 18)
-    ctx.fillStyle = 'rgba(10, 10, 14, 0.92)'
+    ctx.fillStyle = 'rgba(22, 22, 24, 0.92)'
     ctx.strokeStyle = 'rgba(168, 85, 247, 0.4)'
     ctx.lineWidth = 1
     ctx.fillRect(12, height - 34, boxW, 24)
@@ -756,7 +756,7 @@ export function renderLorentz({
     const insetR = insetSize * 0.3
 
     ctx.save()
-    ctx.fillStyle = 'rgba(6, 6, 9, 0.92)'
+    ctx.fillStyle = 'rgba(22, 22, 24, 0.92)'
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'
     ctx.lineWidth = 1
     ctx.fillRect(insetX, insetY, insetSize, insetSize)
@@ -1233,7 +1233,7 @@ export function renderBiotSavart({
 
     // Central wire cross-section
     ctx.save()
-    ctx.fillStyle = '#0D0E14'
+    ctx.fillStyle = '#1D1D1B'
     ctx.beginPath()
     ctx.arc(layout.cx, layout.cy, 15, 0, Math.PI * 2)
     ctx.fill()
@@ -1698,7 +1698,7 @@ export function renderFaraday({
   const scopeX = 12
   const scopeW = width - 24
   ctx.save()
-  ctx.fillStyle = '#050508'
+  ctx.fillStyle = '#1D1D1B'
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
   ctx.lineWidth = 1
   ctx.fillRect(scopeX, scopeY, scopeW, scopeH)
