@@ -656,20 +656,10 @@ export function PlanningView({
         {days.map((d) => {
           const iso = toISODate(d)
           const isToday = iso === today
-          const wIdx = weekdayIndex(d) // 0=Mon..6=Sun
-          const dayClasses =
-            wIdx < schedule.days.length
-              ? schedule.slots
-                  .map((slot, sIdx) => ({
-                    slot,
-                    subject: schedule.grid[sIdx]?.[wIdx] ?? '',
-                  }))
-                  .filter((item) => !item.slot.label && item.subject.trim().length > 0)
-              : []
           const dayEvents = (eventsByDay.get(iso) ?? []).slice().sort(compareEvents)
           const dayTasks = tasksByDay.get(iso) ?? []
           const dayVacation = findActiveVacationForDate(iso, vacations)
-          const hasContent = dayClasses.length > 0 || dayEvents.length > 0 || dayTasks.length > 0 || Boolean(dayVacation)
+          const hasContent = dayEvents.length > 0 || dayTasks.length > 0 || Boolean(dayVacation)
 
           return (
             <div key={iso} className={`pl-day-group${isToday ? ' is-today' : ''}${dayVacation ? ' is-vacation' : ''}`}>
@@ -687,26 +677,6 @@ export function PlanningView({
                   <span className="pl-vacation-band">
                     Vacation · {dayVacation.name}
                   </span>
-                )}
-                {dayClasses.length > 0 && (
-                  <div className="pl-class-strip">
-                    {dayClasses.map((cls, idx) => {
-                      const pastel = getSubjectPastel(cls.subject)
-                      return (
-                        <span
-                          key={`${iso}-cls-${idx}`}
-                          className="pl-class-chip"
-                          style={{
-                            background: pastel.bg,
-                            borderLeftColor: pastel.border,
-                          }}
-                        >
-                          <span className="pl-class-chip__time">{cls.slot.start}</span>
-                          <span>{cls.subject}</span>
-                        </span>
-                      )
-                    })}
-                  </div>
                 )}
 
                 {dayEvents.map((ev) => {
