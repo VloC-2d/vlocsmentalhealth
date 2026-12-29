@@ -191,6 +191,22 @@ async function handleWeeklyClose(req: Request, requestedWeekKey?: string): Promi
     if (insertLedgerErr) return jsonResponse(500, { error: insertLedgerErr.message })
   }
 
+  // Persist resolved_at updates for any older unresolved quota comebacks closed/replaced
+  for (const prevCb of state.comebacks) {
+    const nextCb = nextState.comebacks.find((c) => c.id === prevCb.id)
+    if (nextCb && nextCb.resolvedAt !== prevCb.resolvedAt) {
+      const { error: updateComebackErr } = await supabase
+        .from('rpg_comebacks')
+        .update({
+          status: nextCb.status,
+          resolved_at: nextCb.resolvedAt,
+        })
+        .eq('id', nextCb.id)
+        .eq('user_id', userId)
+      if (updateComebackErr) return jsonResponse(500, { error: updateComebackErr.message })
+    }
+  }
+
   // Persist newly created comeback contract if quota failed
   const existingComebackIds = new Set(state.comebacks.map((c) => c.id))
   const insertedComebacks = nextState.comebacks.filter((c) => !existingComebackIds.has(c.id))

@@ -15,7 +15,7 @@ export interface EventStatusModalProps {
 }
 
 const DEFAULT_COMEBACK_RULE =
-  '24–48h Clean Protocol · 100% micro-missions · 0h gaming · social <= 20m'
+  '24–48h Clean Protocol · 100% micro-missions · 0h gaming · social ≤ 20m'
 
 const MODAL_CSS = `
 @keyframes eventStatusModalFadeIn {
@@ -67,7 +67,9 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
 
   const isRankUp = kind === 'rank_up'
   const formattedIndex = (Number.isFinite(index) ? index : 0).toFixed(1)
-  const comebackText = activeComebackSummary?.trim() || DEFAULT_COMEBACK_RULE
+  const comebackText = (activeComebackSummary?.trim() || DEFAULT_COMEBACK_RULE)
+    .replace(/<=/g, '≤')
+    .replace(/>=/g, '≥')
 
   return (
     <div
@@ -100,6 +102,8 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
           position: 'relative',
           width: '100%',
           maxWidth: '420px',
+          maxHeight: 'calc(100dvh - 2rem)',
+          overflowY: 'auto',
           background: 'var(--bg-surface)',
           border: isRankUp
             ? '1px solid var(--border-subtle)'
@@ -243,7 +247,7 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
                 maxWidth: '330px',
               }}
             >
-              {`Composite performance index crossed the threshold for Tier ${rank}. Maintain 14d discipline >= 50% to preserve standing.`}
+              {`Composite performance index crossed the threshold for Tier ${rank}. Maintain 14d discipline ≥ 50% to preserve standing.`}
             </p>
           </>
         ) : (
@@ -336,10 +340,10 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
             marginTop: '4px',
             width: '100%',
             padding: '11px 18px',
-            background: isRankUp ? 'var(--accent)' : '#EF4444',
-            border: 'none',
+            background: isRankUp ? 'var(--accent)' : 'rgba(239, 68, 68, 0.12)',
+            border: isRankUp ? 'none' : '1px solid rgba(239, 68, 68, 0.28)',
             borderRadius: '999px',
-            color: '#FFFFFF',
+            color: isRankUp ? '#FFFFFF' : '#EF4444',
             fontFamily: 'var(--font-sans)',
             fontSize: '13.5px',
             fontWeight: 600,

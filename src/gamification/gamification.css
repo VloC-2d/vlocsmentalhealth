@@ -1130,8 +1130,8 @@
 .stats-modal {
   width: 100%;
   max-width: 540px;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
@@ -1164,6 +1164,7 @@
 }
 
 .stats-modal__head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1172,6 +1173,15 @@
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-subtle);
   flex-wrap: wrap;
+}
+
+.stats-modal__form,
+.stats-modal > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .stats-checkin-head-left {
@@ -1226,6 +1236,9 @@
 }
 
 .stats-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1360,11 +1373,14 @@
 }
 
 .stats-modal__footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 12px 16px;
+  background: var(--bg-surface);
 }
 
 /* ── Sub-Tab Navigation ─────────────────────────────────────────────────────────────────── */
@@ -2307,14 +2323,6 @@
 
 .stats-weight-del {
   padding: 7px 10px;
-}
-
-.stats-modal__footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
 }
 
 .stats-ioai-add-grid {

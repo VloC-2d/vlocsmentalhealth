@@ -26,7 +26,7 @@ import type {
   WorkoutsFile,
 } from '../types'
 import { getSubjectAccentColor } from '../gamification/academicEngine'
-import { createEmptyCheckin, toLocalIsoDate } from '../gamification/engine'
+import { createEmptyCheckin, getActiveComebacks, toLocalIsoDate } from '../gamification/engine'
 import {
   computeDailyStreak,
   computeLiveRank,
@@ -440,7 +440,7 @@ export function DashboardView({
 
   // ── Stage B: Conditional Alert Banner ────────────────────────────────
   const activeComebacks = useMemo(
-    () => comebacks.filter((c) => !c.resolvedAt),
+    () => getActiveComebacks(comebacks),
     [comebacks],
   )
   const showAlertBanner = profile.isDebtor || activeComebacks.length > 0

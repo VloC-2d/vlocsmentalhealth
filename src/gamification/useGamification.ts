@@ -17,6 +17,7 @@ import {
   computeAcademicSummary,
   createEmptyCheckin,
   getBatteryTone,
+  getPreviousClosedSundayWeekKey,
   getTodayFixedLoad,
   parseLocalIsoDate,
   runWeeklyQuotaClose,
@@ -46,7 +47,7 @@ import {
   isEligibleTypingReward,
   normalizeAccuracyFraction,
 } from './mentalAgilityEngine'
-import { createInitialGamificationState } from './seed'
+import { createInitialGamificationState, createSeedSkillNodes } from './seed'
 import {
   checkinFromRow,
   checkinToRow,
@@ -788,23 +789,63 @@ export function useGamification() {
         loaded = normalizeLocalState(raw)
       }
 
-      // Auto-run idempotent Sunday 23:59 catch-up close if behind.
+      // Auto-resolve expired or duplicate stacked unresolved quota comebacks on hydration.
       const now = new Date()
+      const nowIso = now.toISOString()
+      const nowMs = now.getTime()
+      const unresolvedQuota = loaded.comebacks
+        .filter((cb) => cb.kind === 'quota' && !cb.resolvedAt)
+        .sort((a, b) => {
+          const aMs = Date.parse(a.createdAt)
+          const bMs = Date.parse(b.createdAt)
+          return (Number.isNaN(bMs) ? 0 : bMs) - (Number.isNaN(aMs) ? 0 : aMs)
+        })
+      const keepQuotaId = unresolvedQuota.find((cb) => {
+        const expMs = Date.parse(cb.expiresAt)
+        return Number.isNaN(expMs) || expMs > nowMs
+      })?.id ?? null
+
+      const staleComebacks: ComebackContract[] = []
+      const cleanedComebacks = loaded.comebacks.map((cb) => {
+        if (cb.kind !== 'quota' || cb.resolvedAt) return cb
+        if (cb.id === keepQuotaId) return cb
+        const resolved: ComebackContract = {
+          ...cb,
+          status: cb.status === 'active' ? 'failed' : cb.status,
+          resolvedAt: nowIso,
+        }
+        staleComebacks.push(resolved)
+        return resolved
+      })
+
+      if (staleComebacks.length > 0) {
+        loaded = { ...loaded, comebacks: cleanedComebacks }
+        if (isCloudMode() && cloudUserIdRef.current) {
+          await persistCloudDelta(cloudUserIdRef.current, { comebacks: staleComebacks })
+        } else {
+          await writeFile('gamification', 'json', loaded)
+        }
+      }
+
+      // Auto-run idempotent Sunday 23:59 catch-up close if behind.
       const catchUpWeekKey = shouldCatchUpWeeklyClose(loaded.profile, loaded.weeklyCycles, now)
       if (catchUpWeekKey) {
         const prevLedgerIds = new Set(loaded.ledger.map((l) => l.id))
-        const prevComebackIds = new Set(loaded.comebacks.map((c) => c.id))
-        const closed = runWeeklyQuotaClose(loaded, catchUpWeekKey, now.toISOString())
+        const prevComebacksById = new Map(loaded.comebacks.map((c) => [c.id, c]))
+        const closed = runWeeklyQuotaClose(loaded, catchUpWeekKey, nowIso)
         if (!closed.skipped) {
           loaded = closed.state
           const newLedger = loaded.ledger.filter((l) => !prevLedgerIds.has(l.id))
-          const newComebacks = loaded.comebacks.filter((c) => !prevComebackIds.has(c.id))
+          const changedComebacks = loaded.comebacks.filter((c) => {
+            const prev = prevComebacksById.get(c.id)
+            return !prev || prev.resolvedAt !== c.resolvedAt || prev.status !== c.status
+          })
           if (isCloudMode() && cloudUserIdRef.current) {
             await persistCloudDelta(cloudUserIdRef.current, {
               profile: loaded.profile,
               newCycle: closed.cycle ?? undefined,
               newLedger,
-              comebacks: newComebacks,
+              comebacks: changedComebacks.length > 0 ? changedComebacks : undefined,
               exams: loaded.exams,
             })
           } else {
@@ -3360,6 +3401,200 @@ export function useGamification() {
     [commitState],
   )
 
+  const resetStats = useCallback(async (): Promise<void> => {
+    const current = stateRef.current
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const freshSkillNodes = createSeedSkillNodes()
+
+    const resetProfile: RpgProfile = {
+      ...current.profile,
+      creditsBalance: 0,
+      quotaStreak: 0,
+      isDebtor: false,
+      physicalBattery: 85,
+      mentalBattery: 85,
+      lastSeenRank: null,
+      lastClosedWeekKey: getPreviousClosedSundayWeekKey(now),
+      chessSnapshot: null,
+      updatedAt: nowIso,
+    }
+
+    const resetExams: ExamRecord[] = current.exams.map((ex) => ({
+      ...ex,
+      frozenCredits: 0,
+      usedAsQuotaCollateral: 0,
+    }))
+
+    const nextState: GamificationState = {
+      ...current,
+      profile: resetProfile,
+      checkins: {},
+      ledger: [],
+      weeklyCycles: [],
+      comebacks: [],
+      exams: resetExams,
+      skillNodes: freshSkillNodes,
+      gymSessions: [],
+      clubSessions: [],
+      ioaiDeliverables: [],
+      readingNotes: [],
+      mentalMathSessions: [],
+      chessSessions: [],
+    }
+
+    if (isCloudMode()) {
+      const userId = cloudUserIdRef.current
+      if (!userId) throw new Error('Not authenticated')
+      const supabase = getSupabaseClient()
+      if (!supabase) throw new Error('Supabase client is not configured')
+
+      const deleteTables = [
+        'rpg_daily_checkins',
+        'rpg_credit_ledger',
+        'rpg_weekly_cycles',
+        'rpg_comebacks',
+        'rpg_gym_sessions',
+        'rpg_club_sessions',
+        'rpg_ioai_deliverables',
+        'rpg_reading_notes',
+        'rpg_mental_math_sessions',
+        'rpg_chess_sessions',
+      ] as const
+
+      const deleteResults = await Promise.all(
+        deleteTables.map((table) => supabase.from(table).delete().eq('user_id', userId)),
+      )
+      for (const res of deleteResults) {
+        if (res.error) throw new Error(res.error.message)
+      }
+
+      if (resetExams.length > 0) {
+        const { error: examsErr } = await supabase
+          .from('rpg_exams')
+          .update({ frozen_credits: 0, used_as_quota_collateral: 0 })
+          .eq('user_id', userId)
+        if (examsErr) throw new Error(examsErr.message)
+      }
+
+      const { error: profileErr } = await supabase
+        .from('rpg_profiles')
+        .upsert(profileToRow(userId, resetProfile), { onConflict: 'user_id' })
+      if (profileErr) throw new Error(profileErr.message)
+
+      const { error: delSkillsErr } = await supabase
+        .from('rpg_skill_nodes')
+        .delete()
+        .eq('user_id', userId)
+      if (delSkillsErr) throw new Error(delSkillsErr.message)
+
+      const { error: upsertSkillsErr } = await supabase
+        .from('rpg_skill_nodes')
+        .upsert(freshSkillNodes.map((node) => skillNodeToRow(userId, node)), {
+          onConflict: 'user_id,slug',
+        })
+      if (upsertSkillsErr) throw new Error(upsertSkillsErr.message)
+    } else {
+      await writeFile('gamification', 'json', nextState)
+    }
+
+    stateRef.current = nextState
+    setState(nextState)
+  }, [])
+
+  const logSimpleGymSession = useCallback(
+    async (input: {
+      date?: string
+      splitName: string
+      splitId?: string
+    }): Promise<{ creditsAwarded: number; alreadyLoggedToday: boolean }> => {
+      const current = stateRef.current
+      const nowIso = new Date().toISOString()
+      const date = input.date ?? toLocalIsoDate()
+      const cleanName = input.splitName.trim() || 'Workout'
+
+      const alreadyLoggedToday =
+        current.gymSessions.some((s) => s.date === date && s.totalCredits > 0) ||
+        current.ledger.some((e) => e.date === date && e.kind === 'gym_session' && e.amount > 0)
+
+      const creditsAwarded = alreadyLoggedToday ? 0 : 20
+
+      const session: GymSessionRecord = {
+        id: makeClientId('gym'),
+        date,
+        startedAt: nowIso,
+        finishedAt: nowIso,
+        isFourthOptionalDay: false,
+        entries: [],
+        baseCredits: creditsAwarded,
+        tierCredits: 0,
+        prCredits: 0,
+        optionalDayBonus: 0,
+        totalCredits: creditsAwarded,
+        notes: cleanName,
+      }
+
+      const existingCheckin =
+        current.checkins[date] ?? createEmptyCheckin(date, current.profile, nowIso)
+      const nextDayType: DayActivityType =
+        existingCheckin.dayType === 'club' || existingCheckin.dayType === 'mixed'
+          ? 'mixed'
+          : 'gym'
+      const updatedCheckin: DailyCheckin = {
+        ...existingCheckin,
+        dayType: nextDayType,
+        updatedAt: nowIso,
+      }
+
+      const nextProfile: RpgProfile =
+        creditsAwarded > 0
+          ? {
+              ...current.profile,
+              creditsBalance: current.profile.creditsBalance + creditsAwarded,
+              updatedAt: nowIso,
+            }
+          : current.profile
+
+      const newLedgerEntries: CreditLedgerEntry[] =
+        creditsAwarded > 0
+          ? [
+              {
+                id: makeClientId('led'),
+                createdAt: nowIso,
+                date,
+                amount: creditsAwarded,
+                kind: 'gym_session',
+                label: `Workout logged (${cleanName})`,
+                meta: {
+                  sessionId: session.id,
+                  splitName: cleanName,
+                  ...(input.splitId ? { splitId: input.splitId } : {}),
+                  simple: true,
+                },
+              },
+            ]
+          : []
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+        checkins: { ...current.checkins, [date]: updatedCheckin },
+        ledger: [...newLedgerEntries, ...current.ledger],
+        gymSessions: [session, ...current.gymSessions],
+      }
+
+      await commitState(nextState, {
+        profile: creditsAwarded > 0 ? nextProfile : undefined,
+        checkin: updatedCheckin,
+        newLedger: newLedgerEntries,
+        newGymSession: session,
+      })
+
+      return { creditsAwarded, alreadyLoggedToday }
+    },
+    [commitState],
+  )
+
   const derived = useMemo(() => {
     const now = new Date()
     const discipline14d = calculateDiscipline14d(state.checkins, state.ledger, now)
@@ -3439,6 +3674,8 @@ export function useGamification() {
     purchaseShopReward,
     acknowledgeRank,
     syncFinancialBalances,
+    resetStats,
+    logSimpleGymSession,
     refresh: load,
   }
 }

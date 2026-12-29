@@ -707,6 +707,43 @@ export interface WeeklyCloseResult {
 }
 
 /**
+ * Returns currently active (unresolved & unexpired) comeback contracts.
+ * - Excludes any comeback with a truthy `resolvedAt`.
+ * - Excludes any comeback whose valid `expiresAt` is `<= nowMs` (invalid/NaN dates are kept if unresolved).
+ * - Deduplicates `kind === 'quota'` so at most 1 unexpired quota comeback (most recent by `createdAt`) is returned.
+ * - Keeps all valid unexpired `kind === 'exam'` comebacks.
+ */
+export function getActiveComebacks(
+  comebacks: ComebackContract[],
+  nowIso: string = new Date().toISOString(),
+): ComebackContract[] {
+  const parsedNow = Date.parse(nowIso)
+  const nowMs = Number.isNaN(parsedNow) ? Date.now() : parsedNow
+
+  const unexpiredUnresolved = comebacks.filter((cb) => {
+    if (cb.resolvedAt) return false
+    const expMs = Date.parse(cb.expiresAt)
+    if (!Number.isNaN(expMs) && expMs <= nowMs) return false
+    return true
+  })
+
+  const quotaComebacks = unexpiredUnresolved
+    .filter((cb) => cb.kind === 'quota')
+    .sort((a, b) => {
+      const aMs = Date.parse(a.createdAt)
+      const bMs = Date.parse(b.createdAt)
+      const safeA = Number.isNaN(aMs) ? 0 : aMs
+      const safeB = Number.isNaN(bMs) ? 0 : bMs
+      return safeB - safeA
+    })
+
+  const latestQuota = quotaComebacks[0] ?? null
+  const examComebacks = unexpiredUnresolved.filter((cb) => cb.kind === 'exam')
+
+  return latestQuota ? [latestQuota, ...examComebacks] : examComebacks
+}
+
+/**
  * Idempotent Sunday 23:59 Weekly Quota Close.
  * 1. Skips if `weekKey` was already closed.
  * 2. Pulls collateral from open unsettled `exams` if creditsBalance < weeklyQuota.
@@ -779,7 +816,7 @@ export function runWeeklyQuotaClose(
   let nextCredits = afterQuota
   let nextStreak = state.profile.quotaStreak
   let nextDebtor = state.profile.isDebtor
-  const nextComebacks: ComebackContract[] = [...state.comebacks]
+  let nextComebacks: ComebackContract[] = [...state.comebacks]
 
   if (passed) {
     nextStreak += 1
@@ -811,6 +848,13 @@ export function runWeeklyQuotaClose(
       label: `Weekly quota missed (${weekKey}) · Debtor penalty`,
       meta: { weekKey, passed: false, debt: nextCredits, disciplineDelta: -15 },
     })
+
+    // Resolve any older unresolved quota comebacks so duplicates never stack.
+    nextComebacks = nextComebacks.map((cb) =>
+      cb.kind === 'quota' && !cb.resolvedAt
+        ? { ...cb, status: 'failed' as const, resolvedAt: nowIso }
+        : cb,
+    )
 
     const createdMs = Date.parse(nowIso)
     const expiresIso = new Date((Number.isNaN(createdMs) ? Date.now() : createdMs) + 48 * 3_600_000).toISOString()

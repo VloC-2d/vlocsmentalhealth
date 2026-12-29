@@ -87,11 +87,17 @@ export interface WorkoutExerciseLog {
   reps: number
   weightKg: number
 }
+export interface WorkoutRoutineExercise {
+  id: string
+  name: string
+  note?: string
+}
 export interface WorkoutSplit {
   id: string
   name: string
   days: number[] // 0=Mon..6=Sun
   exercises: string[]
+  routineExercises?: WorkoutRoutineExercise[]
 }
 export interface WorkoutSession {
   id: string
@@ -104,6 +110,8 @@ export interface WorkoutSession {
 export interface WorkoutsFile {
   splits: WorkoutSplit[]
   sessions: WorkoutSession[]
+  nextSplitIndex?: number
+  checkedExercisesByDate?: Record<string, Record<string, boolean>>
 }
 
 export type EventKind = 'event' | 'exam'

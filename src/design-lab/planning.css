@@ -1165,6 +1165,9 @@
 .pl-modal {
   width: 100%;
   max-width: 460px;
+  max-height: calc(100dvh - 2rem);
+  display: flex;
+  flex-direction: column;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
@@ -1173,6 +1176,7 @@
 }
 
 .pl-modal__head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1188,7 +1192,18 @@
   color: var(--text-primary);
 }
 
+.pl-modal__form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .pl-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1241,11 +1256,14 @@
 }
 
 .pl-modal__foot {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 14px 20px;
+  background: var(--bg-surface);
 }
 
 /* ── Dual-Theme Overrides for WeeklyTimeline (.dlab-week--dual) ───────────────────────────── */

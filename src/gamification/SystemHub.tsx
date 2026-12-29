@@ -6,6 +6,8 @@ import type {
   Task,
   TypingProgressFile,
   VacationPeriod,
+  WorkoutsFile,
+  WorkoutSplit,
 } from '../types'
 import { isoWeekKey } from '../lib/dates'
 import { computeEffectiveWeeklyQuota } from './planningBridge'
@@ -15,6 +17,7 @@ import { ConfigModal } from './ConfigModal'
 import {
   calculateGamingPrice,
   createEmptyCheckin,
+  getActiveComebacks,
   getSleepStreakDays,
   toLocalIsoDate,
 } from './engine'
@@ -88,6 +91,10 @@ export interface SystemHubProps {
   onExamDeleted?: (examId: string) => void
   onGemLogged?: (tx: GemTransaction) => void
   vacations?: VacationPeriod[]
+  workoutsFile?: WorkoutsFile
+  onCompleteWorkoutRoutine?: (split: WorkoutSplit, splitIdx: number) => void | Promise<void>
+  onSwitchWorkoutSplit?: (nextIdx: number) => void
+  onOpenWorkouts?: () => void
 }
 
 interface HudToastState {
@@ -301,6 +308,10 @@ export function SystemHub({
   onExamDeleted,
   onGemLogged,
   vacations = [],
+  workoutsFile,
+  onCompleteWorkoutRoutine,
+  onSwitchWorkoutSplit,
+  onOpenWorkouts,
 }: SystemHubProps) {
   const {
     state,
@@ -347,6 +358,7 @@ export function SystemHub({
     deleteShopReward,
     purchaseShopReward,
     acknowledgeRank,
+    resetStats,
     refresh,
   } = gamification
 
@@ -629,7 +641,7 @@ export function SystemHub({
   )
   const rolloverCap = Math.round(effectiveQuota.quota * 0.15)
   const activeComebacks = useMemo(
-    () => comebacks.filter((c) => c.status === 'active'),
+    () => getActiveComebacks(comebacks),
     [comebacks],
   )
   const activeQuotaComeback = useMemo(
@@ -789,7 +801,7 @@ export function SystemHub({
     setEventModal({
       kind: 'quota_failed',
       comebackId: activeQuotaComeback.id,
-      summary: `Quota Comeback (${activeQuotaComeback.cleanDaysLogged}/2 clean days) · 0h gaming · social <= 20m`,
+      summary: `Quota Comeback (${activeQuotaComeback.cleanDaysLogged}/2 clean days) · 0h gaming · social ≤ 20m`,
       shortfall,
     })
   }, [status, profile.isDebtor, activeQuotaComeback, weeklyCycles, eventModal])
@@ -1114,6 +1126,10 @@ export function SystemHub({
               gymSessionsThisWeek={gymSessionsThisWeek}
               saveGymSession={saveGymSession}
               addCustomGymExercise={addCustomGymExercise}
+              workoutsFile={workoutsFile}
+              onCompleteWorkoutRoutine={onCompleteWorkoutRoutine}
+              onSwitchWorkoutSplit={onSwitchWorkoutSplit}
+              onOpenWorkouts={onOpenWorkouts}
             />
           ) : physicalSubTab === 'club' ? (
             <ClubAndHomePanel
@@ -1199,7 +1215,7 @@ export function SystemHub({
                     </div>
                     <div className="stats-alerts-row">
                       <span className="stats-label">
-                        0h gaming · &lt;= 20m social · micro-missions
+                        0h gaming · ≤ 20m social · micro-missions
                       </span>
                       <button
                         type="button"
@@ -1698,6 +1714,13 @@ export function SystemHub({
         freeCap={profile.freeCap}
         onClose={() => setConfigOpen(false)}
         onSaveConfig={handleSaveConfig}
+        onResetStats={async () => {
+          await resetStats()
+          dismissedComebacksRef.current.clear()
+          setEventModal(null)
+          setConfigOpen(false)
+          showToast('Stats reset to Day 0', 'accent')
+        }}
       />
 
       {/* ── Event Status Modal (Rank Up / Quota Failed) ────────────────────────────────── */}

@@ -6,6 +6,7 @@ export type LegacyRouteId =
   | 'habits'
   | 'projects'
   | 'finances'
+  | 'workouts'
   | 'typing'
 
 export type RouteId = SectionRouteId | 'learning' | 'design-lab' | LegacyRouteId
@@ -53,6 +54,7 @@ const ALL_ROUTE_IDS: ReadonlySet<string> = new Set<RouteId>([
   'habits',
   'projects',
   'finances',
+  'workouts',
   'typing',
 ])
 
@@ -72,6 +74,7 @@ export function resolveSectionRoute(route: RouteId): SectionRouteId {
     case 'notes':
     case 'habits':
     case 'finances':
+    case 'workouts':
       return 'personal'
     case 'practice':
     case 'projects':

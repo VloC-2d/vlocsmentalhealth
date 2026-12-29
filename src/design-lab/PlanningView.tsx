@@ -1398,8 +1398,8 @@ function VacationsModal({
           </button>
         </div>
 
-        <div className="pl-modal__body">
-          <form className="pl-modal__body" style={{ padding: 0 }} onSubmit={handleSubmit}>
+        <form className="pl-modal__form" onSubmit={handleSubmit}>
+          <div className="pl-modal__body">
             <label className="pl-field">
               <span className="pl-label">Name</span>
               <input
@@ -1447,41 +1447,44 @@ function VacationsModal({
 
             {error && <p className="pl-error">{error}</p>}
 
-            <div className="pl-modal__foot" style={{ paddingTop: 0 }}>
-              <button type="submit" className="pl-primary-btn">
-                Add vacation
-              </button>
-            </div>
-          </form>
-
-          <div className="pl-vacation-list">
-            {vacations.length === 0 ? (
-              <p className="pl-card__meta" style={{ margin: '6px 0' }}>
-                No vacation periods scheduled yet.
-              </p>
-            ) : (
-              vacations.map((vac) => (
-                <div key={vac.id} className="pl-vacation-row">
-                  <div className="pl-vacation-row__info">
-                    <span className="pl-vacation-row__name">{vac.name}</span>
-                    <span className="pl-vacation-row__dates">
-                      {vac.startDate} → {vac.endDate}
-                    </span>
+            <div className="pl-vacation-list">
+              {vacations.length === 0 ? (
+                <p className="pl-card__meta" style={{ margin: '6px 0' }}>
+                  No vacation periods scheduled yet.
+                </p>
+              ) : (
+                vacations.map((vac) => (
+                  <div key={vac.id} className="pl-vacation-row">
+                    <div className="pl-vacation-row__info">
+                      <span className="pl-vacation-row__name">{vac.name}</span>
+                      <span className="pl-vacation-row__dates">
+                        {vac.startDate} → {vac.endDate}
+                      </span>
+                    </div>
+                    <HoldToConfirmButton
+                      holdMs={750}
+                      compact
+                      label="Delete"
+                      holdingLabel="Hold…"
+                      ariaLabel={`Delete ${vac.name}`}
+                      title="Hold to delete vacation"
+                      onConfirm={() => onDeleteVacation?.(vac.id)}
+                    />
                   </div>
-                  <HoldToConfirmButton
-                    holdMs={750}
-                    compact
-                    label="Delete"
-                    holdingLabel="Hold…"
-                    ariaLabel={`Delete ${vac.name}`}
-                    title="Hold to delete vacation"
-                    onConfirm={() => onDeleteVacation?.(vac.id)}
-                  />
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </div>
-        </div>
+
+          <div className="pl-modal__foot">
+            <button type="button" className="pl-ghost-btn" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="pl-primary-btn">
+              Add vacation
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   )
@@ -1642,8 +1645,9 @@ function PlanningModal({
           </button>
         </div>
 
-        <form className="pl-modal__body" onSubmit={handleSubmit}>
-          {!isEditing && (
+        <form className="pl-modal__form" onSubmit={handleSubmit}>
+          <div className="pl-modal__body">
+            {!isEditing && (
             <div className="pl-segmented" role="tablist" aria-label="Item type">
               <button
                 type="button"
@@ -1789,7 +1793,8 @@ function PlanningModal({
             </div>
           )}
 
-          {error && <p className="pl-error">{error}</p>}
+            {error && <p className="pl-error">{error}</p>}
+          </div>
 
           <div className="pl-modal__foot">
             <button type="button" className="pl-ghost-btn" onClick={onClose}>

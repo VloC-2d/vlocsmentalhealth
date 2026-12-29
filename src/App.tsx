@@ -6,18 +6,25 @@ import './design-lab/design-lab.css'
 import { getSupabaseClient, isCloudMode } from './lib/supabase'
 import { parseAppHash, resolveSectionRoute, type ParsedAppHash } from './routes'
 
-function readAppHash(): ParsedAppHash {
-  return parseAppHash(window.location.hash)
+function readAppLocation(): ParsedAppHash {
+  const rawHash = window.location.hash
+  if (!rawHash || rawHash === '#' || rawHash === '#/') {
+    const cleanPath = window.location.pathname.replace(/\/+$/, '')
+    if (cleanPath === '/workouts') {
+      return { route: 'workouts', lessonId: null, statsSubView: null }
+    }
+  }
+  return parseAppHash(rawHash)
 }
 
 export function App() {
   const cloudMode = isCloudMode()
-  const [hashState, setHashState] = useState<ParsedAppHash>(readAppHash)
+  const [hashState, setHashState] = useState<ParsedAppHash>(readAppLocation)
   const [session, setSession] = useState<Session | null>(null)
   const [checking, setChecking] = useState<boolean>(cloudMode)
 
   useEffect(() => {
-    const onHash = (): void => setHashState(readAppHash())
+    const onHash = (): void => setHashState(readAppLocation())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -75,12 +82,14 @@ export function App() {
 
   const initialSection = resolveSectionRoute(hashState.route)
   const initialStudyView = hashState.route === 'learning' ? 'ioai' : 'root'
+  const initialPersonalView = hashState.route === 'workouts' ? 'workouts' : 'root'
 
   return (
     <DesignLab
       initialSection={initialSection}
       initialLessonId={hashState.lessonId}
       initialStudyView={initialStudyView}
+      initialPersonalView={initialPersonalView}
       initialStatsView={hashState.statsSubView ?? undefined}
     />
   )

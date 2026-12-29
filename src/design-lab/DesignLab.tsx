@@ -44,9 +44,9 @@ import type {
 } from '../types'
 import {
   HabitsBentoView,
-  WorkoutsBentoView,
   normalizeHabitDays,
 } from './BentoWidgets'
+import { WorkoutsView } from './WorkoutsView'
 import { FinancesView } from './FinancesView'
 import personalHabitsImg from './assets/personal-habits.jpg'
 import personalFinancesImg from './assets/personal-finances.jpg'
@@ -168,6 +168,7 @@ export interface DesignLabProps {
   initialSection?: SectionId
   initialLessonId?: string | null
   initialStudyView?: StudyView
+  initialPersonalView?: PersonalView
   initialStatsView?: StatsSubView
 }
 
@@ -185,12 +186,13 @@ function DesignLabInner({
   initialSection = 'home',
   initialLessonId = null,
   initialStudyView = 'root',
+  initialPersonalView = 'root',
   initialStatsView = 'hub',
 }: DesignLabProps) {
   const cloudMode = isCloudMode()
   const [section, setSection] = useState<SectionId>(initialSection)
   const [practiceTab, setPracticeTab] = useState<PracticeToolId>('hub')
-  const [personalView, setPersonalView] = useState<PersonalView>('root')
+  const [personalView, setPersonalView] = useState<PersonalView>(initialPersonalView)
   const [studyInitialView, setStudyInitialView] = useState<StudyView>(initialStudyView)
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
   const [studyInSubview, setStudyInSubview] = useState<boolean>(
@@ -314,6 +316,12 @@ function DesignLabInner({
   useEffect(() => {
     setSection((prev) => (prev === initialSection ? prev : initialSection))
   }, [initialSection])
+
+  useEffect(() => {
+    if (initialPersonalView === 'workouts') {
+      setPersonalView('workouts')
+    }
+  }, [initialPersonalView])
 
   useEffect(() => {
     setActiveReaderLessonId(initialLessonId)
@@ -1797,27 +1805,6 @@ function DesignLabInner({
     }))
   }
 
-  const handleAddSplit = (draft: Omit<WorkoutSplit, 'id'>): void => {
-    workoutsFile.update((prev) => ({
-      ...prev,
-      splits: [...prev.splits, { ...draft, id: uid() }],
-    }))
-  }
-
-  const handleUpdateSplit = (updated: WorkoutSplit): void => {
-    workoutsFile.update((prev) => ({
-      ...prev,
-      splits: prev.splits.map((s) => (s.id === updated.id ? updated : s)),
-    }))
-  }
-
-  const handleDeleteSplit = (splitId: string): void => {
-    workoutsFile.update((prev) => ({
-      ...prev,
-      splits: prev.splits.filter((s) => s.id !== splitId),
-    }))
-  }
-
   const handleAddSession = (draft: Omit<WorkoutSession, 'id'>): void => {
     workoutsFile.update((prev) => ({
       ...prev,
@@ -1825,19 +1812,45 @@ function DesignLabInner({
     }))
   }
 
-  const handleUpdateSession = (updated: WorkoutSession): void => {
-    workoutsFile.update((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) => (s.id === updated.id ? updated : s)),
-    }))
-  }
+  const handleCompleteWorkoutRoutine = useCallback(
+    (split: WorkoutSplit, splitIdx: number): void => {
+      const dateIso = todayISO()
+      workoutsFile.update((prev) => {
+        const nextChecked = { ...(prev.checkedExercisesByDate ?? {}) }
+        delete nextChecked[dateIso]
+        return {
+          ...prev,
+          sessions: [
+            ...prev.sessions,
+            {
+              id: uid(),
+              date: dateIso,
+              title: split.name,
+              splitId: split.id,
+              exercises: [],
+              note: '',
+            },
+          ],
+          nextSplitIndex: (splitIdx + 1) % Math.max(1, prev.splits.length),
+          checkedExercisesByDate: nextChecked,
+        }
+      })
+      void gamification.logSimpleGymSession({
+        date: dateIso,
+        splitName: split.name,
+        splitId: split.id,
+      })
+      showSyncToast(`Workout logged · ${split.name}`)
+    },
+    [gamification, showSyncToast, workoutsFile],
+  )
 
-  const handleDeleteSession = (sessionId: string): void => {
-    workoutsFile.update((prev) => ({
-      ...prev,
-      sessions: prev.sessions.filter((s) => s.id !== sessionId),
-    }))
-  }
+  const handleSwitchWorkoutSplit = useCallback(
+    (nextIdx: number): void => {
+      workoutsFile.update((prev) => ({ ...prev, nextSplitIndex: nextIdx }))
+    },
+    [workoutsFile],
+  )
 
   const handleDeleteFinance = (id: string): void => {
     financesFile.update((prev) => ({
@@ -1918,6 +1931,10 @@ function DesignLabInner({
           onExamDeleted={handleExamDeletedFromStats}
           onGemLogged={handleGemLoggedFromStats}
           vacations={calendarFile.data.vacations ?? []}
+          workoutsFile={workoutsFile.data}
+          onCompleteWorkoutRoutine={handleCompleteWorkoutRoutine}
+          onSwitchWorkoutSplit={handleSwitchWorkoutSplit}
+          onOpenWorkouts={() => handleOpenPersonalSubView('workouts')}
         />
       )
     }
@@ -2163,8 +2180,7 @@ function DesignLabInner({
                     `Week ${weekKey} · ${weeklyHabitsPct}% scheduled completion`}
                   {personalView === 'finances' &&
                     `${financesSummary.currency} ledger · ${financesFile.data.transactions.length} entries`}
-                  {personalView === 'workouts' &&
-                    `${workoutsThisMonthCount} sessions this month · ${workoutsFile.data.splits.length} training splits`}
+                  {personalView === 'workouts' && 'Rotation, exercise checklist & session log'}
                   {personalView === 'projects' &&
                     `${projectsSummary.active} active · ${projectsSummary.total} tracked`}
                 </p>
@@ -2205,15 +2221,12 @@ function DesignLabInner({
           )}
 
           {personalView === 'workouts' && (
-            <WorkoutsBentoView
+            <WorkoutsView
               workoutsFile={workoutsFile.data}
-              now={now}
-              onAddSplit={handleAddSplit}
-              onUpdateSplit={handleUpdateSplit}
-              onDeleteSplit={handleDeleteSplit}
-              onAddSession={handleAddSession}
-              onUpdateSession={handleUpdateSession}
-              onDeleteSession={handleDeleteSession}
+              onUpdateWorkouts={workoutsFile.update}
+              onCompleteRoutine={handleCompleteWorkoutRoutine}
+              onSwitchSplit={handleSwitchWorkoutSplit}
+              todayIso={today}
             />
           )}
 
