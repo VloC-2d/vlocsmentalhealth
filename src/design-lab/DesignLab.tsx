@@ -69,7 +69,7 @@ import {
   QuickCheckinModal,
   type NightSavePayload,
 } from '../gamification/QuickCheckinModal'
-import type { ExamRecord } from '../gamification/types'
+import type { ExamRecord, GemTransaction } from '../gamification/types'
 import { useGamification } from '../gamification/useGamification'
 import { SystemHub, type StatsTab } from '../gamification/SystemHub'
 import type { StatsSubView } from '../routes'
@@ -282,6 +282,7 @@ function DesignLabInner({
   const syncToastTimerRef = useRef<number | null>(null)
   const reconciledRef = useRef(false)
   const vaultMigratedRef = useRef(false)
+  const skipNextPersonalToStatsSyncRef = useRef(false)
   const [planningGradeTarget, setPlanningGradeTarget] = useState<{
     exam: ExamRecord
     mode: 'grade' | 'edit'
@@ -813,55 +814,191 @@ function DesignLabInner({
     return { active, done, total: projectsFile.data.projects.length }
   }, [projectsFile.data.projects])
 
-  // Auto-migrate Interrail Vault once into FinancesFile (idempotent)
+  // Clean 0 € initialization, legacy 65 € zero-out, or migration of real Stats balances (idempotent)
   useEffect(() => {
     if (vaultMigratedRef.current) return
     if (financesFile.status !== 'ready' || gamification.status !== 'ready') return
-    if (financesFile.data.vaults !== undefined) {
-      vaultMigratedRef.current = true
+    vaultMigratedRef.current = true
+
+    const noPersonalTx = financesFile.data.transactions.length === 0
+    const noStatsTx = gamification.state.gemTransactions.length === 0
+
+    if (noPersonalTx && noStatsTx) {
+      const targetAmount = gamification.state.profile.interrailGoal || 850
+      const existingVaults = financesFile.data.vaults
+      const interrailVault = existingVaults?.find((v) => v.id === 'vault-interrail')
+      const hasLegacyPersonalSeed =
+        financesFile.data.openingBalance === 65 && interrailVault?.savedAmount === 65
+      const hasLegacyStatsSeed =
+        gamification.state.profile.interrailVault === 65 &&
+        gamification.state.profile.freeBalance === 0
+
+      if (existingVaults === undefined || hasLegacyPersonalSeed) {
+        skipNextPersonalToStatsSyncRef.current = true
+        financesFile.update((prev) => ({
+          ...prev,
+          openingBalance: 0,
+          vaults:
+            prev.vaults !== undefined && prev.vaults.length > 0
+              ? prev.vaults.map((v) =>
+                  v.id === 'vault-interrail' ? { ...v, savedAmount: 0 } : v,
+                )
+              : [
+                  {
+                    id: 'vault-interrail',
+                    name: 'Interrail',
+                    accentColor: '#A78BFA',
+                    targetAmount,
+                    savedAmount: 0,
+                    isPrimary: true,
+                    createdAt: todayISO(),
+                  },
+                ],
+          activeVaultId: prev.activeVaultId ?? 'vault-interrail',
+        }))
+      }
+
+      if (hasLegacyStatsSeed) {
+        void gamification.syncFinancialBalances({ freeBalance: 0, interrailVault: 0 })
+      }
       return
     }
-    vaultMigratedRef.current = true
-    const targetAmount = gamification.state.profile.interrailGoal || 850
-    const savedAmount = Math.max(0, gamification.state.profile.interrailVault ?? 65)
+
+    if (financesFile.data.vaults === undefined) {
+      const targetAmount = gamification.state.profile.interrailGoal || 850
+      const savedAmount = Math.max(0, gamification.state.profile.interrailVault ?? 0)
+      const txNet = financesFile.data.transactions.reduce(
+        (acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount),
+        0,
+      )
+      const targetTotal = Math.max(
+        savedAmount,
+        (gamification.state.profile.freeBalance ?? 0) + savedAmount,
+      )
+      const openingBalance = Number((targetTotal - txNet).toFixed(2))
+      skipNextPersonalToStatsSyncRef.current = true
+      financesFile.update((prev) => {
+        if (prev.vaults !== undefined) return prev
+        return {
+          ...prev,
+          openingBalance,
+          vaults: [
+            {
+              id: 'vault-interrail',
+              name: 'Interrail',
+              accentColor: '#A78BFA',
+              targetAmount,
+              savedAmount,
+              isPrimary: true,
+              createdAt: todayISO(),
+            },
+          ],
+          activeVaultId: 'vault-interrail',
+        }
+      })
+    }
+  }, [
+    financesFile.status,
+    financesFile.data.vaults,
+    financesFile.data.openingBalance,
+    financesFile.data.transactions,
+    financesFile.update,
+    gamification.status,
+    gamification.state.gemTransactions.length,
+    gamification.state.profile.interrailGoal,
+    gamification.state.profile.interrailVault,
+    gamification.state.profile.freeBalance,
+    gamification.syncFinancialBalances,
+  ])
+
+  // Personal → Stats bidirectional sync
+  useEffect(() => {
+    if (!vaultMigratedRef.current) return
+    if (financesFile.status !== 'ready' || gamification.status !== 'ready') return
+    if (skipNextPersonalToStatsSyncRef.current) {
+      skipNextPersonalToStatsSyncRef.current = false
+      return
+    }
+
+    const opening = financesFile.data.openingBalance ?? 0
     const txNet = financesFile.data.transactions.reduce(
       (acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount),
       0,
     )
-    const targetTotal = Math.max(
-      savedAmount,
-      (gamification.state.profile.freeBalance ?? 0) + savedAmount,
-    )
-    const openingBalance = Number((targetTotal - txNet).toFixed(2))
-    financesFile.update((prev) => {
-      if (prev.vaults !== undefined) return prev
-      return {
-        ...prev,
-        openingBalance,
-        vaults: [
-          {
-            id: 'vault-interrail',
-            name: 'Interrail',
-            accentColor: '#A78BFA',
-            targetAmount,
-            savedAmount,
-            isPrimary: true,
-            createdAt: todayISO(),
-          },
-        ],
-        activeVaultId: 'vault-interrail',
-      }
-    })
+    const totalBalance = Number((opening + txNet).toFixed(2))
+    const vaults = financesFile.data.vaults ?? []
+    const totalReserved = vaults.reduce((acc, v) => acc + Math.max(0, v.savedAmount), 0)
+    const toSpend = Number(Math.max(0, totalBalance - totalReserved).toFixed(2))
+    const targetVault =
+      vaults.find((v) => v.name.toLowerCase() === 'interrail') ??
+      vaults.find((v) => v.isPrimary) ??
+      vaults[0]
+    const savedVault = Number(Math.max(0, targetVault?.savedAmount ?? 0).toFixed(2))
+    const goalVault = targetVault?.targetAmount
+
+    const profileFree = gamification.state.profile.freeBalance ?? 0
+    const profileVault = gamification.state.profile.interrailVault ?? 0
+    const profileGoal = gamification.state.profile.interrailGoal ?? 850
+
+    const freeChanged = Math.abs(toSpend - profileFree) >= 0.01
+    const vaultChanged = Math.abs(savedVault - profileVault) >= 0.01
+    const goalChanged = goalVault !== undefined && Math.abs(goalVault - profileGoal) >= 0.01
+
+    if (freeChanged || vaultChanged || goalChanged) {
+      void gamification.syncFinancialBalances({
+        freeBalance: toSpend,
+        interrailVault: savedVault,
+        ...(goalVault !== undefined ? { interrailGoal: goalVault } : {}),
+      })
+    }
   }, [
     financesFile.status,
-    financesFile.data.vaults,
+    financesFile.data.openingBalance,
     financesFile.data.transactions,
-    financesFile.update,
+    financesFile.data.vaults,
     gamification.status,
-    gamification.state.profile.interrailGoal,
-    gamification.state.profile.interrailVault,
     gamification.state.profile.freeBalance,
+    gamification.state.profile.interrailVault,
+    gamification.state.profile.interrailGoal,
+    gamification.syncFinancialBalances,
   ])
+
+  const handleGemLoggedFromStats = useCallback(
+    (tx: GemTransaction): void => {
+      skipNextPersonalToStatsSyncRef.current = true
+      const mappedTx: Transaction = {
+        id: uid(),
+        label: tx.note.trim() || tx.category,
+        amount: Math.abs(tx.amount),
+        type: tx.amount >= 0 ? 'income' : 'expense',
+        date: tx.date || todayISO(),
+      }
+      financesFile.update((prev) => {
+        let nextVaults = prev.vaults
+        if (tx.toVault > 0 && prev.vaults && prev.vaults.length > 0) {
+          const targetIdx = (() => {
+            const byName = prev.vaults.findIndex(
+              (v) => v.name.toLowerCase() === 'interrail',
+            )
+            if (byName >= 0) return byName
+            const byPrimary = prev.vaults.findIndex((v) => v.isPrimary)
+            return byPrimary >= 0 ? byPrimary : 0
+          })()
+          nextVaults = prev.vaults.map((v, idx) =>
+            idx === targetIdx
+              ? { ...v, savedAmount: Number((v.savedAmount + tx.toVault).toFixed(2)) }
+              : v,
+          )
+        }
+        return {
+          ...prev,
+          transactions: [...prev.transactions, mappedTx],
+          ...(nextVaults !== undefined ? { vaults: nextVaults } : {}),
+        }
+      })
+    },
+    [financesFile.update],
+  )
 
   const financesSummary = useMemo(() => {
     let income = 0
@@ -1779,6 +1916,7 @@ function DesignLabInner({
           onExamCreated={handleExamCreatedFromStats}
           onExamUpdated={handleExamUpdatedFromStats}
           onExamDeleted={handleExamDeletedFromStats}
+          onGemLogged={handleGemLoggedFromStats}
           vacations={calendarFile.data.vacations ?? []}
         />
       )
@@ -2214,6 +2352,10 @@ function DesignLabInner({
           onSignOut={() => void getSupabaseClient()?.auth.signOut()}
           clockStr={`${clockStr} · ${dateShortStr}`}
           onCollapsedChange={setSidebarCollapsed}
+          gamification={gamification}
+          onStatsRouted={(msg, tab) =>
+            showSyncToast(msg, 'Stats →', () => openStatsSubView(tab))
+          }
         />
 
         <main className="dlab-main">

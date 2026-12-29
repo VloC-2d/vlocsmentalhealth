@@ -16,7 +16,7 @@ export function createInitialProfile(nowIso = new Date().toISOString()): RpgProf
     isDebtor: false,
     freeBalance: 0,
     freeCap: 20,
-    interrailVault: 65,
+    interrailVault: 0,
     interrailGoal: 850,
     interrailTargetDate: '2027-07-01',
     physicalBattery: 85,

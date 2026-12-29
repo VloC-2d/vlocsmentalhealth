@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 export type SessionTimerPreset = '15m' | '25m' | '30m' | '45m' | 'stopwatch'
+export type SessionTimerMode = 'free' | 'ioai' | 'academic'
 
 export const SESSION_TIMER_PRESETS: ReadonlyArray<{
   id: SessionTimerPreset
@@ -80,6 +81,9 @@ function getBasePresetSeconds(preset: SessionTimerPreset): number | null {
 
 export interface SessionTimerState {
   preset: SessionTimerPreset
+  sessionMode: SessionTimerMode
+  targetExamId: string
+  loggedMinutes: number
   running: boolean
   completed: boolean
   targetSeconds: number | null
@@ -88,6 +92,9 @@ export interface SessionTimerState {
   displaySeconds: number
   formattedClock: string
   selectPreset: (preset: SessionTimerPreset) => void
+  setSessionMode: (mode: SessionTimerMode) => void
+  setTargetExamId: (examId: string) => void
+  markLoggedMinutes: (mins: number) => void
   toggle: () => void
   reset: () => void
   addSeconds: (deltaSec: number) => void
@@ -126,6 +133,9 @@ const GlobalTimerContext = createContext<GlobalTimerContextValue | null>(null)
 export function GlobalTimerProvider({ children }: { children: ReactNode }) {
   // ── Session / Focus Timer (wall-clock anchored) ───────────────────────────────────────────
   const [preset, setPreset] = useState<SessionTimerPreset>('25m')
+  const [sessionMode, setSessionMode] = useState<SessionTimerMode>('free')
+  const [targetExamId, setTargetExamId] = useState<string>('')
+  const [loggedMinutes, setLoggedMinutes] = useState<number>(0)
   const [sessionRunning, setSessionRunning] = useState(false)
   const [sessionCompleted, setSessionCompleted] = useState(false)
   const [accumulatedMs, setAccumulatedMs] = useState(0)
@@ -207,6 +217,11 @@ export function GlobalTimerProvider({ children }: { children: ReactNode }) {
     setAccumulatedMs(0)
     setStartedAtMs(null)
     setExtraTargetSec(0)
+    setLoggedMinutes(0)
+  }, [])
+
+  const markLoggedMinutes = useCallback((mins: number): void => {
+    setLoggedMinutes((prev) => Math.max(prev, Math.max(0, Math.floor(mins))))
   }, [])
 
   const toggle = useCallback((): void => {
@@ -224,6 +239,7 @@ export function GlobalTimerProvider({ children }: { children: ReactNode }) {
       setAccumulatedMs(0)
       setExtraTargetSec(0)
       setSessionCompleted(false)
+      setLoggedMinutes(0)
     }
     setStartedAtMs(nowMs)
     setTickNowMs(nowMs)
@@ -237,6 +253,7 @@ export function GlobalTimerProvider({ children }: { children: ReactNode }) {
     setAccumulatedMs(0)
     setStartedAtMs(null)
     setExtraTargetSec(0)
+    setLoggedMinutes(0)
   }, [])
 
   const addSeconds = useCallback(
@@ -385,6 +402,9 @@ export function GlobalTimerProvider({ children }: { children: ReactNode }) {
     () => ({
       sessionTimer: {
         preset,
+        sessionMode,
+        targetExamId,
+        loggedMinutes,
         running: sessionRunning,
         completed: sessionCompleted,
         targetSeconds,
@@ -393,6 +413,9 @@ export function GlobalTimerProvider({ children }: { children: ReactNode }) {
         displaySeconds,
         formattedClock,
         selectPreset,
+        setSessionMode,
+        setTargetExamId,
+        markLoggedMinutes,
         toggle,
         reset,
         addSeconds,
@@ -414,12 +437,16 @@ export function GlobalTimerProvider({ children }: { children: ReactNode }) {
       elapsedSeconds,
       formattedClock,
       gymRestActive,
+      loggedMinutes,
+      markLoggedMinutes,
       preset,
       reset,
       selectPreset,
       sessionCompleted,
+      sessionMode,
       sessionRunning,
       startRest,
+      targetExamId,
       targetSeconds,
       toggle,
       toggleRest,

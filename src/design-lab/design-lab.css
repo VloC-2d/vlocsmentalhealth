@@ -6325,6 +6325,83 @@ button.dlab-streak-cell.is-scheduled:hover {
   color: var(--color-danger);
 }
 
+.dlab-timer-route {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dlab-timer-mode-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+}
+
+.dlab-timer-mode-btn {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--dlab-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.dlab-timer-mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.dlab-timer-mode-btn.is-active {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.dlab-timer-route__hint {
+  margin: 0;
+  font-family: var(--dlab-sans);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.dlab-timer-route__select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--dlab-sans);
+  font-size: 11.5px;
+}
+
+.dlab-timer-route__select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.dlab-timer-route__log {
+  width: 100%;
+  height: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlab-timer-route__log.is-highlight {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .dlab-timer-rest {
   display: flex;
   flex-direction: column;

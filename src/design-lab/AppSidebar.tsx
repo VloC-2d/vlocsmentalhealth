@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { UseGamificationReturn } from '../gamification/useGamification'
 import { useTheme } from '../lib/ThemeContext'
 import { TopbarTimerWidget } from './TopbarTimerWidget'
 
@@ -179,6 +180,8 @@ export interface AppSidebarProps {
   onSignOut?: () => void
   clockStr?: string
   onCollapsedChange?: (collapsed: boolean) => void
+  gamification?: UseGamificationReturn
+  onStatsRouted?: (message: string, targetTab: 'ioai' | 'academic') => void
 }
 
 export function AppSidebar({
@@ -188,6 +191,8 @@ export function AppSidebar({
   onSignOut,
   clockStr,
   onCollapsedChange,
+  gamification,
+  onStatsRouted,
 }: AppSidebarProps) {
   const { theme, toggleTheme } = useTheme()
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed())
@@ -317,7 +322,12 @@ export function AppSidebar({
           )}
 
           <div className="dlab-sidebar__timer-slot">
-            <TopbarTimerWidget placement="sidebar" compact={collapsed} />
+            <TopbarTimerWidget
+              placement="sidebar"
+              compact={collapsed}
+              gamification={gamification}
+              onStatsRouted={onStatsRouted}
+            />
           </div>
 
           <button
@@ -367,7 +377,12 @@ export function AppSidebar({
         })}
 
         <div className="dlab-mobile-bar__timer">
-          <TopbarTimerWidget placement="mobile" compact />
+          <TopbarTimerWidget
+            placement="mobile"
+            compact
+            gamification={gamification}
+            onStatsRouted={onStatsRouted}
+          />
         </div>
 
         <button

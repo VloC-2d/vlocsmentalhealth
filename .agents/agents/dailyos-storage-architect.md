@@ -20,7 +20,7 @@ Diseñar y mantener las dos capas sincronizadas de persistencia real de DailyOS:
 2. **Local (Mac Dev/Preview)**: puente filesystem `server/fsBridge.ts` y semillas limpias `server/seed.ts` / `src/lib/defaultSeed.ts` leyendo/escribiendo archivos reales en `/Users/angeld/DailyOS-Data/` (`DAILYOS_DATA_DIR`), además del exportador estático `scripts/sync-learning.mjs` (`npm run sync:learning` -> `public/learning/`).
 
 ## Reglas Innegociables
-1. **Cero `localStorage` / `sessionStorage`**: todo estado de usuario (Planning, Personal, Practice, Study PAU/Dihedral, Learning progress y RPG `Stats`) debe persistir en Supabase y/o `/Users/angeld/DailyOS-Data/`.
+1. **Cero `localStorage` / `sessionStorage` para estado de negocio**: todo estado de usuario (Dashboard, Planning, Personal, Practice, Study PAU/Dihedral/Notes/Electronics, Learning progress y RPG `Stats`) debe persistir en Supabase y/o `/Users/angeld/DailyOS-Data/`. *Excepción UI estricta (`docs/specs/04-global-redesign.md`)*: `dailyos_theme` y `dailyos_sidebar_collapsed`.
 2. **Seguridad Cloud & Local**:
    - En `supabase/`: todas las tablas de usuario deben tener **RLS habilitado** (`auth.uid() = user_id`) y grants estrictos (`authenticated, service_role`, nunca `anon` sobre datos privados).
    - En `api/gamification/`: validar siempre token Bearer / firma de usuario y jamás exponer `SUPABASE_SERVICE_ROLE_KEY` en `src/`.
@@ -28,7 +28,7 @@ Diseñar y mantener las dos capas sincronizadas de persistencia real de DailyOS:
 3. **Respetar `AGENTS.md`, `PROJECT_CONTEXT.md` y `LESSON_FORMAT.md`**:
    - Pre-rellenar únicamente el horario semanal (`schedule.json`) y semillas estructurales necesarias (`server/seed.ts`), sin inventar datos personales ficticios.
    - Mantener compatibilidad con carga dinámica de `/Users/angeld/DailyOS-Data/learning/CURRICULUM.md`, `lessons/<ID>-<slug>/` y `npm run sync:learning` -> `public/learning/`, sin sobrescribir archivos del Agente de Preparación IOAI externo (`IOAI_PLAN.md`, `CURRICULUM.md`, `lessons/`).
-   - Respetar las reglas de negocio de `Stats` (`AGENTS.md §5`: cero pérdida punitiva de XP/nivel, descanso `0 cr`, cuota base `180 cr` con `15%` rollover, exámenes `100%` frozen collateral, Interrail `850 €` / `freeCap 20 €`, Mental Agility cap `+15 cr/día`).
+   - Respetar las reglas de negocio de `Stats` (`AGENTS.md §5`: cero pérdida punitiva de XP/nivel, descanso `0 cr`, cuota base `180 cr` con reducción del 50% en semanas completas de vacaciones y `15%` rollover, exámenes `100%` frozen collateral, sincronización financiera bidireccional desde **`0 €`**, Interrail `850 €` / `freeCap 20 €`, Mental Agility cap `+15 cr/día` con ajedrez solo telemetría Chess.com/Lichess).
 4. **Idioma y Gate**: código, tipos, SQL, endpoints y comentarios técnicos en **inglés**. Verificar `npm run typecheck` y `npm run build` (`exit 0`). Reporte al Agente Maestro en **español**.
 
 ## Alcance de Archivos Habitual

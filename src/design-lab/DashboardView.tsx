@@ -303,8 +303,13 @@ export function DashboardView({
     gamification.state
 
   // ── Stage A: Right Now Focus Computation ─────────────────────────────
+  const activeVacation = useMemo(
+    () => findActiveVacationForDate(today, calendarFile.data.vacations),
+    [today, calendarFile.data.vacations],
+  )
+
   const todayClassSlots = useMemo(() => {
-    if (todayWeekday > 4) return []
+    if (activeVacation || todayWeekday > 4) return []
     return scheduleFile.data.slots
       .map((slot, idx) => {
         const subjectName = slot.label ?? scheduleFile.data.grid[idx]?.[todayWeekday] ?? null
@@ -319,7 +324,7 @@ export function DashboardView({
         }
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
-  }, [scheduleFile.data, todayWeekday])
+  }, [activeVacation, scheduleFile.data, todayWeekday])
 
   const activeClassSlot = useMemo(
     () => todayClassSlots.find((s) => nowMinutes >= s.startMin && nowMinutes < s.endMin) ?? null,
@@ -362,26 +367,8 @@ export function DashboardView({
     [upcomingEvents7d],
   )
 
-  const activeVacation = useMemo(
-    () => findActiveVacationForDate(today, calendarFile.data.vacations),
-    [today, calendarFile.data.vacations],
-  )
-
   const rightNow = useMemo(() => {
-    if (activeVacation) {
-      const primary = todayOpenTasks[0]
-      return {
-        kicker: 'Vacation',
-        title: `Vacation · ${activeVacation.name}`,
-        next: primary
-          ? primary.title
-          : nextLesson
-            ? `${nextLesson.id} · ${nextLesson.title}`
-            : 'Rest, personal projects, or light review',
-        target: primary ? ('planning' as const) : ('personal' as const),
-      }
-    }
-    if (activeClassSlot) {
+    if (!activeVacation && activeClassSlot) {
       const nextSlot = upcomingClassSlots.find((s) => s.startMin > activeClassSlot.startMin)
       const nextTask = todayOpenTasks[0]
       return {
@@ -400,7 +387,7 @@ export function DashboardView({
     if (todayOpenTasks[0]) {
       const primary = todayOpenTasks[0]
       const secondary = todayOpenTasks[1]
-      const nextSlot = upcomingClassSlots[0]
+      const nextSlot = activeVacation ? undefined : upcomingClassSlots[0]
       return {
         kicker: 'Up next',
         title: primary.time ? `${primary.title} · ${primary.time}` : primary.title,
@@ -424,11 +411,12 @@ export function DashboardView({
       }
     }
     if (nextLesson) {
+      const nextSlot = activeVacation ? undefined : upcomingClassSlots[0]
       return {
         kicker: 'IOAI track',
         title: `${nextLesson.id} · ${nextLesson.title}`,
-        next: upcomingClassSlots[0]
-          ? `${upcomingClassSlots[0].subjectName} at ${upcomingClassSlots[0].start}`
+        next: nextSlot
+          ? `${nextSlot.subjectName} at ${nextSlot.start}`
           : 'Stay consistent',
         target: 'study' as const,
       }
@@ -492,8 +480,9 @@ export function DashboardView({
       const hasExam = dayEvents.some((ev) => ev.kind === 'exam')
       const hasEvent = dayEvents.length > 0
       const hasTask = dayTasks.length > 0
+      const dayVacation = findActiveVacationForDate(iso, calendarFile.data.vacations)
       const slots =
-        idx <= 4
+        !dayVacation && idx <= 4
           ? scheduleFile.data.slots
               .map((slot, sIdx) => {
                 const name = slot.label ?? scheduleFile.data.grid[sIdx]?.[idx] ?? null
@@ -510,12 +499,13 @@ export function DashboardView({
         hasExam,
         hasEvent,
         hasTask,
+        vacation: dayVacation,
         tasks: dayTasks,
         events: dayEvents,
         slots,
       }
     })
-  }, [today, tasksFile.data.tasks, calendarFile.data.events, scheduleFile.data])
+  }, [today, tasksFile.data.tasks, calendarFile.data.events, calendarFile.data.vacations, scheduleFile.data])
 
   const selectedWeekDayData = useMemo(
     () => isoWeekDays.find((d) => d.iso === selectedWeekIso) ?? isoWeekDays[0] ?? null,
@@ -930,7 +920,12 @@ export function DashboardView({
 
         <div className="dash-now" aria-label="Right now focus">
           <div className="dash-now__meta">
-            <span className="dash-now__kicker">{rightNow.kicker}</span>
+            <div className="dash-now__kicker-row">
+              <span className="dash-now__kicker">{rightNow.kicker}</span>
+              {activeVacation && (
+                <span className="dash-now__vac-pill">{`Vacation · ${activeVacation.name}`}</span>
+              )}
+            </div>
             <p className="dash-now__title">{rightNow.title}</p>
             <p className="dash-now__next">{`Next: ${rightNow.next}`}</p>
           </div>
@@ -1038,7 +1033,8 @@ export function DashboardView({
                     className="dos-tab-indicator dos-tab-indicator--pill"
                     aria-hidden="true"
                     style={{
-                      transform: `translate3d(${agendaGlide.x}px, 0, 0) scaleX(${agendaGlide.width})`,
+                      transform: `translate3d(${agendaGlide.x}px, 0, 0)`,
+                      width: `${agendaGlide.width}px`,
                       opacity: agendaGlide.ready ? 1 : 0,
                     }}
                   />
@@ -1232,6 +1228,13 @@ export function DashboardView({
                 <SmoothCollapse open={Boolean(selectedWeekDayData)}>
                   {selectedWeekDayData && (
                     <div className="dash-week-detail dash-agenda-list">
+                      {selectedWeekDayData.vacation && (
+                        <div className="dash-agenda-row">
+                          <span className="dash-now__vac-pill">
+                            {`Vacation · ${selectedWeekDayData.vacation.name}`}
+                          </span>
+                        </div>
+                      )}
                       {selectedWeekDayData.slots.map((slot) => (
                         <div key={slot.id} className="dash-agenda-row">
                           <span

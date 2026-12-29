@@ -3319,6 +3319,47 @@ export function useGamification() {
     [commitState],
   )
 
+  const syncFinancialBalances = useCallback(
+    async (input: {
+      freeBalance: number
+      interrailVault: number
+      interrailGoal?: number
+    }): Promise<void> => {
+      const current = stateRef.current
+      const nextFree = round2(Math.max(0, input.freeBalance))
+      const nextVault = round2(Math.max(0, input.interrailVault))
+      const nextGoal =
+        input.interrailGoal !== undefined
+          ? round2(Math.max(0, input.interrailGoal))
+          : undefined
+
+      if (
+        Math.abs(nextFree - current.profile.freeBalance) < 0.01 &&
+        Math.abs(nextVault - current.profile.interrailVault) < 0.01 &&
+        (nextGoal === undefined || Math.abs(nextGoal - current.profile.interrailGoal) < 0.01)
+      ) {
+        return
+      }
+
+      const nowIso = new Date().toISOString()
+      const nextProfile: RpgProfile = {
+        ...current.profile,
+        freeBalance: nextFree,
+        interrailVault: nextVault,
+        ...(nextGoal !== undefined ? { interrailGoal: nextGoal } : {}),
+        updatedAt: nowIso,
+      }
+
+      const nextState: GamificationState = {
+        ...current,
+        profile: nextProfile,
+      }
+
+      await commitState(nextState, { profile: nextProfile })
+    },
+    [commitState],
+  )
+
   const derived = useMemo(() => {
     const now = new Date()
     const discipline14d = calculateDiscipline14d(state.checkins, state.ledger, now)
@@ -3397,6 +3438,7 @@ export function useGamification() {
     deleteShopReward,
     purchaseShopReward,
     acknowledgeRank,
+    syncFinancialBalances,
     refresh: load,
   }
 }

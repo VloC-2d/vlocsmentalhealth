@@ -20,7 +20,7 @@ create table if not exists public.rpg_profiles (
   is_debtor boolean not null default false,
   free_balance numeric(10, 2) not null default 0,
   free_cap numeric(10, 2) not null default 20,
-  interrail_vault numeric(10, 2) not null default 65,
+  interrail_vault numeric(10, 2) not null default 0,
   interrail_goal numeric(10, 2) not null default 850,
   interrail_target_date date not null default '2027-07-01',
   physical_battery integer not null default 85,

@@ -682,7 +682,14 @@ export function PlanningView({
           const hasContent = dayEvents.length > 0 || dayTasks.length > 0 || Boolean(dayVacation)
 
           return (
-            <div key={iso} className={`pl-day-group${isToday ? ' is-today' : ''}${dayVacation ? ' is-vacation' : ''}`}>
+            <div
+              key={iso}
+              className={`pl-day-group${isToday ? ' is-today' : ''}${dayVacation ? ' is-vacation' : ''}`}
+              onDoubleClick={(e) => {
+                if ((e.target as HTMLElement).closest('button, input, select, textarea, a')) return
+                openNewTaskModal(iso)
+              }}
+            >
               <div className="pl-day-group__label">
                 <span className="pl-day-group__wd">
                   {isToday ? 'Today' : WEEKDAY_LONG_FMT.format(d)}
@@ -843,7 +850,8 @@ export function PlanningView({
             className="dos-tab-indicator dos-tab-indicator--pill"
             aria-hidden="true"
             style={{
-              transform: `translate3d(${viewGlide.x}px, 0, 0) scaleX(${viewGlide.width})`,
+              transform: `translate3d(${viewGlide.x}px, 0, 0)`,
+              width: `${viewGlide.width}px`,
               opacity: viewGlide.ready ? 1 : 0,
             }}
           />

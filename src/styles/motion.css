@@ -278,7 +278,6 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 1px;
   pointer-events: none;
   transform-origin: left center;
   transition: transform 200ms ease-in-out, opacity 150ms ease;
@@ -288,6 +287,7 @@
 .dos-tab-indicator--underline {
   top: auto;
   bottom: 0;
+  width: 1px;
   height: 2px;
   background: var(--accent);
   border-radius: 2px;
@@ -296,11 +296,14 @@
 .dos-tab-indicator--pill {
   top: 3px;
   bottom: 3px;
+  width: 0;
   background: var(--bg-surface);
   border-radius: 999px;
   box-shadow: var(--shadow-card);
   border: 1px solid var(--border-subtle);
   z-index: 0;
+  transition: transform 200ms ease-in-out, width 200ms ease-in-out, opacity 150ms ease;
+  will-change: transform, width;
 }
 
 /* HoldToConfirmButton */

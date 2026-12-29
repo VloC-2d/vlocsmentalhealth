@@ -14,22 +14,21 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
   - **Website UI, code, SQL, documentation & learning content**: 100% English.
   - **Chat / collaboration with Angel**: Spanish.
 - **Core Workspace Architecture** (`src/design-lab/DesignLab.tsx` + `src/gamification/`):
-  - **`Home`**: Bento overview with customizable banner (`~/DailyOS-Data/assets/banner.*` / Supabase), Today's Focus, active IOAI study card, quick habits, and live system telemetry.
-  - **`Study` Hub**:
-    - **IOAI Track (`LessonReaderView.tsx`)**: Dynamic 10-track / 81-lesson reader powered by `CURRICULUM.md`, KaTeX, declarative `visuals.json`, Colab `.ipynb` downloads, *reveal-after-attempt* solutions, Mastery Check, 3-sentence reflection, and spaced review. Static assets sync to `public/learning/` via `npm run sync:learning`.
-    - **Class (`StudyHubViews.tsx`)**: Subject notes (`personal/subject-notes.json`) across all 8 2º Bachillerato subjects.
-    - **PAU Exercises (`PauExercisesPanel.tsx`)**: Common KaTeX-rendered PAU exercise engine across all 8 subjects (`study/pau-exercises.json`) with JSON import/creation, collapsed rubric/solution, timer, idempotent frozen credit sync to `Stats → ACADEMIC`, and `Open in Lab` handoff.
-    - **Physics Lab (`PhysicsLabView.tsx`)**: Phase 1 interactive 60fps HiDPI Canvas simulations for Blocks 1 & 2 (Orbits/3-Body, Electric Fields, Lorentz/Velocity Selector, Laplace, Biot-Savart, Faraday).
-    - **Dihedral Lab (`DihedralLabView.tsx`)**: Technical Drawing II 2D CAD Sheet (9 tools + analytical snap) synchronized live with a Three.js 3D viewer (`PV`/`PH`/`LT`, `study/dihedral-scenes.json`).
-  - **`Planning`**:
-    - `TaskBoard` (`TODAY` / `OVERDUE` / `WEEK` / `ALL`, subject/priority filters, inline editing, subtasks, `+Xf cr` badges) + switchable `WEEK` / `MONTH` Calendar (`WeeklyTimeline.tsx`) with 2º Bachillerato `Timetable` (`schedule.json`), automatic exam slotting (`findScheduleSlotForExam`), and bidirectional synchronization with `Stats → ACADEMIC`.
-  - **`Personal`**:
-    - `Notes`, `Habits`, `Finances`, `Workouts`, and `Projects` (`ProjectsBentoView.tsx`, persisted in `personal/projects.json`).
-  - **`Practice`** (4 live tabs):
-    - `Typing Lab` (`practice/typing.json`, `>= 96%` accuracy grants `+5 cr/day`), `Zetamac` Zen mode (`ZetamacPractice.tsx`, `>= 60s` sprint grants `+5 cr/day`), `Timed Practice` (`TimedPracticeView.tsx` for IOAI/Algorithms + 2º Bach exam routing), and `Whiteboard Lab` (`WhiteboardLab.tsx` with Isometric, Dihedral `LT`/`PV`/`PH`, Inclined Plane `30°`, Cartesian axes, and Vector/Compass tools). External `Chess.com` / `Lichess` telemetry continues to sync in `Stats → MENTAL AGILITY`.
-  - **`Stats`** (`src/gamification/` — Phases 1–4 + **`A1 — MONOLITH`** & **`2 — HOLO WIREFRAME`**):
-    - 3-band Bento HUD (`SystemHub.tsx`), 6-axis Player Hexagon (`HudVisuals.tsx`), `ENERGY & QUOTA` (`180 cr` base weekly quota), `NEXT QUEST` synced from `Planning`, `SOCIAL MEDIA LEAKS (iOS)`, `14-DAY PERFORMANCE TREND`, `INTERRAIL CAMPAIGN` (`850 €` vault + `20 €` free cap), `QuickCheckinModal` with `AnatomicalScannerSvg`, `ShopModal`, `EventStatusModal`, and dedicated sub-panels (`AcademicPanel`, `LiveGymLogger`, `ClubAndHomePanel`, `GamSkillTree`, `IoaiPanel`, `LibraryPanel`, `MentalAgilityPanel`).
-  - **Persistent Global Topbar Timer (`GlobalTimerContext` + `TopbarTimerWidget`)**: Wall-clock anchored (`Date.now()` + `visibilitychange`) countdown/stopwatch timer always accessible in `.dlab-topbar__right`, unified across `Timed Practice` and `LiveGymLogger`.
+  - **`Dashboard`**: Full-height Hero (`hero-hands.jpg`), `Right Now` (with discrete sage Vacation pill, never hijacked by vacation), Agenda (hides only timetable slots on vacation), collapsible Global Sidebar, and Global Study Timer (`Free | IOAI | Study`).
+  - **`Planning`**: `List | Week | Month | Timeline`, sage/teal Vacations (amber only for exams), double-click task creation across Month/Week/Timeline, re-click nav reset, 2º Bachillerato `Timetable` (`schedule.json`), automatic exam slotting (`findScheduleSlotForExam`), and bidirectional sync with `Stats → Academic`.
+  - **`Study`**:
+    - `Overview`: 3 `.jpg` editorial cards + `Notes` strip.
+    - `Class`: Subject notes (`personal/subject-notes.json`) across all 8 2º Bachillerato subjects, `PAU Exercises` (`PauExercisesPanel.tsx`, `study/pau-exercises.json`, KaTeX + collapsed rubric/solution + idempotent frozen credit sync), **`Physics Lab`** (`PhysicsLabView.tsx`, 65/35 layout, 60fps HiDPI Canvas for Blocks 1 & 2), and **`Dihedral Studio`** (`DihedralLabView.tsx`, 2D CAD + synchronized Three.js 3D viewer, `study/dihedral-scenes.json`).
+    - `Olympiads`: IOAI 10-track / 81-lesson dynamic reader (`LessonReaderView.tsx` powered by `CURRICULUM.md`, KaTeX, declarative `visuals.json`, Colab `.ipynb` downloads, *reveal-after-attempt* solutions, Mastery Check, 3-sentence reflection, and spaced review; synced to `public/learning/` via `npm run sync:learning`) + custom Olympiad tracks.
+    - `Notes`: 3-state Notion-style vault (`Pending` / `Completed` / `Archived`, quick capture, brainstorming tags, subject sync).
+    - `Independent`: Electronics interactive course (*Theory → Bench* linear 3-World map, KaTeX theory with clickable glossary popover, live SVG current widgets, micro-challenges, `My Box` inventory).
+  - **`Practice`** (`2×2` Hub with 4 `.jpg` editorial cards):
+    - `Typing Lab` (`practice/typing.json`, `>= 96%` accuracy grants `+5 cr/day`), `Zetamac` Zen mode (`ZetamacPractice.tsx`, `>= 60s` sprint grants `+5 cr/day`), `Timed Practice` (`TimedPracticeView.tsx`), and `Whiteboard Lab` (`WhiteboardLab.tsx`). Chess is **telemetry-only** via `Chess.com` / `Lichess` (with automatic Lichess daily puzzle detection) synced in `Stats → Mental`.
+  - **`Personal`** (`2×2` Hub with 4 `.jpg` editorial cards):
+    - `Habits` (glow + today contrast fix), multi-vault `Finances` (`Overview | Vaults | Wishlist`, synced bidirectionally with `Stats` starting at **`0 €`**), `Workouts` (modals), and `Projects` (Linear facelift, `personal/projects.json`).
+  - **`Stats`** (`src/gamification/`):
+    - `6` clean underline tabs (`Overview`, `Physical`, `Academic`, `IOAI`, `Library`, `Mental`), `5` real stats (`Academic`, `GAM & Strength`, `IOAI`, `Mental Agility`, `Library`), weekly quota (`180 cr` base, **50% reduction on full vacation weeks**), bidirectional finances sync starting at **`0 €`** (`850 €` Interrail Vault target + `20 €` free cap), `QuickCheckinModal`, `ShopModal`, `EventStatusModal`, and dedicated sub-panels (`AcademicPanel`, `LiveGymLogger`, `ClubAndHomePanel`, `GamSkillTree`, `IoaiPanel`, `LibraryPanel`, `MentalAgilityPanel`).
+  - **Persistent Global Study Timer (`GlobalTimerContext` + `TopbarTimerWidget`)**: Wall-clock anchored (`Date.now()` + `visibilitychange`) countdown/stopwatch timer (`Free | IOAI | Study`), always accessible in the shell and unified across `Timed Practice` and `LiveGymLogger`.
 
 ---
 
@@ -51,7 +50,7 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
 - Everything—notes, tasks, habits, calendar, finances, workouts, projects, study progress, PAU exercises, dihedral scenes, and RPG gamification state—persists through real backend storage:
   - **Cloud (Vercel Production)**: **Supabase** (`AuthGate` authentication + Postgres RLS `auth.uid() = user_id` across `user_documents` and `rpg_*` tables) plus protected Vercel serverless endpoints in `api/gamification/`.
   - **Local (Mac Dev/Preview)**: `server/fsBridge.ts` reading/writing real files in `/Users/angeld/DailyOS-Data/` (`DAILYOS_DATA_DIR`), keeping app code (`WebProyect`) and personal data cleanly separated.
-- **Zero `localStorage` / `sessionStorage`**: Never trap user state or progress in browser storage.
+- **Zero `localStorage` / `sessionStorage` for Business State**: Never trap user data or progress in browser storage. *Narrow UI-only exception (`docs/specs/04-global-redesign.md`)*: `dailyos_theme` (`light` / `dark`) and `dailyos_sidebar_collapsed` only.
 
 ---
 
@@ -87,13 +86,15 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
 - **Frontend**: React 19 + TypeScript + Vite 8 + KaTeX + `three`.
 - **Cloud & API**: Vercel (`vercel.json`, `api/gamification/*.ts`) + Supabase (`@supabase/supabase-js`, `AuthGate.tsx`, `supabase/schema.sql`, `supabase/gamification.sql`).
 - **Local Persistence & Static Learning Sync**: `server/fsBridge.ts` (`DAILYOS_DATA_DIR=/Users/angeld/DailyOS-Data`) + `scripts/sync-learning.mjs` (`npm run sync:learning` -> `public/learning/`).
-- **Visual Baseline (Field-Guide Technical Minimalism — Tactical Violet over Obsidian)**:
-  - **Binding Specification**: All colors, structural borders, typography, progressive-disclosure patterns, and Anti-Slop rules are defined strictly in `/Users/angeld/WebProyect/DESIGN_SYSTEM.md`.
-  - **Primary Aesthetic Direction**: Obsidian & pure-black/deep-violet flat architectural surfaces (`--bg: #0a0c0b`, `--bg-panel: #0d100f`, `--bg-elev: #121614`, `--header-wash: #141022`, `--surface-violet-elev: #1a142d`) joined by `1px` structural hairlines (`--border: #1e1a2e`), `8px` corner registration ticks (`--border-strong: #2b2442`), **Tactical Violet** accents (`#a78bfa` / `#8b5cf6` / `#c4b5fd` / `#A855F7` / `#C084FC`), and crisp `2px`/`1px` geometry—with zero `box-shadow`, zero `drop-shadow`, and zero decorative gradients.
-  - **Stats HUD Aesthetic**: **`A1 — MONOLITH`** 3-band Bento Grid (clean serif header, zero numeric `01/`..`04/` prefixes, single global `.dlab-topbar` clock) paired with **`2 — HOLO WIREFRAME`** modals and `AnatomicalScannerSvg`.
-  - **Editorial & Learning Presentation**: Dual-tone headings (`#ecefed` / `#7d8681`), clean centered LaTeX math (KaTeX), Quiet Progressive Disclosure inline inputs, and left-bordered Tactical Violet theorem callouts.
-  - **Personal Touch**: Customizable Home banner loaded from `~/DailyOS-Data/assets/banner.*` (minimal fallback when absent) without cluttering the Study workspace.
-  - **Initial Data Seeding**: Pre-fill only the Weekly Timetable (`schedule.json`) and initial RPG catalog/exercises (`server/seed.ts`); leave personal user logs cleanly empty on first run.
+- **Visual Baseline (Dual Theme System — `Daylight Paper` & `Studio Mono`)**:
+  - **Binding Specification**: All colors, structural borders, typography, progressive-disclosure patterns, motion rules, and Anti-Slop checks are defined strictly in `/Users/angeld/WebProyect/DESIGN_SYSTEM.md` (codifying `docs/specs/04-global-redesign.md`).
+  - **Light Mode — `Daylight Paper` (default `07:00–20:59`)**: Warm paper canvas (`#F6F5F0`), elevated `#FFFFFF` cards (border `rgba(28,27,25,0.07)`, subtle shadow `0 1px 3px rgba(28,27,25,0.05)`), subtle surface `#EFECE6`, text `#1C1B19` / `#6B6860`, refined lavender accent `#7C5CFC`.
+  - **Dark Mode — `Studio Mono` (default `21:00–06:59`)**: Warm matte charcoal canvas (`#141413`, zero pure `#000000`), `#1D1D1B` cards (border `rgba(255,255,255,0.06)`), subtle surface `#262623`, text `#F2F0EB` / `#9A968E`, soft lavender accent `#A78BFA`.
+  - **Geometry & Typography**: `16px–20px` card radii, editorial serif (`Instrument Serif`) for page titles, clean sans (`Inter`) for body/buttons/tabs, `tabular-nums` strictly on numbers/clocks/grades, and progressive disclosure (forms/configs in modals, drawers, or popovers).
+  - **Stats HUD Aesthetic**: `6` clean underline tabs (`Overview`, `Physical`, `Academic`, `IOAI`, `Library`, `Mental`), clean serif header, zero `01/`–`04/` numeric prefixes, and no duplicate internal clock (global shell timer only).
+  - **Editorial & Learning Presentation**: Clean centered LaTeX math (KaTeX), left-bordered accent theorem callouts, and calm scannable reading flow.
+  - **Personal Touch**: Full-height editorial Hero (`hero-hands.jpg`) on `Dashboard` and `.jpg` editorial cards on `Study`, `Practice`, and `Personal` hubs.
+  - **Initial Data Seeding**: Pre-fill only the Weekly Timetable (`schedule.json`) and initial RPG catalog/exercises (`server/seed.ts`); leave personal user logs and finances cleanly at `0 €` on first run.
 
 ---
 
@@ -101,8 +102,8 @@ Previously, Angel's daily workflow was fragmented across separate tools (Notion 
 
 - [x] **Phase 1 — App Shell, Local FS Bridge & Core Workspace Pillars**: Unified `DesignLab.tsx` platform with `Home`, `Planning` (`TaskBoard`, `WeeklyTimeline`, `Timetable`), `Personal` (`Notes`, `Habits`, `Finances`, `Workouts`, `Projects`), and `server/fsBridge.ts` backed by `/Users/angeld/DailyOS-Data/`.
 - [x] **Phase 2 — Cloud Persistence (`Supabase` + `Vercel`) & IOAI Monochrome Reader**: `AuthGate`, Postgres RLS (`supabase/schema.sql`), `npm run sync:learning` (`public/learning/`), KaTeX, 7 declarative `visuals.json` renderers, Colab `.ipynb` download, *reveal-after-attempt*, Mastery Check, 3-sentence reflection, and 1/3/7/14-day spaced review (`B1`, `A1`, `B2` live).
-- [x] **Phase 3 — `Stats` RPG Gamification (Phases 1–4) & `A1 — MONOLITH` Redesign**: Core quota/wallet/check-ins, Physical Gym/Club/GAM tree, Academic weighted categories + exam collateral sync, IOAI deliverables, Library synthesis, Mental Agility (`15 cr/day` cap), and `A1 — MONOLITH` + `2 — HOLO WIREFRAME` HUD.
-- [x] **Phase 4 — Global Timer, `Practice` Reformulation & `Study` Interactive Labs (`Specs 00–03`)**: Persistent `GlobalTimerContext` + `TopbarTimerWidget`, `Zetamac` Zen, `Timed Practice`, `Whiteboard Lab`, `PAU Exercises` (all 8 subjects), `Physics Lab` (Phase 1 Blocks 1 & 2), and `Dihedral Lab` (2D CAD + Three.js 3D viewer), alongside `Chess.com` / `Lichess` telemetry in `Stats`.
+- [x] **Phase 3 — `Stats` RPG Gamification (Phases 1–4)**: Core quota/wallet/check-ins, Physical Gym/Club/GAM tree, Academic weighted categories + exam collateral sync, IOAI deliverables, Library synthesis, and Mental Agility (`15 cr/day` cap).
+- [x] **Phase 4 — Global Redesign (`Specs 04–06`), Interactive Labs & Bidirectional Finances**: Dual theme system (`Daylight Paper` `#F6F5F0` + `Studio Mono` `#141413`), collapsible Global Sidebar + Global Study Timer (`Free | IOAI | Study`), `Planning` (`List | Week | Month | Timeline` + Vacations), `Study` (`Overview`, `Class` PAU + `Physics Lab` 65/35 + `Dihedral Studio` 3D, `Olympiads`, 3-state `Notes`, `Independent` Electronics course), `Practice` `2×2` Hub (Chess telemetry-only via Chess.com/Lichess), `Personal` `2×2` Hub (`Habits`, multi-vault `Finances` starting at `0 €`, `Workouts`, `Projects`), and `Stats` 6-tab redesign with 50% vacation-week quota reduction.
 - [ ] **Ongoing — Spec-First Feature Delivery (`docs/specs/`) & IOAI Curriculum Expansion**: Every new module/feature is designed and closed under `/Users/angeld/WebProyect/docs/specs/<spec-id>-<slug>.md` before implementation on a dedicated Git branch, while the external IOAI Study Preparation Agent authors remaining curriculum lessons (`A2`, `A3`, `B3`+ in `/Users/angeld/DailyOS-Data/learning/lessons/`).
 
 ---
@@ -115,7 +116,7 @@ DailyOS operates under a **Unified Command** architecture: the **Master Orchestr
   - `/Users/angeld/WebProyect/AGENTS.md` — Master engineering, folder ownership, anti-collision, and `Stats` business rules contract shared by Antigravity and OpenCode.
   - `/Users/angeld/WebProyect/docs/specs/README.md` — Spec-first, one-branch-per-feature workflow guide (`docs/specs/<spec-id>-<slug>.md`).
   - `/Users/angeld/WebProyect/PROJECT_CONTEXT.md` — Product vision, workspace map, and curriculum architecture (100% English).
-  - `/Users/angeld/WebProyect/DESIGN_SYSTEM.md` — Binding visual law (*Field-Guide Technical Minimalism*, **Tactical Violet** over Obsidian).
+  - `/Users/angeld/WebProyect/DESIGN_SYSTEM.md` — Binding visual law (**Dual Theme System: `Daylight Paper` `#F6F5F0` + `Studio Mono` `#141413`**).
   - `/Users/angeld/WebProyect/LESSON_FORMAT.md` — Binding file, declarative `visuals.json`, and loader API specification for all 81 lessons.
   - `/Users/angeld/WebProyect/IOAI_PLAN.md` & `/Users/angeld/DailyOS-Data/learning/CURRICULUM.md` — Operational IOAI academic study plan, 81-lesson dependency map, and strict academic integrity rules (owned by the IOAI Study Preparation Agent; lesson assets live in `/Users/angeld/DailyOS-Data/learning/lessons/`).
   - `/Users/angeld/DailyOS-Data/_control/MASTER_STATE.md` — Global operational snapshot tracking active phase status, module readiness, and system health alerts.

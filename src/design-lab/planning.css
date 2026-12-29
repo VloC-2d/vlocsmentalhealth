@@ -171,6 +171,8 @@
 }
 
 .pl-segmented {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -950,31 +952,6 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-}
-
-.pl-class-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pl-class-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 7px;
-  border-left: 2px solid var(--subj-general-border);
-  background: var(--subj-general-bg);
-  color: var(--text-primary);
-  font-size: 11.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.pl-class-chip__time {
-  color: var(--text-secondary);
-  font-size: 10.5px;
 }
 
 .pl-day-quiet {

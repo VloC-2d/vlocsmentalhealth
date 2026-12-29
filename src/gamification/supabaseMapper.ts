@@ -341,7 +341,7 @@ export function profileFromRow(row: RpgProfileRow): RpgProfile {
     isDebtor: row.is_debtor,
     freeBalance: num(row.free_balance, 0),
     freeCap: num(row.free_cap, 20),
-    interrailVault: num(row.interrail_vault, 65),
+    interrailVault: num(row.interrail_vault, 0),
     interrailGoal: num(row.interrail_goal, 850),
     interrailTargetDate: row.interrail_target_date,
     physicalBattery: row.physical_battery,

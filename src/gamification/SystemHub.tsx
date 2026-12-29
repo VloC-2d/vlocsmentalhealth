@@ -47,7 +47,13 @@ import {
   type NightSavePayload,
 } from './QuickCheckinModal'
 import { ShopModal, type ShopDynamicPrice } from './ShopModal'
-import type { ComebackContract, ExamRecord, GemCategory, PlayerRank } from './types'
+import type {
+  ComebackContract,
+  ExamRecord,
+  GemCategory,
+  GemTransaction,
+  PlayerRank,
+} from './types'
 import type { UseGamificationReturn } from './useGamification'
 import './gamification.css'
 
@@ -80,6 +86,7 @@ export interface SystemHubProps {
   onExamCreated?: (exam: ExamRecord) => void
   onExamUpdated?: (exam: ExamRecord) => void
   onExamDeleted?: (examId: string) => void
+  onGemLogged?: (tx: GemTransaction) => void
   vacations?: VacationPeriod[]
 }
 
@@ -292,6 +299,7 @@ export function SystemHub({
   onExamCreated,
   onExamUpdated,
   onExamDeleted,
+  onGemLogged,
   vacations = [],
 }: SystemHubProps) {
   const {
@@ -555,6 +563,7 @@ export function SystemHub({
         category: gemCategory,
         note: gemNote,
       })
+      onGemLogged?.(tx)
       setGemAmountStr('')
       setGemNote('')
       setGemModalOpen(false)
@@ -1089,7 +1098,8 @@ export function SystemHub({
               aria-hidden="true"
               style={{
                 borderRadius: 'calc(var(--radius-control) - 3px)',
-                transform: `translate3d(${physicalTabGlide.x}px, 0, 0) scaleX(${physicalTabGlide.width})`,
+                width: `${physicalTabGlide.width}px`,
+                transform: `translate3d(${physicalTabGlide.x}px, 0, 0)`,
                 opacity: physicalTabGlide.ready ? 1 : 0,
               }}
             />

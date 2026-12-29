@@ -4,6 +4,16 @@
 
 ---
 
+## Current Specs Index
+
+| Spec | Title | Scope |
+| :--- | :--- | :--- |
+| [`04-global-redesign.md`](file:///Users/angeld/WebProyect/docs/specs/04-global-redesign.md) | Global Redesign (`Daylight Paper` + `Studio Mono`) | Dual-theme visual system (`#F6F5F0` light / `#141413` dark), `Instrument Serif` + `Inter`, progressive disclosure, collapsible Global Sidebar, Global Study Timer, and UI-only `localStorage` exception (`dailyos_theme`, `dailyos_sidebar_collapsed`). |
+| [`05-study-notes.md`](file:///Users/angeld/WebProyect/docs/specs/05-study-notes.md) | `Study → Notes` & Custom Olympiads | 3-state Notion-style vault (`Pending` / `Completed` / `Archived`), quick capture & brainstorming idea tags, subject syncing, and custom Olympiad tracks alongside IOAI. |
+| [`06-electronics-duolingo.md`](file:///Users/angeld/WebProyect/docs/specs/06-electronics-duolingo.md) | `Study → Independent → Electronics` | Linear 3-World interactive course (*Theory → Bench*), visual KaTeX theory with clickable glossary popover, live SVG current widgets, micro-challenges, `My Box` inventory, and bench build sheets. |
+
+---
+
 ## Workflow Rules (Antigravity & OpenCode)
 
 1. **Create & Close the Spec First**:

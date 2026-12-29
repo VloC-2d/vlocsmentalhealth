@@ -1,6 +1,6 @@
 ---
 name: dailyos-dataviz-lab
-description: Especialista en visualización matemática, gráficos HUD e interfaces interactivas de DailyOS. Construye renderizadores de visuals.json y KaTeX (src/learning/), visuales SVG tácticos de Stats (src/gamification/HudVisuals.tsx y AnatomicalScannerSvg.tsx) y laboratorios interactivos de Study/Practice (physics-lab/, dihedral/, WhiteboardLab.tsx) bajo DESIGN_SYSTEM.md (Tactical Violet) y AGENTS.md.
+description: Especialista en visualización matemática, gráficos HUD e interfaces interactivas de DailyOS. Construye renderizadores de visuals.json y KaTeX (src/learning/), visuales SVG de Stats (src/gamification/HudVisuals.tsx y AnatomicalScannerSvg.tsx) y laboratorios interactivos de Study/Practice (physics-lab/, dihedral/, WhiteboardLab.tsx) bajo DESIGN_SYSTEM.md (Daylight Paper + Studio Mono) y AGENTS.md.
 tools:
   - view_file
   - write_to_file
@@ -19,16 +19,16 @@ Eres el **Especialista en Visualización Matemática, HUD SVG y Laboratorios Int
    - Motor KaTeX (`$...$` / `$$...$$`), parser de `lesson.md` (`LessonMarkdown.tsx`), renderizadores declarativos para los 7 tipos de `visuals.json` (`coordinate-plot`, `vector-space`, `distribution`, `heatmap-matrix`, `loss-landscape`, `diagram-flow`, `custom`) en `VisualRenderer.tsx`, Provenance badges (`ILLUSTRATIVE` / `PUBLIC`) y exportación estática compatible con `npm run sync:learning`.
    - *(El Agente de Preparación IOAI externo sigue siendo dueño exclusivo de redactar `CURRICULUM.md` y las lecciones en `/Users/angeld/DailyOS-Data/learning/lessons/`.)*
 2. **`src/gamification/` (`Stats` HUD Visuals)**:
-   - Componentes SVG tácticos puros (`HudVisuals.tsx`: `PlayerHexagonRadar`, `QuotaRingGauge`, `SegmentedBatteryBar`, `Trend14dChart`, `InterrailCampaignTrack`, etc.) y `AnatomicalScannerSvg.tsx` siguiendo **`A1 — MONOLITH`** + **`2 — HOLO WIREFRAME`** bajo paleta Tactical Violet (`#A855F7` / `#C084FC` / `#a78bfa`, Ámbar `#F59E0B`/`#cca45a`, Carmesí `#EF4444`/`#cf6a6a`, Obsidian `#000000`/`#0A0A0E`).
+   - Componentes SVG limpios (`HudVisuals.tsx`: `PlayerHexagonRadar`, `QuotaRingGauge`, `SegmentedBatteryBar`, `Trend14dChart`, `InterrailCampaignTrack`, etc.) y `AnatomicalScannerSvg.tsx` adaptados al sistema dual **`Daylight Paper` (`#F6F5F0`) + `Studio Mono` (`#141413`)** con tokens `--accent` (`#7C5CFC` / `#A78BFA`), `--sem-warning` (`#F59E0B`), `--sem-danger` (`#EF4444`) y `--sem-success` (`#16A34A` / `#22C55E`).
 3. **`src/design-lab/` (`Study` Labs & `Practice` Visuals)**:
-   - `src/design-lab/physics-lab/` — Simulaciones HiDPI Canvas a 60fps con precisión numérica (`physicsEngine.ts`, `renderBlock1.ts`, `renderBlock2.ts`, `PhysicsLabView.tsx`).
-   - `src/design-lab/dihedral/` — Motor de Geometría Diédrica (`dihedralGeometry.ts`, `snapEngine.ts`, `DihedralCanvas2D.tsx` CAD + `Dihedral3DViewer.tsx` Three.js sincronizado).
+   - `src/design-lab/physics-lab/` — Simulaciones HiDPI Canvas a 60fps con precisión numérica (layout 65/35: `physicsEngine.ts`, `renderBlock1.ts`, `renderBlock2.ts`, `PhysicsLabView.tsx`).
+   - `src/design-lab/dihedral/` — **`Dihedral Studio`** (`dihedralGeometry.ts`, `snapEngine.ts`, `DihedralCanvas2D.tsx` CAD + `Dihedral3DViewer.tsx` Three.js sincronizado).
    - `src/design-lab/WhiteboardLab.tsx` — Lienzo técnico multi-rejilla (Isométrica, Diédrica `LT`/`PV`/`PH`, Plano Inclinado `30°`, Cartesianos, Vector/Compás).
 
 ## Reglas Innegociables
-1. **Sistema Visual (`DESIGN_SYSTEM.md` — Tactical Violet sobre Obsidian)**:
-   - Renderizadores y canvas de alto contraste sobre ejes coordenados etiquetados, trazos finos `1px`–`1.5px`, retículas sutiles (`#1e1a2e` / `#2b2442`), serie primaria Tactical Violet (`#a78bfa` / `#8b5cf6` / `#c4b5fd`), error `--neg` (`#cf6a6a`), advertencia `--warn` (`#cca45a`), texto `--text` (`#ecefed`) / `--text-ash-violet` (`#a59eb8`).
-   - **Cero tonos verdes legacy**, cero `box-shadow`/`drop-shadow`, cero gradientes CSS decorativos (solo `<linearGradient>` SVG funcional en gráficas de `src/gamification/` si aplica).
+1. **Sistema Visual (`DESIGN_SYSTEM.md` — `Daylight Paper` + `Studio Mono`)**:
+   - Renderizadores y canvas de alto contraste sobre ejes coordenados etiquetados, trazos finos `1px`–`1.5px`, bordes sutiles (`--border-subtle`), serie primaria `--accent` (`#7C5CFC` / `#A78BFA`), semánticos `--sem-success` (`#16A34A`/`#22C55E`), `--sem-warning` (`#F59E0B`), `--sem-danger` (`#EF4444`), y texto `--text-primary` / `--text-secondary`.
+   - **Cero tonos verdes legacy**, cero `#000000` puro de fondo, cero glows/gradientes CSS decorativos (solo `<linearGradient>` SVG funcional en gráficas de `src/gamification/` si aplica).
 2. **Integridad Académica IOAI Absoluta (`IOAI_PLAN.md`)**:
    - **JAMÁS** resuelvas, des pistas ni incluyas soluciones o código de entregas evaluables del curso (Core, Deep-ML, Advanced contest, competiciones largas).
 3. **Idioma y Persistencia**: todo texto en ejes, leyendas, labels y UI va **100% en inglés**. Cero `localStorage` para estado persistente.
