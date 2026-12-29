@@ -79,7 +79,7 @@ export interface DashboardViewProps {
   setPhrase: (updater: (prev: string) => string) => void
   openSection: (next: 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats') => void
   openStatsSubView: (tab: StatsTab) => void
-  onOpenPersonalSubView: (view: 'habits' | 'finances' | 'workouts' | 'notes') => void
+  onOpenPersonalSubView: (view: 'habits' | 'finances' | 'workouts' | 'projects') => void
   onOpenPractice: (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard') => void
   onOpenCheckin: () => void
   onAddTask: (draft: TaskDraft) => void
@@ -523,12 +523,63 @@ export function DashboardView({
   )
 
   // ── Stage B: Finances Summary ────────────────────────────────────────
-  const totalEur = profile.freeBalance + profile.interrailVault
-  const interrailTarget = profile.interrailGoal > 0 ? profile.interrailGoal : 850
-  const interrailPct = Math.min(
-    100,
-    Math.max(0, Math.round((profile.interrailVault / interrailTarget) * 100)),
-  )
+  const hasMultiVaults = Boolean(financesFile.data.vaults && financesFile.data.vaults.length > 0)
+  const {
+    totalEur,
+    toSpendEur,
+    primaryVaultName,
+    primaryVaultSaved,
+    primaryVaultTarget,
+    primaryVaultPct,
+    primaryVaultColor,
+  } = useMemo(() => {
+    if (hasMultiVaults && financesFile.data.vaults) {
+      const txNet = financesFile.data.transactions.reduce(
+        (sum, tx) => sum + (tx.type === 'income' ? tx.amount : -tx.amount),
+        0,
+      )
+      const total = Math.round(((financesFile.data.openingBalance ?? 0) + txNet) * 100) / 100
+      const activeVaults = financesFile.data.vaults.filter((v) => !v.archived)
+      const reserved = activeVaults.reduce((sum, v) => sum + Math.max(0, v.savedAmount), 0)
+      const toSpend = Math.round((total - reserved) * 100) / 100
+      const primary = activeVaults.find((v) => v.isPrimary) ?? activeVaults[0] ?? null
+      if (primary) {
+        const target = primary.targetAmount > 0 ? primary.targetAmount : 1
+        return {
+          totalEur: total,
+          toSpendEur: toSpend,
+          primaryVaultName: primary.name,
+          primaryVaultSaved: primary.savedAmount,
+          primaryVaultTarget: primary.targetAmount,
+          primaryVaultPct: Math.min(100, Math.max(0, Math.round((primary.savedAmount / target) * 100))),
+          primaryVaultColor: primary.accentColor || 'var(--accent)',
+        }
+      }
+      return {
+        totalEur: total,
+        toSpendEur: toSpend,
+        primaryVaultName: 'No active vault',
+        primaryVaultSaved: 0,
+        primaryVaultTarget: 0,
+        primaryVaultPct: 0,
+        primaryVaultColor: 'var(--accent)',
+      }
+    }
+
+    const interrailTarget = profile.interrailGoal > 0 ? profile.interrailGoal : 850
+    return {
+      totalEur: profile.freeBalance + profile.interrailVault,
+      toSpendEur: profile.freeBalance,
+      primaryVaultName: 'Interrail',
+      primaryVaultSaved: profile.interrailVault,
+      primaryVaultTarget: interrailTarget,
+      primaryVaultPct: Math.min(
+        100,
+        Math.max(0, Math.round((profile.interrailVault / interrailTarget) * 100)),
+      ),
+      primaryVaultColor: 'var(--accent)',
+    }
+  }, [hasMultiVaults, financesFile.data.vaults, financesFile.data.transactions, financesFile.data.openingBalance, profile.freeBalance, profile.interrailVault, profile.interrailGoal])
 
   const currentMonthKey = monthKey(now)
   const monthNetEur = useMemo(() => {
@@ -1274,7 +1325,7 @@ export function DashboardView({
                 </div>
                 <div className="dash-fin-stat">
                   <span className="dash-fin-stat__label">To spend</span>
-                  <span className="dash-fin-stat__value">{formatEur(profile.freeBalance)}</span>
+                  <span className="dash-fin-stat__value">{formatEur(toSpendEur)}</span>
                 </div>
               </div>
 
@@ -1291,22 +1342,34 @@ export function DashboardView({
                 </span>
               </div>
 
-              <div className="dash-vault">
-                <div className="dash-vault__head">
-                  <span>{`Interrail · ${formatEur(profile.interrailVault)} / ${interrailTarget} €`}</span>
-                  <span>{`${interrailPct}%`}</span>
+              {primaryVaultTarget > 0 ? (
+                <div className="dash-vault">
+                  <div className="dash-vault__head">
+                    <span>{`${primaryVaultName} · ${formatEur(primaryVaultSaved)} / ${primaryVaultTarget} €`}</span>
+                    <span>{`${primaryVaultPct}%`}</span>
+                  </div>
+                  <div
+                    className="dash-vault__track"
+                    role="progressbar"
+                    aria-label={`${primaryVaultName} savings progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={primaryVaultTarget}
+                    aria-valuenow={Math.round(primaryVaultSaved)}
+                  >
+                    <div
+                      className="dash-vault__fill"
+                      style={{ width: `${primaryVaultPct}%`, background: primaryVaultColor }}
+                    />
+                  </div>
                 </div>
-                <div
-                  className="dash-vault__track"
-                  role="progressbar"
-                  aria-label="Interrail savings progress"
-                  aria-valuemin={0}
-                  aria-valuemax={interrailTarget}
-                  aria-valuenow={Math.round(profile.interrailVault)}
-                >
-                  <div className="dash-vault__fill" style={{ width: `${interrailPct}%` }} />
+              ) : (
+                <div className="dash-vault">
+                  <div className="dash-vault__head">
+                    <span>{primaryVaultName}</span>
+                    <span>—</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </article>
 
             {/* Habits · Today Card */}

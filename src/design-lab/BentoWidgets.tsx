@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, type InputHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addDays,
   fromISODate,
@@ -1166,6 +1166,60 @@ export function HabitsBentoView({
   const [pulsedHabitKey, setPulsedHabitKey] = useState<string | null>(null)
   const [habitPulse, triggerHabitPulse] = useTransientFlag(260)
 
+  // New habit modal state
+  const [newHabitOpen, setNewHabitOpen] = useState(false)
+  const [newHabitName, setNewHabitName] = useState('')
+  const [newHabitDays, setNewHabitDays] = useState<number[]>([...ALL_WEEKDAYS])
+  const [newHabitError, setNewHabitError] = useState('')
+  const newHabitNameRef = useRef<HTMLInputElement>(null)
+
+  const closeNewHabitModal = (): void => {
+    setNewHabitOpen(false)
+    setNewHabitName('')
+    setNewHabitDays([...ALL_WEEKDAYS])
+    setNewHabitError('')
+  }
+
+  useEffect(() => {
+    if (!newHabitOpen) return
+    newHabitNameRef.current?.focus()
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeNewHabitModal()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [newHabitOpen])
+
+  const toggleNewHabitDay = (dayIdx: number): void => {
+    setNewHabitDays((prev) =>
+      prev.includes(dayIdx)
+        ? prev.length > 1
+          ? prev.filter((d) => d !== dayIdx)
+          : prev
+        : [...prev, dayIdx].sort((a, b) => a - b),
+    )
+    if (newHabitError) setNewHabitError('')
+  }
+
+  const handleSubmitNewHabit = (e: FormEvent): void => {
+    e.preventDefault()
+    const trimmed = newHabitName.trim()
+    if (!trimmed) {
+      setNewHabitError('Enter a habit name.')
+      newHabitNameRef.current?.focus()
+      return
+    }
+    if (newHabitDays.length === 0) {
+      setNewHabitError('Select at least one weekday.')
+      return
+    }
+    onAddHabit(trimmed, newHabitDays)
+    closeNewHabitModal()
+  }
+
   const habits = habitsFile.habits
   const activeHabit =
     selectedHabitId === 'all' ? null : habits.find((h) => h.id === selectedHabitId) ?? null
@@ -1399,10 +1453,10 @@ export function HabitsBentoView({
       <article className="dlab-surface-card dlab-habits-pulse-card">
         <div className="dlab-surface-card__head">
           <div>
-            <span className="dlab-mono-label">WEEKLY PULSE</span>
+            <span className="personal-habit-section-label">Weekly pulse</span>
             <div className="dlab-pulse-headline">{weeklyHabitsPct}%</div>
           </div>
-          <span className="dlab-mono-label">Week {weekKey}</span>
+          <span className="personal-habit-week-meta">Week {weekKey}</span>
         </div>
 
         <div className="dlab-capsule-chart dlab-capsule-chart--7" aria-label="Weekly habit completion">
@@ -1436,29 +1490,40 @@ export function HabitsBentoView({
         <div className="dlab-streaks-section">
           <div className="dlab-streaks-section__head">
             <div className="dlab-streaks-section__title">
-              <span className="dlab-mono-label">HABIT STREAKS</span>
-              <span className="dlab-mono-label">{habits.length} tracked</span>
+              <span className="personal-habit-section-label">Habits</span>
+              <span className="personal-habit-week-meta">{habits.length} tracked</span>
             </div>
-            {(habits.length > 0 || editMode) && (
+            <div className="personal-habits-head-actions">
+              {(habits.length > 0 || editMode) && (
+                <button
+                  type="button"
+                  className={`dlab-edit-toggle${editMode ? ' is-active' : ''}`}
+                  onClick={() => setEditMode((v) => !v)}
+                  aria-pressed={editMode}
+                >
+                  {editMode ? 'Done' : 'Edit'}
+                </button>
+              )}
               <button
                 type="button"
-                className={`dlab-edit-toggle${editMode ? ' is-active' : ''}`}
-                onClick={() => setEditMode((v) => !v)}
-                aria-pressed={editMode}
+                className="personal-action-btn"
+                onClick={() => setNewHabitOpen(true)}
               >
-                {editMode ? 'Done' : 'Edit'}
+                + New Habit
               </button>
-            )}
+            </div>
           </div>
 
           {editMode && habits.length > 0 && (
-            <p className="dlab-edit-helper">EDITING HABITS · RENAME, SCHEDULE DAYS, OR REMOVE</p>
+            <p className="personal-habit-edit-hint">
+              Rename habits, update scheduled weekdays, or hold to delete.
+            </p>
           )}
 
           {habits.length === 0 ? (
             <p className="dlab-muted-line">No habits configured yet.</p>
           ) : (
-            <div className="dlab-streak-rows">
+            <div className="personal-habit-list">
               {habits.map((h) => {
                 const row = habitsFile.log[weekKey]?.[h.id] ?? []
                 const scheduledDays = normalizeHabitDays(h)
@@ -1468,11 +1533,11 @@ export function HabitsBentoView({
                 return (
                   <div
                     key={h.id}
-                    className={`dlab-streak-row-card${editMode ? ' is-editing' : ''}`}
+                    className={`personal-habit-row${editMode ? ' is-editing' : ''}`}
                   >
                     {editMode ? (
                       <>
-                        <div className="dlab-streak-row">
+                        <div className="personal-habit-row__edit-top">
                           <HabitNameInlineInput
                             name={h.name}
                             onRename={(nextName) => onRenameHabit(h.id, nextName)}
@@ -1488,7 +1553,7 @@ export function HabitsBentoView({
                           />
                         </div>
 
-                        <div className="dlab-habit-schedule-editor">
+                        <div className="personal-habit-row__edit-days">
                           <div
                             className="dlab-day-pills"
                             role="group"
@@ -1543,50 +1608,54 @@ export function HabitsBentoView({
                         </div>
                       </>
                     ) : (
-                      <div className="dlab-streak-row">
-                        <div className="dlab-streak-row__meta">
-                          <span className="dlab-streak-row__name">{h.name}</span>
-                          <span className="dlab-mono-label">
-                            {streakDays} {streakDays === 1 ? 'day' : 'days'} ·{' '}
-                            {scheduledDays.length === 7
-                              ? 'Every day'
-                              : scheduledDays.map((d) => HABIT_DAYS_NAMES[d]).join(' ')}
-                          </span>
+                      <div className="personal-habit-row__main">
+                        <div className="personal-habit-row__meta">
+                          <span className="personal-habit-row__name">{h.name}</span>
+                          <div className="personal-habit-row__sub">
+                            <span
+                              className={`personal-habit-row__streak${streakDays > 0 ? ' is-active' : ''}`}
+                            >
+                              {streakDays}d streak
+                            </span>
+                            <span className="personal-habit-row__schedule">
+                              {scheduledDays.length === 7
+                                ? 'Every day'
+                                : scheduledDays.map((d) => HABIT_DAYS_NAMES[d]).join(' · ')}
+                            </span>
+                          </div>
                         </div>
 
-                        <div className="dlab-streak-row__right">
-                          <div className="dlab-streak-row__dots">
-                            {HABIT_DAYS_NAMES.map((dayName, idx) => {
-                              const isScheduled = scheduledSet.has(idx)
-                              const isChecked = isScheduled && Boolean(row[idx])
-                              const dotKey = `${h.id}-${idx}`
-                              return (
-                                <button
-                                  key={dayName}
-                                  type="button"
-                                  disabled={!isScheduled}
-                                  className={`dlab-habit-micro${isChecked ? ' is-checked' : ''}${
-                                    isScheduled ? '' : ' is-off'
-                                  }${habitPulse && pulsedHabitKey === dotKey ? ' dos-pulse' : ''}`}
-                                  onClick={() => {
-                                    onToggleHabit(h.id, idx)
-                                    if (!isChecked) {
-                                      setPulsedHabitKey(dotKey)
-                                      triggerHabitPulse()
-                                    }
-                                  }}
-                                  title={
-                                    isScheduled
-                                      ? `${h.name} · ${dayName}`
-                                      : `${h.name} · ${dayName} (rest day)`
+                        <div className="personal-habit-row__dots">
+                          {HABIT_DAYS_NAMES.map((dayName, idx) => {
+                            const isScheduled = scheduledSet.has(idx)
+                            const isChecked = isScheduled && Boolean(row[idx])
+                            const dotKey = `${h.id}-${idx}`
+                            return (
+                              <button
+                                key={dayName}
+                                type="button"
+                                disabled={!isScheduled}
+                                className={`personal-habit-dot${isChecked ? ' is-checked' : ''}${
+                                  isScheduled ? '' : ' is-off'
+                                }${habitPulse && pulsedHabitKey === dotKey ? ' dos-pulse' : ''}`}
+                                onClick={() => {
+                                  onToggleHabit(h.id, idx)
+                                  if (!isChecked) {
+                                    setPulsedHabitKey(dotKey)
+                                    triggerHabitPulse()
                                   }
-                                  aria-label={`${h.name} ${dayName}`}
-                                >
-                                  {HABIT_DAYS_SHORT[idx]}
-                                </button>
-                              )
-                            })}
-                          </div>
+                                }}
+                                title={
+                                  isScheduled
+                                    ? `${h.name} · ${dayName}`
+                                    : `${h.name} · ${dayName} (rest day)`
+                                }
+                                aria-label={`${h.name} ${dayName}`}
+                              >
+                                {HABIT_DAYS_SHORT[idx]}
+                              </button>
+                            )
+                          })}
                         </div>
                       </div>
                     )}
@@ -1595,12 +1664,122 @@ export function HabitsBentoView({
               })}
             </div>
           )}
-
-          <div className="dlab-card-foot-action">
-            <QuietHabitAdder onAdd={onAddHabit} />
-          </div>
         </div>
       </article>
+
+      {newHabitOpen && (
+        <div
+          className="personal-modal-backdrop dos-backdrop-enter"
+          role="dialog"
+          aria-modal="true"
+          aria-label="New Habit"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeNewHabitModal()
+          }}
+        >
+          <form
+            className="personal-modal dos-modal-enter"
+            onSubmit={handleSubmitNewHabit}
+          >
+            <div className="personal-modal__head">
+              <h3 className="personal-modal__title">New Habit</h3>
+              <button
+                type="button"
+                className="personal-modal__close"
+                aria-label="Close modal"
+                onClick={closeNewHabitModal}
+              >
+                ×
+              </button>
+            </div>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Name</span>
+              <input
+                ref={newHabitNameRef}
+                type="text"
+                className="personal-modal__input"
+                placeholder="e.g. Deep reading, Mobility, Spanish…"
+                value={newHabitName}
+                onChange={(e) => {
+                  setNewHabitName(e.target.value)
+                  if (newHabitError) setNewHabitError('')
+                }}
+                required
+              />
+            </label>
+
+            <div className="personal-modal__field">
+              <span className="personal-modal__label">Schedule</span>
+              <div className="dlab-day-pills" role="group" aria-label="Habit weekdays">
+                {HABIT_DAYS_SHORT.map((lbl, idx) => {
+                  const active = newHabitDays.includes(idx)
+                  return (
+                    <button
+                      key={`new-habit-day-${idx}`}
+                      type="button"
+                      className={`dlab-day-pill${active ? ' is-selected' : ''}`}
+                      aria-pressed={active}
+                      title={HABIT_DAYS_NAMES[idx]}
+                      onClick={() => toggleNewHabitDay(idx)}
+                    >
+                      {lbl}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="dlab-day-presets">
+                <button
+                  type="button"
+                  className={`dlab-preset-btn${
+                    daysEqual(newHabitDays, ALL_WEEKDAYS) ? ' is-active' : ''
+                  }`}
+                  onClick={() => setNewHabitDays([...ALL_WEEKDAYS])}
+                >
+                  Every day
+                </button>
+                <button
+                  type="button"
+                  className={`dlab-preset-btn${
+                    daysEqual(newHabitDays, WORKWEEK_DAYS) ? ' is-active' : ''
+                  }`}
+                  onClick={() => setNewHabitDays([...WORKWEEK_DAYS])}
+                >
+                  Weekdays
+                </button>
+                <button
+                  type="button"
+                  className={`dlab-preset-btn${
+                    daysEqual(newHabitDays, MWF_DAYS) ? ' is-active' : ''
+                  }`}
+                  onClick={() => setNewHabitDays([...MWF_DAYS])}
+                >
+                  M/W/F
+                </button>
+              </div>
+            </div>
+
+            {newHabitError && <p className="dlab-inline-error">{newHabitError}</p>}
+
+            <div className="personal-modal__actions">
+              <button
+                type="button"
+                className="personal-action-btn personal-action-btn--ghost"
+                onClick={closeNewHabitModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="personal-action-btn"
+                disabled={!newHabitName.trim()}
+              >
+                Add Habit
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
@@ -2167,12 +2346,19 @@ export function WorkoutsBentoView({
   const sessionTitleRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
+    if (!splitFormOpen && !sessionFormOpen) return
     if (splitFormOpen) splitNameRef.current?.focus()
-  }, [splitFormOpen])
-
-  useEffect(() => {
     if (sessionFormOpen) sessionTitleRef.current?.focus()
-  }, [sessionFormOpen])
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (sessionFormOpen) resetSessionForm()
+        if (splitFormOpen) resetSplitForm()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [splitFormOpen, sessionFormOpen])
 
   const resetSplitForm = (): void => {
     setSplitName('')
@@ -2247,46 +2433,71 @@ export function WorkoutsBentoView({
 
   return (
     <div className="dlab-workouts-stack">
-      {/* Top 3-Tile Bento Stats Row */}
-      <div className="dlab-workouts-stats">
-        <article className="dlab-surface-card dlab-workout-stat-tile">
-          <span className="dlab-mono-label">SESSIONS THIS MONTH</span>
-          <div className="dlab-workout-stat-val">{monthStats.sessionsThisMonth}</div>
-          <span className="dlab-muted-line">{currentMonth}</span>
+      {/* Top 3-Tile Hairline Stats Row */}
+      <div className="dlab-workouts-stats personal-workouts-stats">
+        <article className="dlab-surface-card personal-workout-stat-tile">
+          <span className="personal-workout-stat-tile__label">Sessions this month</span>
+          <div className="personal-workout-stat-tile__val">{monthStats.sessionsThisMonth}</div>
+          <span className="personal-workout-stat-tile__sub">{currentMonth}</span>
         </article>
 
-        <article className="dlab-surface-card dlab-workout-stat-tile">
-          <span className="dlab-mono-label">MONTHLY VOLUME (KG)</span>
-          <div className="dlab-workout-stat-val">{formatKg(monthStats.monthlyVolume)} kg</div>
-          <span className="dlab-muted-line">Sets × reps × weight</span>
+        <article className="dlab-surface-card personal-workout-stat-tile">
+          <span className="personal-workout-stat-tile__label">Monthly volume</span>
+          <div className="personal-workout-stat-tile__val">
+            {formatKg(monthStats.monthlyVolume)} kg
+          </div>
+          <span className="personal-workout-stat-tile__sub">Sets × reps × weight</span>
         </article>
 
-        <article className="dlab-surface-card dlab-workout-stat-tile">
-          <span className="dlab-mono-label">LAST SESSION</span>
-          <div className="dlab-workout-stat-val dlab-workout-stat-val--text">
+        <article className="dlab-surface-card personal-workout-stat-tile">
+          <span className="personal-workout-stat-tile__label">Last session</span>
+          <div className="personal-workout-stat-tile__val personal-workout-stat-tile__val--text">
             {monthStats.lastSession ? monthStats.lastSession.title : 'None yet'}
           </div>
-          <span className="dlab-muted-line">
+          <span className="personal-workout-stat-tile__sub">
             {monthStats.lastSession ? monthStats.lastSession.date : 'Log your first session'}
           </span>
         </article>
       </div>
 
-      {/* Workspace Edit Toolbar */}
-      <div className="dlab-workouts-toolbar">
-        <span className={editMode ? 'dlab-edit-helper' : 'dlab-mono-label'}>
+      {/* Workspace Header Toolbar */}
+      <div className="dlab-workouts-toolbar personal-workouts-toolbar">
+        <span className="personal-workouts-toolbar__meta">
           {editMode
-            ? 'EDITING WORKOUTS · RENAME, SCHEDULE DAYS, EXERCISES, DATES, OR REMOVE'
+            ? 'Editing workouts — rename, adjust days, exercises, dates, or hold to delete.'
             : `${workoutsFile.splits.length} ${workoutsFile.splits.length === 1 ? 'split' : 'splits'} · ${workoutsFile.sessions.length} ${workoutsFile.sessions.length === 1 ? 'session' : 'sessions'}`}
         </span>
-        <button
-          type="button"
-          className={`dlab-edit-toggle${editMode ? ' is-active' : ''}`}
-          onClick={() => setEditMode((v) => !v)}
-          aria-pressed={editMode}
-        >
-          {editMode ? 'Done' : 'Edit'}
-        </button>
+        <div className="personal-workouts-toolbar__actions">
+          <button
+            type="button"
+            className={`dlab-edit-toggle${editMode ? ' is-active' : ''}`}
+            onClick={() => setEditMode((v) => !v)}
+            aria-pressed={editMode}
+          >
+            {editMode ? 'Done' : 'Edit'}
+          </button>
+          <button
+            type="button"
+            className="personal-action-btn personal-action-btn--ghost"
+            onClick={() => {
+              setSplitError('')
+              setSplitFormOpen(true)
+            }}
+          >
+            + New Split
+          </button>
+          <button
+            type="button"
+            className="personal-action-btn"
+            onClick={() => {
+              setSessionDate(todayISO())
+              setSessionError('')
+              setSessionFormOpen(true)
+            }}
+          >
+            + Log Workout
+          </button>
+        </div>
       </div>
 
       {/* 2-Column Gym Workspace */}
@@ -2298,7 +2509,7 @@ export function WorkoutsBentoView({
               <h2 className="dlab-surface-card__title">Training Splits</h2>
               <p className="dlab-muted-line">Reusable weekday routines for quick logging</p>
             </div>
-            <span className="dlab-mono-label">{workoutsFile.splits.length} splits</span>
+            <span className="personal-workout-meta">{workoutsFile.splits.length} splits</span>
           </div>
 
           {workoutsFile.splits.length === 0 ? (
@@ -2414,112 +2625,6 @@ export function WorkoutsBentoView({
               )}
             </div>
           )}
-
-          <div className="dlab-card-foot-action">
-            {!splitFormOpen ? (
-              <button
-                type="button"
-                className="dlab-inline-trigger"
-                onClick={() => setSplitFormOpen(true)}
-              >
-                + New split
-              </button>
-            ) : (
-              <form
-                className="dlab-workout-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const trimmedName = splitName.trim()
-                  const exercises = splitExercisesRaw
-                    .split(/[\n,]+/)
-                    .map((item) => item.trim())
-                    .filter(Boolean)
-
-                  if (!trimmedName) {
-                    setSplitError('Enter a split name.')
-                    splitNameRef.current?.focus()
-                    return
-                  }
-                  if (splitDays.length === 0) {
-                    setSplitError('Select at least one scheduled weekday.')
-                    return
-                  }
-                  if (exercises.length === 0) {
-                    setSplitError('Add at least one exercise (comma or newline separated).')
-                    return
-                  }
-
-                  onAddSplit({
-                    name: trimmedName,
-                    days: splitDays,
-                    exercises,
-                  })
-                  resetSplitForm()
-                }}
-              >
-                <div className="dlab-workout-form__head">
-                  <span className="dlab-mono-label">NEW TRAINING SPLIT</span>
-                  <button
-                    type="button"
-                    className="dlab-inline-cancel"
-                    onClick={resetSplitForm}
-                    aria-label="Cancel split form"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                <input
-                  ref={splitNameRef}
-                  type="text"
-                  className="dlab-input"
-                  placeholder="Split name (e.g. Push A)…"
-                  value={splitName}
-                  onChange={(e) => {
-                    setSplitName(e.target.value)
-                    if (splitError) setSplitError('')
-                  }}
-                />
-
-                <div className="dlab-day-pills" role="group" aria-label="Split weekdays">
-                  {HABIT_DAYS_SHORT.map((lbl, idx) => {
-                    const active = splitDays.includes(idx)
-                    return (
-                      <button
-                        key={`split-day-${idx}`}
-                        type="button"
-                        className={`dlab-day-pill${active ? ' is-selected' : ''}`}
-                        onClick={() => toggleSplitDay(idx)}
-                        aria-pressed={active}
-                        title={HABIT_DAYS_NAMES[idx]}
-                      >
-                        {lbl}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <textarea
-                  className="dlab-input dlab-workout-textarea"
-                  rows={3}
-                  placeholder={'Exercises (one per line or comma-separated)\nBench Press\nOverhead Press\nTricep Pushdown'}
-                  value={splitExercisesRaw}
-                  onChange={(e) => {
-                    setSplitExercisesRaw(e.target.value)
-                    if (splitError) setSplitError('')
-                  }}
-                />
-
-                {splitError && <p className="dlab-inline-error">{splitError}</p>}
-
-                <div className="dlab-workout-form__foot">
-                  <button type="submit" className="dlab-white-btn dlab-inline-submit">
-                    Save split
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
         </article>
 
         {/* Right — Session Log */}
@@ -2529,199 +2634,11 @@ export function WorkoutsBentoView({
               <h2 className="dlab-surface-card__title">Session Log</h2>
               <p className="dlab-muted-line">Chronological training sessions and volume</p>
             </div>
-            {!sessionFormOpen && (
-              <button
-                type="button"
-                className="dlab-dark-btn"
-                onClick={() => {
-                  setSessionDate(todayISO())
-                  setSessionError('')
-                  setSessionFormOpen(true)
-                }}
-              >
-                + Log session
-              </button>
-            )}
+            <span className="personal-workout-meta">
+              {monthStats.chronological.length}{' '}
+              {monthStats.chronological.length === 1 ? 'session' : 'sessions'}
+            </span>
           </div>
-
-          {sessionFormOpen && (
-            <form
-              className="dlab-workout-form dlab-workout-form--session"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const trimmedTitle = sessionTitle.trim()
-                if (!trimmedTitle) {
-                  setSessionError('Enter a session title.')
-                  sessionTitleRef.current?.focus()
-                  return
-                }
-
-                const parsedExercises: WorkoutExerciseLog[] = []
-                for (const row of sessionExercises) {
-                  const exName = row.name.trim()
-                  if (!exName) continue
-                  const sets = Number.parseInt(row.sets, 10)
-                  const reps = Number.parseInt(row.reps, 10)
-                  const weightKg = Number.parseFloat(row.weightKg.replace(',', '.') || '0')
-                  if (
-                    !Number.isFinite(sets) ||
-                    sets <= 0 ||
-                    !Number.isFinite(reps) ||
-                    reps <= 0 ||
-                    !Number.isFinite(weightKg) ||
-                    weightKg < 0
-                  ) {
-                    setSessionError(
-                      `Check sets, reps, and weight (kg) for "${exName}".`,
-                    )
-                    return
-                  }
-                  parsedExercises.push({
-                    id: row.id,
-                    name: exName,
-                    sets,
-                    reps,
-                    weightKg: Math.round(weightKg * 10) / 10,
-                  })
-                }
-
-                if (parsedExercises.length === 0) {
-                  setSessionError('Add at least one named exercise.')
-                  return
-                }
-
-                onAddSession({
-                  date: sessionDate.trim() || todayISO(),
-                  title: trimmedTitle,
-                  ...(sessionSplitId ? { splitId: sessionSplitId } : {}),
-                  exercises: parsedExercises,
-                  note: sessionNote.trim(),
-                })
-                resetSessionForm()
-              }}
-            >
-              <div className="dlab-workout-form__head">
-                <span className="dlab-mono-label">LOG WORKOUT SESSION</span>
-                <button
-                  type="button"
-                  className="dlab-inline-cancel"
-                  onClick={resetSessionForm}
-                  aria-label="Cancel session form"
-                >
-                  ×
-                </button>
-              </div>
-
-              <div className="dlab-session-meta-inputs">
-                <input
-                  type="date"
-                  className="dlab-input"
-                  value={sessionDate}
-                  onChange={(e) => setSessionDate(e.target.value)}
-                  aria-label="Session date"
-                />
-                <input
-                  ref={sessionTitleRef}
-                  type="text"
-                  className="dlab-input"
-                  placeholder="Session title (e.g. Push Day)…"
-                  value={sessionTitle}
-                  onChange={(e) => {
-                    setSessionTitle(e.target.value)
-                    if (sessionError) setSessionError('')
-                  }}
-                />
-              </div>
-
-              <div className="dlab-exercise-rows">
-                <div className="dlab-exercise-row dlab-exercise-row--head">
-                  <span>Exercise</span>
-                  <span>Sets</span>
-                  <span>Reps</span>
-                  <span>Weight kg</span>
-                  <span aria-hidden="true" />
-                </div>
-
-                {sessionExercises.map((row) => (
-                  <div key={row.id} className="dlab-exercise-row">
-                    <input
-                      type="text"
-                      className="dlab-input dlab-input--sm"
-                      placeholder="Exercise name…"
-                      value={row.name}
-                      onChange={(e) => updateExerciseRow(row.id, 'name', e.target.value)}
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      className="dlab-input dlab-input--sm dlab-input--num"
-                      value={row.sets}
-                      onChange={(e) => updateExerciseRow(row.id, 'sets', e.target.value)}
-                      aria-label="Sets"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      className="dlab-input dlab-input--sm dlab-input--num"
-                      value={row.reps}
-                      onChange={(e) => updateExerciseRow(row.id, 'reps', e.target.value)}
-                      aria-label="Reps"
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      className="dlab-input dlab-input--sm dlab-input--num"
-                      value={row.weightKg}
-                      onChange={(e) => updateExerciseRow(row.id, 'weightKg', e.target.value)}
-                      aria-label="Weight in kg"
-                    />
-                    <button
-                      type="button"
-                      className="dlab-inline-cancel"
-                      onClick={() =>
-                        setSessionExercises((prev) =>
-                          prev.length > 1
-                            ? prev.filter((item) => item.id !== row.id)
-                            : [createEmptyExerciseRow()],
-                        )
-                      }
-                      aria-label="Remove exercise row"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="dlab-workout-form__subactions">
-                <button
-                  type="button"
-                  className="dlab-inline-trigger"
-                  onClick={() =>
-                    setSessionExercises((prev) => [...prev, createEmptyExerciseRow()])
-                  }
-                >
-                  + Add exercise
-                </button>
-              </div>
-
-              <input
-                type="text"
-                className="dlab-input"
-                placeholder="Optional note (energy, PRs, tempo…)"
-                value={sessionNote}
-                onChange={(e) => setSessionNote(e.target.value)}
-              />
-
-              {sessionError && <p className="dlab-inline-error">{sessionError}</p>}
-
-              <div className="dlab-workout-form__foot">
-                <button type="submit" className="dlab-white-btn dlab-inline-submit">
-                  Save session
-                </button>
-              </div>
-            </form>
-          )}
 
           {monthStats.chronological.length === 0 ? (
             <p className="dlab-muted-line">No workout sessions recorded yet.</p>
@@ -2766,8 +2683,8 @@ export function WorkoutsBentoView({
                       {session.exercises.map((ex) => (
                         <div key={ex.id} className="dlab-session-ex-line">
                           <span>{ex.name}</span>
-                          <span className="dlab-mono-label">
-                            {ex.sets}×{ex.reps} @ {formatKg(ex.weightKg)}kg
+                          <span className="personal-workout-meta">
+                            {ex.sets}×{ex.reps} @ {formatKg(ex.weightKg)} kg
                           </span>
                         </div>
                       ))}
@@ -2786,7 +2703,7 @@ export function WorkoutsBentoView({
                   <div key={session.id} className="dlab-session-card">
                     <div className="dlab-session-card__head">
                       <div className="dlab-session-card__title-wrap">
-                        <span className="dlab-slot-row__time">{session.date}</span>
+                        <span className="personal-workout-meta">{session.date}</span>
                         <span className="dlab-session-card__title">{session.title}</span>
                       </div>
                       <div className="dlab-session-card__right">
@@ -2798,8 +2715,8 @@ export function WorkoutsBentoView({
                       {session.exercises.map((ex) => (
                         <div key={ex.id} className="dlab-session-ex-line">
                           <span>{ex.name}</span>
-                          <span className="dlab-mono-label">
-                            {ex.sets}×{ex.reps} @ {formatKg(ex.weightKg)}kg
+                          <span className="personal-workout-meta">
+                            {ex.sets}×{ex.reps} @ {formatKg(ex.weightKg)} kg
                           </span>
                         </div>
                       ))}
@@ -2813,6 +2730,336 @@ export function WorkoutsBentoView({
           )}
         </article>
       </div>
+
+      {/* New Split Modal */}
+      {splitFormOpen && (
+        <div
+          className="personal-modal-backdrop dos-backdrop-enter"
+          role="dialog"
+          aria-modal="true"
+          aria-label="New Training Split"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) resetSplitForm()
+          }}
+        >
+          <form
+            className="personal-modal dos-modal-enter personal-workout-modal"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const trimmedName = splitName.trim()
+              const exercises = splitExercisesRaw
+                .split(/[\n,]+/)
+                .map((item) => item.trim())
+                .filter(Boolean)
+
+              if (!trimmedName) {
+                setSplitError('Enter a split name.')
+                splitNameRef.current?.focus()
+                return
+              }
+              if (splitDays.length === 0) {
+                setSplitError('Select at least one scheduled weekday.')
+                return
+              }
+              if (exercises.length === 0) {
+                setSplitError('Add at least one exercise (comma or newline separated).')
+                return
+              }
+
+              onAddSplit({
+                name: trimmedName,
+                days: splitDays,
+                exercises,
+              })
+              resetSplitForm()
+            }}
+          >
+            <div className="personal-modal__head">
+              <h3 className="personal-modal__title">New Training Split</h3>
+              <button
+                type="button"
+                className="personal-modal__close"
+                onClick={resetSplitForm}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Split name</span>
+              <input
+                ref={splitNameRef}
+                type="text"
+                className="personal-modal__input"
+                placeholder="e.g. Push A"
+                value={splitName}
+                onChange={(e) => {
+                  setSplitName(e.target.value)
+                  if (splitError) setSplitError('')
+                }}
+              />
+            </label>
+
+            <div className="personal-modal__field">
+              <span className="personal-modal__label">Scheduled days</span>
+              <div className="dlab-day-pills" role="group" aria-label="Split weekdays">
+                {HABIT_DAYS_SHORT.map((lbl, idx) => {
+                  const active = splitDays.includes(idx)
+                  return (
+                    <button
+                      key={`split-day-${idx}`}
+                      type="button"
+                      className={`dlab-day-pill${active ? ' is-selected' : ''}`}
+                      onClick={() => toggleSplitDay(idx)}
+                      aria-pressed={active}
+                      title={HABIT_DAYS_NAMES[idx]}
+                    >
+                      {lbl}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Exercises (one per line or comma-separated)</span>
+              <textarea
+                className="personal-modal__textarea"
+                rows={3}
+                placeholder={'Bench Press\nOverhead Press\nTricep Pushdown'}
+                value={splitExercisesRaw}
+                onChange={(e) => {
+                  setSplitExercisesRaw(e.target.value)
+                  if (splitError) setSplitError('')
+                }}
+              />
+            </label>
+
+            {splitError && <p className="dlab-inline-error">{splitError}</p>}
+
+            <div className="personal-modal__actions">
+              <button
+                type="button"
+                className="personal-action-btn personal-action-btn--ghost"
+                onClick={resetSplitForm}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="personal-action-btn">
+                Save Split
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Log Workout Session Modal */}
+      {sessionFormOpen && (
+        <div
+          className="personal-modal-backdrop dos-backdrop-enter"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log Workout"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) resetSessionForm()
+          }}
+        >
+          <form
+            className="personal-modal dos-modal-enter personal-workout-modal personal-workout-modal--wide"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const trimmedTitle = sessionTitle.trim()
+              if (!trimmedTitle) {
+                setSessionError('Enter a session title.')
+                sessionTitleRef.current?.focus()
+                return
+              }
+
+              const parsedExercises: WorkoutExerciseLog[] = []
+              for (const row of sessionExercises) {
+                const exName = row.name.trim()
+                if (!exName) continue
+                const sets = Number.parseInt(row.sets, 10)
+                const reps = Number.parseInt(row.reps, 10)
+                const weightKg = Number.parseFloat(row.weightKg.replace(',', '.') || '0')
+                if (
+                  !Number.isFinite(sets) ||
+                  sets <= 0 ||
+                  !Number.isFinite(reps) ||
+                  reps <= 0 ||
+                  !Number.isFinite(weightKg) ||
+                  weightKg < 0
+                ) {
+                  setSessionError(
+                    `Check sets, reps, and weight (kg) for "${exName}".`,
+                  )
+                  return
+                }
+                parsedExercises.push({
+                  id: row.id,
+                  name: exName,
+                  sets,
+                  reps,
+                  weightKg: Math.round(weightKg * 10) / 10,
+                })
+              }
+
+              if (parsedExercises.length === 0) {
+                setSessionError('Add at least one named exercise.')
+                return
+              }
+
+              onAddSession({
+                date: sessionDate.trim() || todayISO(),
+                title: trimmedTitle,
+                ...(sessionSplitId ? { splitId: sessionSplitId } : {}),
+                exercises: parsedExercises,
+                note: sessionNote.trim(),
+              })
+              resetSessionForm()
+            }}
+          >
+            <div className="personal-modal__head">
+              <h3 className="personal-modal__title">Log Workout</h3>
+              <button
+                type="button"
+                className="personal-modal__close"
+                onClick={resetSessionForm}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="personal-modal__row">
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Date</span>
+                <input
+                  type="date"
+                  className="personal-modal__input"
+                  value={sessionDate}
+                  onChange={(e) => setSessionDate(e.target.value)}
+                  aria-label="Session date"
+                />
+              </label>
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Title</span>
+                <input
+                  ref={sessionTitleRef}
+                  type="text"
+                  className="personal-modal__input"
+                  placeholder="e.g. Push Day"
+                  value={sessionTitle}
+                  onChange={(e) => {
+                    setSessionTitle(e.target.value)
+                    if (sessionError) setSessionError('')
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="personal-modal__field">
+              <span className="personal-modal__label">Exercises</span>
+              <div className="personal-workout-exercises">
+                <div className="personal-workout-exercises__head">
+                  <span>Exercise</span>
+                  <span>Sets</span>
+                  <span>Reps</span>
+                  <span>Weight (kg)</span>
+                  <span aria-hidden="true" />
+                </div>
+
+                {sessionExercises.map((row) => (
+                  <div key={row.id} className="personal-workout-exercises__row">
+                    <input
+                      type="text"
+                      className="personal-modal__input personal-workout-exercises__input"
+                      placeholder="Exercise name…"
+                      value={row.name}
+                      onChange={(e) => updateExerciseRow(row.id, 'name', e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      className="personal-modal__input personal-workout-exercises__input personal-workout-exercises__num"
+                      value={row.sets}
+                      onChange={(e) => updateExerciseRow(row.id, 'sets', e.target.value)}
+                      aria-label="Sets"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      className="personal-modal__input personal-workout-exercises__input personal-workout-exercises__num"
+                      value={row.reps}
+                      onChange={(e) => updateExerciseRow(row.id, 'reps', e.target.value)}
+                      aria-label="Reps"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="personal-modal__input personal-workout-exercises__input personal-workout-exercises__num"
+                      value={row.weightKg}
+                      onChange={(e) => updateExerciseRow(row.id, 'weightKg', e.target.value)}
+                      aria-label="Weight in kg"
+                    />
+                    <button
+                      type="button"
+                      className="personal-modal__close personal-workout-exercises__remove"
+                      onClick={() =>
+                        setSessionExercises((prev) =>
+                          prev.length > 1
+                            ? prev.filter((item) => item.id !== row.id)
+                            : [createEmptyExerciseRow()],
+                        )
+                      }
+                      aria-label="Remove exercise row"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="personal-workout-add-ex"
+                onClick={() =>
+                  setSessionExercises((prev) => [...prev, createEmptyExerciseRow()])
+                }
+              >
+                + Add exercise
+              </button>
+            </div>
+
+            <label className="personal-modal__field">
+              <span className="personal-modal__label">Note (optional)</span>
+              <input
+                type="text"
+                className="personal-modal__input"
+                placeholder="Energy, PRs, tempo…"
+                value={sessionNote}
+                onChange={(e) => setSessionNote(e.target.value)}
+              />
+            </label>
+
+            {sessionError && <p className="dlab-inline-error">{sessionError}</p>}
+
+            <div className="personal-modal__actions">
+              <button
+                type="button"
+                className="personal-action-btn personal-action-btn--ghost"
+                onClick={resetSessionForm}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="personal-action-btn">
+                Save Workout
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }

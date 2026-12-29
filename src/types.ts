@@ -144,9 +144,22 @@ export interface Transaction {
   amount: number
   date: string
 }
+export interface SavingsVault {
+  id: string
+  name: string
+  accentColor: string
+  targetAmount: number
+  savedAmount: number
+  isPrimary?: boolean
+  archived?: boolean
+  createdAt: string
+}
 export interface FinancesFile {
   currency: string
   transactions: Transaction[]
+  vaults?: SavingsVault[]
+  activeVaultId?: string | null
+  openingBalance?: number
 }
 
 export type Priority = 'low' | 'mid' | 'high'
@@ -158,6 +171,7 @@ export interface WishlistItem {
   priority: Priority
   description: string
   bought: boolean
+  url?: string
 }
 export interface WishlistFile {
   items: WishlistItem[]
