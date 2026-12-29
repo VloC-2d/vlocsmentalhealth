@@ -17,6 +17,8 @@ export interface SyncChessProfilesInput {
   lichessUsername?: string
   todayIso?: string
   timeZone?: string
+  previousLichessPuzzleGames?: number | null
+  previousSyncedDate?: string | null
 }
 
 function formatDateInTimeZone(date: Date, timeZone?: string): string {
@@ -229,8 +231,13 @@ interface LichessUserPayload {
     rapid?: { rating?: unknown }
     blitz?: { rating?: unknown }
     bullet?: { rating?: unknown }
-    puzzle?: { rating?: unknown }
+    puzzle?: { rating?: unknown; games?: unknown }
   }
+}
+
+interface LichessActivityEntry {
+  interval?: { start?: unknown; end?: unknown }
+  puzzles?: { score?: { win?: unknown; loss?: unknown } }
 }
 
 interface LichessGamePayload {
@@ -272,6 +279,12 @@ function mapLichessResult(g: LichessGamePayload, lowerUser: string): ChessGameSu
 
 async function fetchLichess(
   username: string,
+  opts: {
+    todayIso: string
+    timeZone?: string
+    previousLichessPuzzleGames?: number | null
+    previousSyncedDate?: string | null
+  },
 ): Promise<{ snapshot: ChessPlatformSnapshot; games: ChessGameSummary[] }> {
   const cleanUser = username.trim()
   const lowerUser = cleanUser.toLowerCase()
@@ -282,12 +295,62 @@ async function fetchLichess(
       `https://lichess.org/api/user/${encoded}`,
     )
 
+    const puzzleGamesTotal = finiteNumberOrNull(userPayload.perfs?.puzzle?.games)
+    let puzzlesToday = 0
+    let activityFailed = false
+
+    try {
+      const activity = await fetchJsonWithTimeout<LichessActivityEntry[]>(
+        `https://lichess.org/api/user/${encoded}/activity`,
+      )
+      if (Array.isArray(activity)) {
+        for (const entry of activity) {
+          const startMs =
+            typeof entry.interval?.start === 'number' && Number.isFinite(entry.interval.start)
+              ? entry.interval.start
+              : null
+          const endMs =
+            typeof entry.interval?.end === 'number' && Number.isFinite(entry.interval.end)
+              ? entry.interval.end
+              : null
+          const startDate =
+            startMs !== null ? formatDateInTimeZone(new Date(startMs), opts.timeZone) : null
+          const endDate =
+            endMs !== null ? formatDateInTimeZone(new Date(endMs - 1), opts.timeZone) : null
+
+          if (startDate === opts.todayIso || endDate === opts.todayIso) {
+            const win = finiteNumberOrNull(entry.puzzles?.score?.win) ?? 0
+            const loss = finiteNumberOrNull(entry.puzzles?.score?.loss) ?? 0
+            puzzlesToday += Math.max(0, Math.round(win)) + Math.max(0, Math.round(loss))
+          }
+        }
+      }
+    } catch {
+      activityFailed = true
+    }
+
+    if (
+      puzzlesToday === 0 &&
+      typeof opts.previousLichessPuzzleGames === 'number' &&
+      Number.isFinite(opts.previousLichessPuzzleGames) &&
+      puzzleGamesTotal !== null &&
+      puzzleGamesTotal > opts.previousLichessPuzzleGames &&
+      (opts.previousSyncedDate === opts.todayIso || activityFailed)
+    ) {
+      const delta = Math.round(puzzleGamesTotal - opts.previousLichessPuzzleGames)
+      if (delta > 0 && delta <= 200) {
+        puzzlesToday = delta
+      }
+    }
+
     const snapshot: ChessPlatformSnapshot = {
       username: cleanUser,
       rapid: finiteNumberOrNull(userPayload.perfs?.rapid?.rating),
       blitz: finiteNumberOrNull(userPayload.perfs?.blitz?.rating),
       bullet: finiteNumberOrNull(userPayload.perfs?.bullet?.rating),
       puzzles: finiteNumberOrNull(userPayload.perfs?.puzzle?.rating),
+      puzzlesToday,
+      puzzleGamesTotal,
     }
 
     let games: ChessGameSummary[] = []
@@ -390,9 +453,21 @@ export async function syncChessProfiles(
   const chessComUser = input.chessComUsername?.trim() ?? ''
   const lichessUser = input.lichessUsername?.trim() ?? ''
 
+  const todayIso =
+    input.todayIso && /^\d{4}-\d{2}-\d{2}$/.test(input.todayIso)
+      ? input.todayIso
+      : formatDateInTimeZone(new Date(), input.timeZone)
+
   const [chessComRes, lichessRes] = await Promise.all([
     chessComUser ? fetchChessCom(chessComUser) : Promise.resolve(null),
-    lichessUser ? fetchLichess(lichessUser) : Promise.resolve(null),
+    lichessUser
+      ? fetchLichess(lichessUser, {
+          todayIso,
+          timeZone: input.timeZone,
+          previousLichessPuzzleGames: input.previousLichessPuzzleGames,
+          previousSyncedDate: input.previousSyncedDate,
+        })
+      : Promise.resolve(null),
   ])
 
   const combinedGames = [
@@ -401,11 +476,6 @@ export async function syncChessProfiles(
   ]
     .sort((a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt))
     .slice(0, MAX_COMBINED_GAMES)
-
-  const todayIso =
-    input.todayIso && /^\d{4}-\d{2}-\d{2}$/.test(input.todayIso)
-      ? input.todayIso
-      : formatDateInTimeZone(new Date(), input.timeZone)
 
   let blitzBulletTodayCount = 0
   let blitzBulletTodayMinutes = 0
@@ -428,6 +498,7 @@ export async function syncChessProfiles(
     recentGames: combinedGames,
     blitzBulletTodayCount,
     blitzBulletTodayMinutes,
+    lichessPuzzlesToday: lichessRes?.snapshot.puzzlesToday ?? 0,
     syncedAt: new Date().toISOString(),
   }
 }

@@ -157,6 +157,12 @@ export function MentalAgilityPanel({
   const [trainingBusy, setTrainingBusy] = useState(false)
 
   const chessSnapshot = state.profile.chessSnapshot ?? null
+  const lichessPuzzlesToday =
+    chessSnapshot?.lichess?.puzzlesToday ?? chessSnapshot?.lichessPuzzlesToday ?? 0
+  const recentChessSessions = useMemo(
+    () => state.chessSessions.slice(0, 6),
+    [state.chessSessions],
+  )
   const recentChessGames = useMemo(
     () => (chessSnapshot?.recentGames ?? []).slice(0, 10),
     [chessSnapshot?.recentGames],
@@ -426,6 +432,11 @@ export function MentalAgilityPanel({
             <h2 className="stats-panel__title">Chess Telemetry</h2>
           </div>
           <div className="stats-panel__head-right">
+            {lichessPuzzlesToday > 0 && (
+              <span className="stats-pill stats-pill--healthy">
+                {`Lichess · ${lichessPuzzlesToday} ${lichessPuzzlesToday === 1 ? 'puzzle' : 'puzzles'}`}
+              </span>
+            )}
             {chessSnapshot?.syncedAt && (
               <span className="stats-label">
                 Synced {formatSyncTimestamp(chessSnapshot.syncedAt)}
@@ -570,6 +581,42 @@ export function MentalAgilityPanel({
               >
                 Log as Gaming
               </button>
+            </div>
+          )}
+
+          {/* Recent Puzzle & Training Sessions */}
+          {recentChessSessions.length > 0 && (
+            <div className="stats-mental-history">
+              <div className="stats-mental-discipline__head">
+                <h3 className="stats-overview-card__title">Recent Puzzle &amp; Training Sessions</h3>
+                <span className="stats-label">{recentChessSessions.length} shown</span>
+              </div>
+              <div className="stats-mental-sprint-list">
+                {recentChessSessions.map((session) => {
+                  const sourceLabel =
+                    session.platform === 'chess_com'
+                      ? 'Chess.com'
+                      : session.platform === 'lichess'
+                        ? 'Lichess'
+                        : session.platform === 'dojo'
+                          ? 'Dojo'
+                          : 'Both'
+                  const countLabel =
+                    session.puzzlesSolved > 0
+                      ? `${session.puzzlesSolved} ${session.puzzlesSolved === 1 ? 'puzzle' : 'puzzles'}`
+                      : toTitleCase(session.kind)
+                  return (
+                    <div key={session.id} className="stats-mental-sprint-row">
+                      <span>{`${sourceLabel} · ${countLabel}`}</span>
+                      <span>{toTitleCase(session.kind)}</span>
+                      <span>{session.date}</span>
+                      <span className={session.creditsAwarded > 0 ? 'is-pos' : ''}>
+                        {session.creditsAwarded > 0 ? `+${session.creditsAwarded} cr` : '0 cr'}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )}
 

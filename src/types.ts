@@ -124,8 +124,16 @@ export interface CalendarEvent {
   /** Optional academic subject slug for exam events. */
   subjectSlug?: string
 }
+export interface VacationPeriod {
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+}
+
 export interface CalendarFile {
   events: CalendarEvent[]
+  vacations?: VacationPeriod[]
 }
 
 export type TransactionType = 'income' | 'expense'
@@ -495,6 +503,7 @@ export interface WhiteboardBoard {
 export interface WhiteboardFile {
   activeBoardId: string
   boards: WhiteboardBoard[]
+  recentColors?: string[]
 }
 
 export type PauSubjectKey =

@@ -1,5 +1,5 @@
-import type { ScheduleFile, Task } from '../types'
-import { parseLocalIsoDate } from './engine'
+import type { ScheduleFile, Task, VacationPeriod } from '../types'
+import { parseLocalIsoDate } from './engine.ts'
 import type { AcademicSubject, ExamRecord, GamificationState } from './types'
 
 export interface StatsDayBadge {
@@ -273,4 +273,92 @@ export function buildStatsCalendarBadges(state: GamificationState): Map<string, 
   }
 
   return badgesByDate
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const ISO_WEEK_KEY_RE = /^(\d{4})-W(\d{2})$/
+
+function formatUtcIsoDate(date: Date): string {
+  const y = date.getUTCFullYear()
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(date.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/**
+ * Returns the first vacation period covering `isoDate` (YYYY-MM-DD), or null if none.
+ */
+export function findActiveVacationForDate(
+  isoDate: string,
+  vacations?: VacationPeriod[],
+): VacationPeriod | null {
+  if (!ISO_DATE_RE.test(isoDate) || !vacations || vacations.length === 0) return null
+  for (const period of vacations) {
+    if (!ISO_DATE_RE.test(period.startDate) || !ISO_DATE_RE.test(period.endDate)) continue
+    if (period.startDate > period.endDate) continue
+    if (period.startDate <= isoDate && isoDate <= period.endDate) {
+      return period
+    }
+  }
+  return null
+}
+
+/**
+ * Returns the covering vacation period if ALL 5 weekdays (Mon–Fri) of ISO week `YYYY-Www`
+ * fall inside any vacation period(s). Covers both 5-day Mon–Fri breaks and 7-day Mon–Sun weeks.
+ */
+export function isFullVacationWeek(
+  weekKey: string,
+  vacations?: VacationPeriod[],
+): VacationPeriod | null {
+  if (!vacations || vacations.length === 0) return null
+  const match = ISO_WEEK_KEY_RE.exec(weekKey)
+  if (!match) return null
+
+  const year = Number(match[1])
+  const week = Number(match[2])
+  if (!Number.isInteger(year) || !Number.isInteger(week) || week < 1 || week > 53) {
+    return null
+  }
+
+  // ISO-8601 week 1 always contains January 4th.
+  const jan4 = new Date(Date.UTC(year, 0, 4))
+  const jan4IsoDay = jan4.getUTCDay() || 7 // 1 = Mon .. 7 = Sun
+  const week1MondayMs = Date.UTC(year, 0, 4 - (jan4IsoDay - 1))
+  const targetMondayMs = week1MondayMs + (week - 1) * 7 * 86_400_000
+
+  let firstMatch: VacationPeriod | null = null
+  for (let offset = 0; offset < 5; offset += 1) {
+    const weekdayIso = formatUtcIsoDate(new Date(targetMondayMs + offset * 86_400_000))
+    const covered = findActiveVacationForDate(weekdayIso, vacations)
+    if (!covered) return null
+    if (!firstMatch) firstMatch = covered
+  }
+
+  return firstMatch
+}
+
+/**
+ * Computes the effective weekly quota for `weekKey`, applying `ratio` (default 50%)
+ * when all 5 weekdays (Mon–Fri) of that week fall inside vacation period(s).
+ */
+export function computeEffectiveWeeklyQuota(
+  baseQuota: number,
+  weekKey: string,
+  vacations?: VacationPeriod[],
+  ratio = 0.5,
+): { quota: number; isReduced: boolean; vacationName: string | null } {
+  const match = isFullVacationWeek(weekKey, vacations)
+  if (match) {
+    return {
+      quota: Math.max(1, Math.round(baseQuota * ratio)),
+      isReduced: true,
+      vacationName: match.name,
+    }
+  }
+  return {
+    quota: baseQuota,
+    isReduced: false,
+    vacationName: null,
+  }
 }

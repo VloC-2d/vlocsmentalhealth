@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { SmoothCollapse, useTabGlide } from '../components/MotionPrimitives'
 import { fetchLessonDetail, notebookDownloadUrl } from '../lib/api'
 import { addDays, toISODate, uid } from '../lib/dates'
 import { LessonMarkdown, parseMasteryCheck } from '../learning/renderers/LessonMarkdown'
 import { MathText } from '../learning/renderers/MathText'
+import { VisualRenderer } from '../learning/renderers/VisualRenderer'
 import type {
   CurriculumLessonRow,
   LearningProgressFile,
@@ -12,10 +14,18 @@ import type {
   SpacedReviewInterval,
   SpacedReviewItem,
 } from '../types'
+import './lesson-reader.css'
 
 type ReaderTab = 'lesson' | 'notebook' | 'solutions' | 'mastery'
 
 const DEFAULT_INTERVALS: SpacedReviewInterval[] = [1, 3, 7, 14]
+
+const READER_TABS: ReadonlyArray<{ id: ReaderTab; label: string }> = [
+  { id: 'lesson', label: 'Lesson' },
+  { id: 'notebook', label: 'Notebook' },
+  { id: 'solutions', label: 'Solutions' },
+  { id: 'mastery', label: 'Mastery Check' },
+]
 
 export interface LessonReaderViewProps {
   lessonId: string
@@ -49,6 +59,30 @@ function stripLeadingH1(markdown: string): string {
     restIdx += 1
   }
   return lines.slice(restIdx).join('\n')
+}
+
+/**
+ * Strips inline `:::visual ... :::` directives from prose when visuals are
+ * presented inside the collapsible `X visuals ▾` drawer instead of dumped above the text.
+ */
+function stripVisualDirectives(markdown: string): string {
+  const lines = markdown.split(/\r?\n/)
+  const out: string[] = []
+  let skipping = false
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!skipping && /^:::visual\b/i.test(trimmed)) {
+      if (/^:::visual\b.*:::\s*$/i.test(trimmed)) continue
+      skipping = true
+      continue
+    }
+    if (skipping) {
+      if (trimmed === ':::') skipping = false
+      continue
+    }
+    out.push(line)
+  }
+  return out.join('\n')
 }
 
 function categoryLabel(code: LessonCategory): string {
@@ -96,6 +130,7 @@ export function LessonReaderView({
   onOpenLesson,
 }: LessonReaderViewProps) {
   const [activeTab, setActiveTab] = useState<ReaderTab>('lesson')
+  const [visualsOpen, setVisualsOpen] = useState(false)
   const [detail, setDetail] = useState<LessonDetailResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -106,10 +141,14 @@ export function LessonReaderView({
   const [hasChecked, setHasChecked] = useState(false)
   const [completionNotice, setCompletionNotice] = useState<string | null>(null)
 
+  const tabsRef = useRef<HTMLElement>(null)
+  const tabGlide = useTabGlide(tabsRef, activeTab)
+
   const savedEntry = progress.lessons?.[lessonId]
 
   useEffect(() => {
     setActiveTab('lesson')
+    setVisualsOpen(false)
     setAttemptNoteDraft('')
     const savedAnswers = progress.lessons?.[lessonId]?.checkAnswers ?? {}
     setAnswerDrafts(savedAnswers)
@@ -179,10 +218,13 @@ export function LessonReaderView({
     return parseMasteryCheck(detail.lessonMarkdown)
   }, [detail])
 
-  const lessonBodyMarkdown = useMemo(
-    () => (detail ? stripLeadingH1(detail.lessonMarkdown) : ''),
-    [detail],
-  )
+  const lessonVisuals = detail?.visuals?.visuals ?? []
+
+  const lessonBodyMarkdown = useMemo(() => {
+    if (!detail) return ''
+    const base = stripLeadingH1(detail.lessonMarkdown)
+    return lessonVisuals.length > 0 ? stripVisualDirectives(base) : base
+  }, [detail, lessonVisuals.length])
 
   const updateLessonEntry = (
     targetId: string,
@@ -339,24 +381,27 @@ export function LessonReaderView({
 
   const breadcrumb =
     displayStep > 0
-      ? `Track ${displayTrack} · Step #${String(displayStep).padStart(2, '0')} · ${categoryLabel(displayCategory)}`
+      ? `Track ${displayTrack} · Step ${displayStep}`
       : `Track ${displayTrack} · ${lessonId}`
 
   const renderTopNav = () => (
-    <div className="dlab-reader__topnav">
-      <div className="dlab-reader__topnav-left">
-        <button type="button" className="dlab-back-btn dlab-reader__back" onClick={onBack}>
-          ← Back to IOAI
+    <header className="lr-topbar">
+      <div className="lr-topbar__left">
+        <button type="button" className="lr-back" onClick={onBack}>
+          ← IOAI
         </button>
-        <span className="dlab-reader__crumb">{breadcrumb}</span>
+        <span className="lr-crumb-sep" aria-hidden="true">
+          /
+        </span>
+        <span className="lr-crumb">{breadcrumb}</span>
       </div>
 
       {(prevReadyId || nextReadyId) && (
-        <div className="dlab-reader__nav-links">
+        <div className="lr-topbar__right">
           {prevReadyId && (
             <button
               type="button"
-              className="dlab-dark-btn dlab-reader__nav-btn"
+              className="lr-nav-link"
               onClick={() => onOpenLesson(prevReadyId)}
             >
               ← {prevReadyId}
@@ -365,24 +410,24 @@ export function LessonReaderView({
           {nextReadyId && (
             <button
               type="button"
-              className="dlab-dark-btn dlab-reader__nav-btn"
+              className="lr-nav-link"
               onClick={() => onOpenLesson(nextReadyId)}
             >
-              {nextReadyId} →
+              Next: {nextReadyId} →
             </button>
           )}
         </div>
       )}
-    </div>
+    </header>
   )
 
   if (loading) {
     return (
-      <div className="dlab-reader">
+      <div className="lr-shell">
         {renderTopNav()}
-        <div className="dlab-reader__column">
-          <div className="dlab-reader__state">
-            <p className="dlab-mono-label">LOADING LESSON {lessonId}…</p>
+        <div className="lr-column">
+          <div className="lr-state">
+            <p className="lr-label-muted">Loading lesson {lessonId}…</p>
           </div>
         </div>
       </div>
@@ -391,14 +436,14 @@ export function LessonReaderView({
 
   if (error) {
     return (
-      <div className="dlab-reader">
+      <div className="lr-shell">
         {renderTopNav()}
-        <div className="dlab-reader__column">
-          <div className="dlab-reader__state">
-            <h1 className="dlab-reader__title">{displayTitle}</h1>
-            <p className="dlab-inline-error">Could not load lesson: {error}</p>
+        <div className="lr-column">
+          <div className="lr-state">
+            <h1 className="lr-title">{displayTitle}</h1>
+            <p className="lr-error">Could not load lesson: {error}</p>
             <div>
-              <button type="button" className="dlab-dark-btn" onClick={onBack}>
+              <button type="button" className="lr-btn-ghost" onClick={onBack}>
                 ← Back to IOAI
               </button>
             </div>
@@ -409,39 +454,36 @@ export function LessonReaderView({
   }
 
   if (notPublished || !detail) {
-    const stepLabel = displayStep > 0 ? `Step #${String(displayStep).padStart(2, '0')}` : null
     return (
-      <div className="dlab-reader">
+      <div className="lr-shell">
         {renderTopNav()}
-        <div className="dlab-reader__column">
-          <div className="dlab-reader__card">
-            <div className="dlab-reader__card-head">
-              <span className="dlab-reader__tag">NOT PUBLISHED YET · OUTLINE</span>
-              <span className="dlab-mono-label">{lessonId}</span>
-            </div>
-            <h1 className="dlab-reader__title">{displayTitle}</h1>
-            <div className="dlab-reader__meta">
+        <div className="lr-column">
+          <div className="lr-card">
+            <span className="lr-eyebrow">Outline · Not published yet</span>
+            <h1 className="lr-title">{displayTitle}</h1>
+            <div className="lr-meta">
               <span>{lessonId}</span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>
                 Track {displayTrack}
                 {displayTrackTitle ? ` — ${displayTrackTitle}` : ''}
               </span>
-              {stepLabel && (
+              {displayStep > 0 && (
                 <>
-                  <span>·</span>
-                  <span>{stepLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Step {displayStep}</span>
                 </>
               )}
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>{categoryLabel(displayCategory)}</span>
             </div>
-            <p className="dlab-reader__subtitle">
-              This lesson is still in outline state. Ask the IOAI Prep Agent to author it in{' '}
-              <code>~/DailyOS-Data/learning/lessons/</code>.
+            <p className="lr-muted">
+              This lesson is still in outline state. Author it in{' '}
+              <code className="lesson-inline-code">~/DailyOS-Data/learning/lessons/</code> when
+              ready.
             </p>
             <div>
-              <button type="button" className="dlab-dark-btn" onClick={onBack}>
+              <button type="button" className="lr-btn-ghost" onClick={onBack}>
                 ← Back to IOAI
               </button>
             </div>
@@ -470,36 +512,35 @@ export function LessonReaderView({
   const canCompleteLesson = hasAttemptConfirmed && hasCheckPassed && hasSummary
 
   return (
-    <div className="dlab-reader">
+    <div className="lr-shell">
       {renderTopNav()}
 
-      <div className="dlab-reader__column">
-        <header className="dlab-reader__header">
-          <h1 className="dlab-reader__title">{displayTitle}</h1>
-
-          <div className="dlab-reader__meta">
-            <span>
-              ~{detail.meta.estimatedReadingMinutes}m read · ~{detail.meta.estimatedPracticeMinutes}m
-              practice
-            </span>
+      <div className="lr-column">
+        <header className="lr-header">
+          <div className="lr-meta">
+            <span>{detail.meta.estimatedReadingMinutes}m read</span>
             <span aria-hidden="true">·</span>
-            <span className={isCompleted ? 'dlab-reader__status-done' : ''}>
-              {isCompleted ? 'COMPLETED' : 'READY'}
+            <span>{detail.meta.estimatedPracticeMinutes}m practice</span>
+            <span aria-hidden="true">·</span>
+            <span className={isCompleted ? 'lr-meta__dot' : ''}>
+              {isCompleted ? 'Completed' : 'Ready'}
             </span>
           </div>
 
+          <h1 className="lr-title">{displayTitle}</h1>
+
           {detail.meta.datasets.length > 0 && (
-            <div className="dlab-reader__datasets" aria-label="Dataset provenance">
+            <div className="lr-datasets" aria-label="Dataset provenance">
               {detail.meta.datasets.map((ds) => (
-                <span key={ds.id} className="dlab-reader__dataset-pill">
-                  <span className="dlab-reader__dataset-prov">{ds.provenance}</span>
-                  <span className="dlab-reader__dataset-name">{ds.label}</span>
+                <span key={ds.id} className="lr-dataset-chip">
+                  <span className="lr-dataset-chip__prov">{ds.provenance}</span>
+                  <span>{ds.label}</span>
                   {isSafeHttpUrl(ds.sourceUrl) && (
                     <a
                       href={ds.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="dlab-reader__dataset-link"
+                      className="lr-dataset-chip__link"
                     >
                       Source ↗
                     </a>
@@ -510,64 +551,111 @@ export function LessonReaderView({
           )}
         </header>
 
-        <nav className="dlab-reader__tabs" role="tablist" aria-label="Lesson sections">
-          {(
-            [
-              { id: 'lesson', label: '01 · Lesson' },
-              { id: 'notebook', label: '02 · Notebook' },
-              { id: 'solutions', label: '03 · Solutions' },
-              { id: 'mastery', label: '04 · Mastery Check' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              className={`dlab-reader__tab${activeTab === tab.id ? ' is-active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
+        <div className="lr-tabbar">
+          <nav
+            ref={tabsRef}
+            className="lr-tabs dos-tab-track"
+            role="tablist"
+            aria-label="Lesson sections"
+          >
+            {READER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                data-tab-active={activeTab === tab.id ? 'true' : undefined}
+                className={`lr-tab${activeTab === tab.id ? ' is-active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+            <span
+              className="dos-tab-indicator dos-tab-indicator--underline"
+              aria-hidden="true"
+              style={{
+                transform: `translate3d(${tabGlide.x}px, 0, 0) scaleX(${tabGlide.width})`,
+                opacity: tabGlide.ready ? 1 : 0,
+              }}
+            />
+          </nav>
 
-        <div className="dlab-reader__body">
+          {lessonVisuals.length > 0 && activeTab === 'lesson' && (
+            <button
+              type="button"
+              className={`lr-visuals-chip${visualsOpen ? ' is-open' : ''}`}
+              aria-expanded={visualsOpen}
+              onClick={() => setVisualsOpen((prev) => !prev)}
+            >
+              <span>
+                {lessonVisuals.length} {lessonVisuals.length === 1 ? 'visual' : 'visuals'}
+              </span>
+              <span className="lr-visuals-chip__chev" aria-hidden="true">
+                ▾
+              </span>
+            </button>
+          )}
+        </div>
+
+        {lessonVisuals.length > 0 && activeTab === 'lesson' && (
+          <SmoothCollapse open={visualsOpen}>
+            <div className="lr-visuals-drawer">
+              <div className="lr-visuals-drawer__head">
+                <span className="lr-visuals-drawer__label">Illustrative visuals</span>
+                <button
+                  type="button"
+                  className="lr-nav-link"
+                  onClick={() => setVisualsOpen(false)}
+                >
+                  Hide
+                </button>
+              </div>
+              {lessonVisuals.map((spec) => (
+                <div key={spec.id} className="lr-visual-card">
+                  <VisualRenderer visual={spec} datasets={detail.meta.datasets} />
+                </div>
+              ))}
+            </div>
+          </SmoothCollapse>
+        )}
+
+        <main className="lr-body">
           {activeTab === 'lesson' && (
-            <div className="dlab-reader__pane">
+            <div className="lr-pane">
               <LessonMarkdown
                 markdown={lessonBodyMarkdown}
-                visuals={detail.visuals?.visuals ?? []}
+                visuals={lessonVisuals}
                 datasets={detail.meta.datasets}
                 notebookUrl={detail.hasNotebook ? notebookDownloadUrl(detail.meta.id) : undefined}
               />
 
-              <footer className="dlab-reader__foot">
+              <footer className="lr-footer">
                 <button
                   type="button"
-                  className="dlab-white-btn"
+                  className="lr-btn-primary"
                   onClick={() => setActiveTab('notebook')}
                 >
-                  Next: 02 · Notebook →
+                  Continue to Notebook →
                 </button>
                 <button
                   type="button"
-                  className="dlab-dark-btn"
+                  className="lr-btn-ghost"
                   onClick={() => setActiveTab('mastery')}
                 >
-                  Jump to 04 · Mastery Check
+                  Jump to Mastery Check
                 </button>
               </footer>
             </div>
           )}
 
           {activeTab === 'notebook' && (
-            <div className="dlab-reader__pane dlab-reader__stack">
-              <section className="dlab-reader__card">
-                <div className="dlab-reader__card-head">
+            <div className="lr-pane">
+              <section className="lr-card">
+                <div className="lr-card__head">
                   <div>
-                    <h2 className="dlab-reader__section-title">Practice Notebook</h2>
-                    <p className="dlab-muted-line">
+                    <h2 className="lr-section-title">Practice Notebook</h2>
+                    <p className="lr-muted">
                       Complete every TODO cell in Colab, Kaggle, or local Jupyter before unlocking
                       worked solutions.
                     </p>
@@ -576,20 +664,20 @@ export function LessonReaderView({
                     <a
                       href={notebookDownloadUrl(detail.meta.id)}
                       download
-                      className="dlab-white-btn"
+                      className="lr-btn-primary"
                     >
                       Download exercises.ipynb
                     </a>
                   ) : (
-                    <span className="dlab-mono-label">No notebook attached</span>
+                    <span className="lr-label-muted">No notebook attached</span>
                   )}
                 </div>
               </section>
 
               {detail.meta.objectives.length > 0 && (
-                <section className="dlab-reader__card">
-                  <h2 className="dlab-reader__section-title">Learning Objectives</h2>
-                  <ol className="dlab-reader__objectives">
+                <section className="lr-card">
+                  <h2 className="lr-section-title">Learning Objectives</h2>
+                  <ol className="lr-objectives">
                     {detail.meta.objectives.map((obj, idx) => (
                       <li key={idx}>
                         <MathText text={obj} />
@@ -600,23 +688,23 @@ export function LessonReaderView({
               )}
 
               {detail.meta.datasets.length > 0 && (
-                <section className="dlab-reader__card">
-                  <h2 className="dlab-reader__section-title">Dataset Notes</h2>
-                  <div className="dlab-reader__dataset-list">
+                <section className="lr-card">
+                  <h2 className="lr-section-title">Dataset Notes</h2>
+                  <div className="lr-dataset-list">
                     {detail.meta.datasets.map((ds) => (
-                      <div key={ds.id} className="dlab-reader__dataset-row">
-                        <div className="dlab-reader__dataset-row-left">
-                          <span className="dlab-mono-label">{ds.id}</span>
+                      <div key={ds.id} className="lr-dataset-row">
+                        <div className="lr-dataset-row__left">
+                          <span className="lr-label-muted">{ds.id}</span>
                           <span>{ds.label}</span>
                         </div>
-                        <div className="dlab-reader__dataset-row-right">
-                          <span className="dlab-reader__tag">{ds.provenance}</span>
+                        <div className="lr-dataset-row__right">
+                          <span className="lr-dataset-chip__prov">{ds.provenance}</span>
                           {isSafeHttpUrl(ds.sourceUrl) && (
                             <a
                               href={ds.sourceUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="dlab-reader__dataset-link"
+                              className="lr-dataset-chip__link"
                             >
                               Source ↗
                             </a>
@@ -631,22 +719,22 @@ export function LessonReaderView({
           )}
 
           {activeTab === 'solutions' && (
-            <div className="dlab-reader__pane dlab-reader__stack">
+            <div className="lr-pane">
               {!savedEntry?.attemptConfirmedAt ? (
-                <section className="dlab-reader__lock">
-                  <span className="dlab-reader__tag">REVEAL-AFTER-ATTEMPT</span>
-                  <h2 className="dlab-reader__section-title">Worked solutions are locked</h2>
-                  <p className="dlab-muted-line">
+                <section className="lr-card lr-card--accent-left">
+                  <span className="lr-eyebrow">Reveal after attempt</span>
+                  <h2 className="lr-section-title">Worked solutions are locked</h2>
+                  <p className="lr-muted">
                     Finish your independent derivations and notebook exercises first. Confirming an
-                    attempt records a timestamp in progress.json and unlocks worked solutions.
+                    attempt records a timestamp and unlocks worked solutions.
                   </p>
 
-                  <label className="dlab-reader__field">
-                    <span className="dlab-mono-label">
+                  <label className="lr-field">
+                    <span className="lr-label-muted">
                       Optional attempt note (where you got stuck or result obtained)
                     </span>
                     <textarea
-                      className="dlab-reader__textarea"
+                      className="lr-textarea"
                       rows={3}
                       placeholder="Brief note on your independent attempt…"
                       value={attemptNoteDraft}
@@ -657,7 +745,7 @@ export function LessonReaderView({
                   <div>
                     <button
                       type="button"
-                      className="dlab-white-btn"
+                      className="lr-btn-primary"
                       onClick={handleConfirmAttempt}
                     >
                       Confirm attempt &amp; reveal solutions
@@ -666,23 +754,23 @@ export function LessonReaderView({
                 </section>
               ) : (
                 <>
-                  <div className="dlab-reader__unlocked-bar">
-                    <span className="dlab-mono-label">
+                  <div className="lr-unlocked-bar">
+                    <span className="lr-label-muted">
                       Solutions unlocked · {savedEntry.attemptConfirmedAt.slice(0, 10)}
                     </span>
                     {savedEntry.attemptNote && (
-                      <span className="dlab-muted-line">Note: {savedEntry.attemptNote}</span>
+                      <span className="lr-muted">Note: {savedEntry.attemptNote}</span>
                     )}
                   </div>
 
                   {detail.solutionsMarkdown ? (
                     <LessonMarkdown
                       markdown={detail.solutionsMarkdown}
-                      visuals={detail.visuals?.visuals ?? []}
+                      visuals={lessonVisuals}
                       datasets={detail.meta.datasets}
                     />
                   ) : (
-                    <p className="dlab-empty">No worked solutions file available for this lesson.</p>
+                    <p className="lr-muted">No worked solutions file available for this lesson.</p>
                   )}
                 </>
               )}
@@ -690,28 +778,28 @@ export function LessonReaderView({
           )}
 
           {activeTab === 'mastery' && (
-            <div className="dlab-reader__pane dlab-reader__stack">
-              <div className="dlab-reader__mastery-head">
+            <div className="lr-pane">
+              <div className="lr-card__head">
                 <div>
-                  <h2 className="dlab-reader__section-title">
+                  <h2 className="lr-section-title">
                     Mastery Check ({questions.length} questions)
                   </h2>
-                  <p className="dlab-muted-line">
-                    Score 100% on the check questions, write a 3-sentence synthesis, and ensure your
-                    attempt is confirmed to schedule spaced reviews.
+                  <p className="lr-muted">
+                    Score 100% on the check questions, write a 3-sentence synthesis, and confirm
+                    your attempt to schedule spaced reviews.
                   </p>
                 </div>
-                <span className="dlab-mono-label">
+                <span className="lr-label-muted">
                   {hasChecked
-                    ? `Score: ${checkedCount} / ${questions.length}${hasCheckPassed ? ' · PASSED' : ''}`
+                    ? `Score: ${checkedCount} / ${questions.length}${hasCheckPassed ? ' · Passed' : ''}`
                     : `${questions.length} questions`}
                 </span>
               </div>
 
               {questions.length === 0 ? (
-                <p className="dlab-empty">No mastery check questions found in this lesson.</p>
+                <p className="lr-muted">No mastery check questions found in this lesson.</p>
               ) : (
-                <div className="dlab-reader__questions">
+                <div className="lr-questions">
                   {questions.map((q, idx) => {
                     const currentVal = answerDrafts[q.id] ?? ''
                     const persistedVal = savedAnswers[q.id] ?? ''
@@ -721,30 +809,28 @@ export function LessonReaderView({
                       isAnswered && normalizeAnswer(evaluatedVal) === normalizeAnswer(q.answer)
 
                     return (
-                      <div key={q.id} className="dlab-reader__question">
-                        <div className="dlab-reader__question-top">
-                          <span className="dlab-mono-label">
-                            Q{String(idx + 1).padStart(2, '0')} ·{' '}
+                      <div key={q.id} className="lr-question">
+                        <div className="lr-question__top">
+                          <span className="lr-label-muted">
+                            Question {idx + 1} ·{' '}
                             {q.kind === 'single-choice' ? 'Single choice' : 'Short answer'}
                           </span>
                           {hasChecked && isAnswered && (
                             <span
-                              className={`dlab-reader__q-status${
-                                isCorrect ? ' is-pass' : ' is-fail'
-                              }`}
+                              className={`lr-q-status${isCorrect ? ' is-pass' : ' is-fail'}`}
                             >
                               {isCorrect ? 'Correct' : 'Incorrect'}
                             </span>
                           )}
                         </div>
 
-                        <div className="dlab-reader__question-prompt">
+                        <div className="lr-question__prompt">
                           <MathText text={q.prompt} />
                         </div>
 
                         {q.kind === 'single-choice' && q.options ? (
                           <div
-                            className="dlab-reader__options"
+                            className="lr-options"
                             role="radiogroup"
                             aria-label={q.prompt}
                           >
@@ -756,15 +842,15 @@ export function LessonReaderView({
                                   type="button"
                                   role="radio"
                                   aria-checked={selected}
-                                  className={`dlab-reader__option${selected ? ' is-selected' : ''}`}
+                                  className={`lr-option${selected ? ' is-selected' : ''}`}
                                   onClick={() =>
                                     setAnswerDrafts((prev) => ({ ...prev, [q.id]: opt }))
                                   }
                                 >
-                                  <span className="dlab-reader__option-idx">
+                                  <span className="lr-option__idx">
                                     {String.fromCharCode(65 + optIdx)}
                                   </span>
-                                  <span className="dlab-reader__option-text">
+                                  <span>
                                     <MathText text={opt} />
                                   </span>
                                 </button>
@@ -774,7 +860,7 @@ export function LessonReaderView({
                         ) : (
                           <input
                             type="text"
-                            className="dlab-inline-input"
+                            className="lr-input"
                             placeholder="Type your answer…"
                             value={currentVal}
                             onChange={(e) =>
@@ -784,13 +870,13 @@ export function LessonReaderView({
                         )}
 
                         {hasChecked && isAnswered && (
-                          <div className="dlab-reader__feedback">
-                            <p className="dlab-reader__feedback-ans">
-                              <span className="dlab-mono-label">Answer: </span>
+                          <div className="lr-feedback">
+                            <p>
+                              <span className="lr-label-muted">Answer: </span>
                               <MathText text={q.answer} />
                             </p>
                             {q.explanation && (
-                              <p className="dlab-reader__feedback-exp">
+                              <p className="lr-muted">
                                 <MathText text={q.explanation} />
                               </p>
                             )}
@@ -802,61 +888,61 @@ export function LessonReaderView({
                 </div>
               )}
 
-              <div className="dlab-reader__check-actions">
-                <button type="button" className="dlab-white-btn" onClick={handleCheckAnswers}>
+              <div className="lr-check-actions">
+                <button type="button" className="lr-btn-primary" onClick={handleCheckAnswers}>
                   Check Answers
                 </button>
                 {hasChecked && !hasCheckPassed && (
-                  <span className="dlab-mono-label">
-                    Review any missed items and click Check Answers again to pass.
+                  <span className="lr-label-muted">
+                    Review any missed items and check again to pass.
                   </span>
                 )}
               </div>
 
-              <section className="dlab-reader__card">
-                <h3 className="dlab-reader__section-title">Explain It in 3 Sentences</h3>
-                <p className="dlab-muted-line">
+              <section className="lr-card">
+                <h3 className="lr-section-title">Explain It in 3 Sentences</h3>
+                <p className="lr-muted">
                   <MathText text={threeSentencePrompt} />
                 </p>
                 <textarea
-                  className="dlab-reader__textarea"
+                  className="lr-textarea"
                   rows={4}
-                  placeholder="Write 3 crisp sentences here (saved directly to disk)…"
+                  placeholder="Write 3 crisp sentences here…"
                   value={summaryText}
                   onChange={(e) => handleSummaryChange(e.target.value)}
                 />
               </section>
 
-              <section className="dlab-reader__close">
-                <div className="dlab-reader__reqs">
-                  <span className={`dlab-reader__req${hasAttemptConfirmed ? ' is-met' : ''}`}>
-                    {hasAttemptConfirmed ? '✓' : '○'} Attempt confirmed (03 · Solutions)
+              <section className="lr-card">
+                <div className="lr-reqs">
+                  <span className={`lr-req${hasAttemptConfirmed ? ' is-met' : ''}`}>
+                    {hasAttemptConfirmed ? '✓' : '○'} Attempt confirmed
                   </span>
-                  <span className={`dlab-reader__req${hasCheckPassed ? ' is-met' : ''}`}>
+                  <span className={`lr-req${hasCheckPassed ? ' is-met' : ''}`}>
                     {hasCheckPassed ? '✓' : '○'} Mastery check passed
                   </span>
-                  <span className={`dlab-reader__req${hasSummary ? ' is-met' : ''}`}>
+                  <span className={`lr-req${hasSummary ? ' is-met' : ''}`}>
                     {hasSummary ? '✓' : '○'} 3-sentence summary
                   </span>
                 </div>
 
-                <div className="dlab-reader__close-row">
+                <div className="lr-check-actions">
                   <button
                     type="button"
-                    className="dlab-white-btn"
+                    className="lr-btn-primary"
                     disabled={!canCompleteLesson}
                     onClick={handleCompleteLesson}
                   >
-                    Complete Lesson &amp; Schedule 1/3/7/14d Reviews
+                    Complete Lesson &amp; Schedule Reviews
                   </button>
                   {completionNotice && (
-                    <span className="dlab-mono-label">{completionNotice}</span>
+                    <span className="lr-label-muted">{completionNotice}</span>
                   )}
                 </div>
               </section>
             </div>
           )}
-        </div>
+        </main>
       </div>
     </div>
   )

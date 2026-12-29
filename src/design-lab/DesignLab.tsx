@@ -32,6 +32,8 @@ import type {
   TransactionType,
   TypingProgressFile,
   TypingSessionRecord,
+  VacationPeriod,
+  WhiteboardFile,
   WishlistFile,
   WishlistItem,
   WorkoutSession,
@@ -89,6 +91,20 @@ const EMPTY_FINANCES: FinancesFile = { currency: 'EUR', transactions: [] }
 const EMPTY_WISHLIST: WishlistFile = { items: [] }
 const EMPTY_WORKOUTS: WorkoutsFile = { splits: [], sessions: [] }
 const EMPTY_PROJECTS: ProjectsFile = { projects: [] }
+const EMPTY_WHITEBOARD: WhiteboardFile = {
+  activeBoardId: 'board-1',
+  boards: [
+    {
+      id: 'board-1',
+      name: 'Board 1',
+      gridMode: 'square',
+      template: 'clean',
+      snapToGrid: false,
+      strokes: [],
+      updatedAt: new Date().toISOString(),
+    },
+  ],
+}
 const EMPTY_TYPING: TypingProgressFile = {
   keyStats: {},
   sessions: [],
@@ -340,6 +356,7 @@ function DesignLabInner({
   const financesFile = useDiskFile<FinancesFile>('finances', 'json', EMPTY_FINANCES)
   const workoutsFile = useDiskFile<WorkoutsFile>('workouts', 'json', EMPTY_WORKOUTS)
   const projectsFile = useDiskFile<ProjectsFile>('projects', 'json', EMPTY_PROJECTS)
+  const whiteboardFile = useDiskFile<WhiteboardFile>('whiteboard', 'json', EMPTY_WHITEBOARD)
   const typingFile = useDiskFile<TypingProgressFile>('typing', 'json', EMPTY_TYPING)
   const [sessionTypingUpdates, setSessionTypingUpdates] = useState<TypingSessionRecord[]>([])
   const liveTypingProgress = useMemo<TypingProgressFile>(() => {
@@ -585,6 +602,7 @@ function DesignLabInner({
 
       if (eventPatches.size > 0 || missingCalendarEvents.length > 0) {
         calendarFile.update((prev) => ({
+          ...prev,
           events: [
             ...prev.events.map((ev) => {
               const patch = eventPatches.get(ev.id)
@@ -1183,6 +1201,7 @@ function DesignLabInner({
     const resolvedEndTime = !time && slot ? slot.end : undefined
 
     calendarFile.update((prev) => ({
+      ...prev,
       events: [
         ...prev.events,
         {
@@ -1204,6 +1223,7 @@ function DesignLabInner({
         .createExam({ subjectSlug, title, examDate: date })
         .then((created) => {
           calendarFile.update((prev) => ({
+            ...prev,
             events: prev.events.map((ev) =>
               ev.id === eventId
                 ? { ...ev, linkedExamId: created.id, subjectSlug: created.subjectSlug }
@@ -1259,6 +1279,7 @@ function DesignLabInner({
     }
 
     calendarFile.update((prev) => ({
+      ...prev,
       events: prev.events.map((item) => (item.id === id ? { ...item, ...nextPatch } : item)),
     }))
 
@@ -1289,6 +1310,7 @@ function DesignLabInner({
         .createExam({ subjectSlug, title: nextTitle, examDate: nextDate })
         .then((created) => {
           calendarFile.update((prev) => ({
+            ...prev,
             events: prev.events.map((item) =>
               item.id === id
                 ? { ...item, linkedExamId: created.id, subjectSlug: created.subjectSlug }
@@ -1310,12 +1332,35 @@ function DesignLabInner({
   const handleDeleteEvent = (id: string): void => {
     const ev = calendarFile.data.events.find((e) => e.id === id)
     calendarFile.update((prev) => ({
+      ...prev,
       events: prev.events.filter((item) => item.id !== id),
     }))
     if (ev?.linkedExamId && gamification.status === 'ready') {
       void gamification.deleteExam(ev.linkedExamId).catch(() => {})
     }
   }
+
+  const handleAddVacation = useCallback(
+    (draft: Omit<VacationPeriod, 'id'>): void => {
+      calendarFile.update((prev) => ({
+        ...prev,
+        vacations: [...(prev.vacations ?? []), { ...draft, id: uid() }],
+      }))
+      showSyncToast(`Vacation added · ${draft.name}`)
+    },
+    [calendarFile.update, showSyncToast],
+  )
+
+  const handleDeleteVacation = useCallback(
+    (id: string): void => {
+      calendarFile.update((prev) => ({
+        ...prev,
+        vacations: (prev.vacations ?? []).filter((v) => v.id !== id),
+      }))
+      showSyncToast('Vacation removed')
+    },
+    [calendarFile.update, showSyncToast],
+  )
 
   const handleExamCreatedFromStats = useCallback(
     (exam: ExamRecord): void => {
@@ -1339,6 +1384,7 @@ function DesignLabInner({
           const needsTime = !existing.time && Boolean(slot)
           if (existing.linkedExamId === exam.id && !needsTime) return prev
           return {
+            ...prev,
             events: prev.events.map((ev, idx) =>
               idx === existingIndex
                 ? {
@@ -1352,6 +1398,7 @@ function DesignLabInner({
           }
         }
         return {
+          ...prev,
           events: [
             ...prev.events,
             {
@@ -1428,7 +1475,7 @@ function DesignLabInner({
           return updatedEv
         })
 
-        return touched ? { events: nextEvents } : prev
+        return touched ? { ...prev, events: nextEvents } : prev
       })
     },
     [calendarFile.update, scheduleFile.data, gamification.state.subjects],
@@ -1437,6 +1484,7 @@ function DesignLabInner({
   const handleExamDeletedFromStats = useCallback(
     (examId: string): void => {
       calendarFile.update((prev) => ({
+        ...prev,
         events: prev.events.filter((ev) => ev.linkedExamId !== examId),
       }))
     },
@@ -1469,6 +1517,7 @@ function DesignLabInner({
       )
       if (matched) {
         calendarFile.update((prev) => ({
+          ...prev,
           events: prev.events.map((item) =>
             item.id === ev.id
               ? { ...item, linkedExamId: matched.id, subjectSlug: matched.subjectSlug }
@@ -1496,6 +1545,7 @@ function DesignLabInner({
           examDate: ev.date,
         })
         calendarFile.update((prev) => ({
+          ...prev,
           events: prev.events.map((item) =>
             item.id === ev.id
               ? { ...item, linkedExamId: created.id, subjectSlug: created.subjectSlug }
@@ -1761,6 +1811,7 @@ function DesignLabInner({
           onExamCreated={handleExamCreatedFromStats}
           onExamUpdated={handleExamUpdatedFromStats}
           onExamDeleted={handleExamDeletedFromStats}
+          vacations={calendarFile.data.vacations ?? []}
         />
       )
     }
@@ -1824,6 +1875,9 @@ function DesignLabInner({
           onDeleteSlot={handleDeleteSlot}
           onAddSlot={handleAddSlot}
           onUpdateScheduleCell={handleUpdateScheduleCell}
+          vacations={calendarFile.data.vacations ?? []}
+          onAddVacation={handleAddVacation}
+          onDeleteVacation={handleDeleteVacation}
         />
       )
     }
@@ -2208,6 +2262,7 @@ function DesignLabInner({
         gamification={gamification}
         typingProgress={liveTypingProgress}
         onOpenMentalStats={() => openStatsSubView('mental')}
+        whiteboardFile={whiteboardFile.data}
       >
         {practiceTab === 'typing' && (
           <TypingPractice

@@ -53,6 +53,8 @@ export interface ChessPlatformSnapshot {
   blitz: number | null
   bullet: number | null
   puzzles: number | null
+  puzzlesToday?: number
+  puzzleGamesTotal?: number | null
   error?: string
 }
 
@@ -73,6 +75,7 @@ export interface ChessSyncSnapshot {
   recentGames: ChessGameSummary[]
   blitzBulletTodayCount: number
   blitzBulletTodayMinutes: number
+  lichessPuzzlesToday?: number
   syncedAt: string
 }
 

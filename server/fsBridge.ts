@@ -12,6 +12,7 @@ import {
   toLocalIsoDate,
 } from '../src/gamification/engine.ts'
 import { IOAI_DIFFICULTY_CREDITS } from '../src/gamification/knowledgeEngine.ts'
+import { computeEffectiveWeeklyQuota } from '../src/gamification/planningBridge.ts'
 import { syncChessProfiles } from '../src/gamification/chessSyncShared.ts'
 import { createInitialGamificationState } from '../src/gamification/seed.ts'
 import type {
@@ -20,6 +21,7 @@ import type {
   IoaiDifficulty,
 } from '../src/gamification/types.ts'
 import type {
+  CalendarFile,
   CurriculumLessonRow,
   CurriculumResponse,
   CurriculumTrack,
@@ -872,7 +874,27 @@ async function handleLocalWeeklyClose(req: IncomingMessage, res: ServerResponse)
   const now = new Date()
   const weekKey = requestedWeekKey ?? getPreviousClosedSundayWeekKey(now)
   const { target, state } = await readGamificationStateFile()
-  const result = runWeeklyQuotaClose(state, weekKey, now.toISOString())
+  let calendarDoc: Partial<CalendarFile> | null = null
+  const calendarTarget = path.join(DATA_DIR, FILES.calendar!.rel)
+  if (await exists(calendarTarget)) {
+    try {
+      const rawCalendar = await fs.readFile(calendarTarget, 'utf8')
+      calendarDoc = JSON.parse(rawCalendar) as Partial<CalendarFile>
+    } catch {
+      calendarDoc = null
+    }
+  }
+  const effectiveQuota = computeEffectiveWeeklyQuota(
+    state.profile.weeklyQuota,
+    weekKey,
+    calendarDoc?.vacations,
+  )
+  const result = runWeeklyQuotaClose(
+    state,
+    weekKey,
+    now.toISOString(),
+    effectiveQuota.isReduced ? { effectiveQuotaOverride: effectiveQuota.quota } : undefined,
+  )
 
   if (!result.skipped) {
     await atomicWrite(target, `${JSON.stringify(result.state, null, 2)}\n`)
@@ -889,7 +911,13 @@ async function handleLocalWeeklyClose(req: IncomingMessage, res: ServerResponse)
 }
 
 async function handleLocalChessSync(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  let body: { chessComUsername?: unknown; lichessUsername?: unknown; todayIso?: unknown }
+  let body: {
+    chessComUsername?: unknown
+    lichessUsername?: unknown
+    todayIso?: unknown
+    previousLichessPuzzleGames?: unknown
+    previousSyncedDate?: unknown
+  }
   try {
     const raw = await readBody(req)
     body = raw.trim() ? (JSON.parse(raw) as typeof body) : {}
@@ -905,11 +933,22 @@ async function handleLocalChessSync(req: IncomingMessage, res: ServerResponse): 
     typeof body.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.todayIso)
       ? body.todayIso
       : undefined
+  const previousLichessPuzzleGames =
+    typeof body.previousLichessPuzzleGames === 'number' &&
+    Number.isFinite(body.previousLichessPuzzleGames)
+      ? body.previousLichessPuzzleGames
+      : undefined
+  const previousSyncedDate =
+    typeof body.previousSyncedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.previousSyncedDate)
+      ? body.previousSyncedDate
+      : undefined
 
   const snapshot = await syncChessProfiles({
     chessComUsername,
     lichessUsername,
     todayIso,
+    previousLichessPuzzleGames,
+    previousSyncedDate,
   })
   return sendJson(res, 200, snapshot)
 }

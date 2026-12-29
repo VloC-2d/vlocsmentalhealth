@@ -485,6 +485,7 @@ interface CloudDelta {
   newReadingNote?: ReadingNoteBlock
   newMentalMathSession?: MentalMathSession
   newChessSession?: ChessTrainingSession
+  updateChessSession?: ChessTrainingSession
   shopRewards?: ShopReward[]
   deleteShopRewardId?: string
 }
@@ -654,6 +655,13 @@ async function persistCloudDelta(userId: string, delta: CloudDelta): Promise<voi
     const { error } = await supabase
       .from('rpg_chess_sessions')
       .insert(chessSessionToRow(userId, delta.newChessSession))
+    if (error) throw new Error(error.message)
+  }
+
+  if (delta.updateChessSession) {
+    const { error } = await supabase
+      .from('rpg_chess_sessions')
+      .upsert(chessSessionToRow(userId, delta.updateChessSession), { onConflict: 'id' })
     if (error) throw new Error(error.message)
   }
 
@@ -2981,6 +2989,7 @@ export function useGamification() {
         overrides?.lichessUsername !== undefined
           ? overrides.lichessUsername.trim()
           : (current.profile.lichessUsername ?? '').trim()
+      const todayIso = toLocalIsoDate()
 
       const res = await fetch('/api/gamification/chess-sync', {
         method: 'POST',
@@ -2988,7 +2997,10 @@ export function useGamification() {
         body: JSON.stringify({
           chessComUsername,
           lichessUsername,
-          todayIso: toLocalIsoDate(),
+          todayIso,
+          previousLichessPuzzleGames:
+            current.profile.chessSnapshot?.lichess?.puzzleGamesTotal ?? null,
+          previousSyncedDate: current.profile.chessSnapshot?.syncedAt?.slice(0, 10) ?? null,
         }),
       })
 
@@ -3001,8 +3013,80 @@ export function useGamification() {
       const latest = stateRef.current
       const nowIso = new Date().toISOString()
 
+      let nextCreditsBalance = latest.profile.creditsBalance
+      let nextChessSessions = latest.chessSessions
+      let nextLedger = latest.ledger
+      const cloudDelta: CloudDelta = {}
+
+      const lichessPuzzlesToday = snapshot.lichessPuzzlesToday ?? 0
+      if (lichessPuzzlesToday > 0) {
+        const existingAuto = latest.chessSessions.find(
+          (s) =>
+            s.date === todayIso &&
+            s.platform === 'lichess' &&
+            s.kind === 'puzzles' &&
+            typeof s.notes === 'string' &&
+            s.notes.startsWith('Lichess · auto-synced'),
+        )
+
+        if (existingAuto) {
+          const nextCount = Math.max(existingAuto.puzzlesSolved, lichessPuzzlesToday)
+          if (nextCount > existingAuto.puzzlesSolved) {
+            const updatedSession: ChessTrainingSession = {
+              ...existingAuto,
+              puzzlesSolved: nextCount,
+            }
+            nextChessSessions = latest.chessSessions.map((s) =>
+              s.id === existingAuto.id ? updatedSession : s,
+            )
+            cloudDelta.updateChessSession = updatedSession
+          }
+        } else {
+          const cap = computeMentalAgilityDailyCap(latest.ledger, todayIso)
+          const creditsAwarded =
+            !cap.chessClaimed && cap.remainingCr > 0
+              ? Math.min(MENTAL_DISCIPLINE_REWARD, cap.remainingCr)
+              : 0
+
+          const autoSession: ChessTrainingSession = {
+            id: makeClientId('chess'),
+            date: todayIso,
+            createdAt: nowIso,
+            kind: 'puzzles',
+            platform: 'lichess',
+            puzzlesSolved: lichessPuzzlesToday,
+            notes: 'Lichess · auto-synced daily puzzles',
+            creditsAwarded,
+          }
+
+          nextChessSessions = [autoSession, ...latest.chessSessions]
+          cloudDelta.newChessSession = autoSession
+
+          if (creditsAwarded > 0) {
+            nextCreditsBalance += creditsAwarded
+            const autoLedger: CreditLedgerEntry = {
+              id: makeClientId('led'),
+              createdAt: nowIso,
+              date: todayIso,
+              amount: creditsAwarded,
+              kind: 'chess_training',
+              label: 'Chess training (puzzles)',
+              meta: {
+                sessionId: autoSession.id,
+                kind: 'puzzles',
+                platform: 'lichess',
+                puzzlesSolved: lichessPuzzlesToday,
+              },
+            }
+            nextLedger = [autoLedger, ...latest.ledger]
+            cloudDelta.newLedger = [autoLedger]
+          }
+        }
+      }
+
       const nextProfile: RpgProfile = {
         ...latest.profile,
+        creditsBalance: nextCreditsBalance,
         chessComUsername:
           overrides?.chessComUsername !== undefined
             ? chessComUsername
@@ -3015,12 +3099,16 @@ export function useGamification() {
         updatedAt: nowIso,
       }
 
+      cloudDelta.profile = nextProfile
+
       const nextState: GamificationState = {
         ...latest,
         profile: nextProfile,
+        chessSessions: nextChessSessions,
+        ledger: nextLedger,
       }
 
-      await commitState(nextState, { profile: nextProfile })
+      await commitState(nextState, cloudDelta)
       return snapshot
     },
     [commitState],

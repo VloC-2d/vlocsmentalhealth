@@ -4,7 +4,9 @@ import {
   getPreviousClosedSundayWeekKey,
   runWeeklyQuotaClose,
 } from '../../src/gamification/engine.ts'
+import { computeEffectiveWeeklyQuota } from '../../src/gamification/planningBridge.ts'
 import { createInitialGamificationState } from '../../src/gamification/seed.ts'
+import type { CalendarFile } from '../../src/types.ts'
 import {
   comebackFromRow,
   comebackToRow,
@@ -66,6 +68,7 @@ async function handleWeeklyClose(req: Request, requestedWeekKey?: string): Promi
     { data: examRows, error: examErr },
     { data: ledgerRows, error: ledgerErr },
     { data: comebackRows, error: comebackErr },
+    { data: calendarDocRow, error: calendarErr },
   ] = await Promise.all([
     supabase
       .from('rpg_profiles')
@@ -96,6 +99,12 @@ async function handleWeeklyClose(req: Request, requestedWeekKey?: string): Promi
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .returns<RpgComebackRow[]>(),
+    supabase
+      .from('user_documents')
+      .select('content')
+      .eq('user_id', userId)
+      .eq('doc_key', 'calendar')
+      .maybeSingle<{ content: Partial<CalendarFile> | null }>(),
   ])
 
   if (profileErr) return jsonResponse(500, { error: profileErr.message })
@@ -103,6 +112,7 @@ async function handleWeeklyClose(req: Request, requestedWeekKey?: string): Promi
   if (examErr) return jsonResponse(500, { error: examErr.message })
   if (ledgerErr) return jsonResponse(500, { error: ledgerErr.message })
   if (comebackErr) return jsonResponse(500, { error: comebackErr.message })
+  if (calendarErr) return jsonResponse(500, { error: calendarErr.message })
 
   if (!profileRow) {
     return jsonResponse(200, { ok: true, skipped: true, reason: 'profile_not_seeded' })
@@ -120,7 +130,17 @@ async function handleWeeklyClose(req: Request, requestedWeekKey?: string): Promi
 
   const now = new Date()
   const weekKey = requestedWeekKey ?? getPreviousClosedSundayWeekKey(now)
-  const result = runWeeklyQuotaClose(state, weekKey, now.toISOString())
+  const effectiveQuota = computeEffectiveWeeklyQuota(
+    state.profile.weeklyQuota,
+    weekKey,
+    calendarDocRow?.content?.vacations,
+  )
+  const result = runWeeklyQuotaClose(
+    state,
+    weekKey,
+    now.toISOString(),
+    effectiveQuota.isReduced ? { effectiveQuotaOverride: effectiveQuota.quota } : undefined,
+  )
 
   if (result.skipped) {
     return jsonResponse(200, {

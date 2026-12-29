@@ -83,7 +83,6 @@ const GRID_MODES: ReadonlyArray<{ id: WhiteboardGridMode; label: string }> = [
 const TEMPLATES: ReadonlyArray<{ id: WhiteboardTemplate; label: string }> = [
   { id: 'clean', label: 'Clean' },
   { id: 'cartesian', label: 'Cartesian Axes' },
-  { id: 'inclined-plane', label: 'Inclined Plane' },
   { id: 'dihedral', label: 'Dihedral (LT)' },
 ]
 
@@ -94,6 +93,51 @@ const COLOR_SWATCHES: ReadonlyArray<{ hex: string; label: string }> = [
   { hex: PALETTE.crimson, label: 'Crimson' },
   { hex: PALETTE.slate, label: 'Slate' },
 ]
+
+const MAX_RECENT_COLORS = 8
+
+type WhiteboardFileWithColors = WhiteboardFile & {
+  recentColors?: string[]
+}
+
+interface RgbColor {
+  r: number
+  g: number
+  b: number
+}
+
+function clampByte(n: number): number {
+  if (!Number.isFinite(n)) return 0
+  return Math.max(0, Math.min(255, Math.round(n)))
+}
+
+function normalizeHex(hex: string): string {
+  const trimmed = hex.trim().replace(/^#/, '')
+  if (/^[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const r = trimmed[0]!
+    const g = trimmed[1]!
+    const b = trimmed[2]!
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase()
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return `#${trimmed}`.toUpperCase()
+  }
+  return PALETTE.chalk.toUpperCase()
+}
+
+function hexToRgb(hex: string): RgbColor {
+  const clean = normalizeHex(hex).slice(1)
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  }
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (v: number) => clampByte(v).toString(16).padStart(2, '0')
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase()
+}
 
 const STROKE_WIDTHS: ReadonlyArray<number> = [1.5, 2.5, 4]
 
@@ -125,7 +169,7 @@ const WHITEBOARD_CSS = `
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .dlab-wb-head {
@@ -396,10 +440,212 @@ const WHITEBOARD_CSS = `
   color: var(--text-secondary);
 }
 
+.dlab-wb-ink-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dlab-wb-ink-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.dlab-wb-ink-trigger:hover,
+.dlab-wb-ink-trigger.is-open {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.dlab-wb-ink-trigger__swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.dlab-wb-ink-trigger__caret {
+  font-size: 0.65rem;
+  color: var(--text-secondary);
+}
+
+.dlab-wb-color-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 45;
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+  transform-origin: top left;
+}
+
+:root[data-theme="light"] .dlab-wb-color-popover {
+  box-shadow: 0 14px 34px rgba(28, 27, 25, 0.12);
+}
+
+.dlab-wb-color-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dlab-wb-color-preview__chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.dlab-wb-color-preview__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dlab-wb-color-preview__hex {
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.dlab-wb-color-preview__rgb {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.dlab-wb-rgb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dlab-wb-rgb-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 50px;
+  align-items: center;
+  gap: 8px;
+}
+
+.dlab-wb-rgb-label {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dlab-wb-rgb-slider {
+  width: 100%;
+  height: 5px;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  outline: none;
+  cursor: pointer;
+}
+
+.dlab-wb-rgb-slider.is-r {
+  accent-color: #e06c6c;
+}
+
+.dlab-wb-rgb-slider.is-g {
+  accent-color: #7ea88e;
+}
+
+.dlab-wb-rgb-slider.is-b {
+  accent-color: var(--accent);
+}
+
+.dlab-wb-rgb-num {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+.dlab-wb-rgb-num:focus {
+  border-color: var(--accent);
+}
+
+.dlab-wb-popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dlab-wb-popover-label {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.dlab-wb-swatches-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dlab-wb-mini-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.dlab-wb-mini-swatch:hover {
+  transform: scale(1.08);
+}
+
+.dlab-wb-mini-swatch.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .dlab-wb-stage {
   position: relative;
   width: 100%;
   background: var(--bg-surface);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   overflow: hidden;
 }
 
@@ -651,7 +897,7 @@ function drawTemplateArrow(
 }
 
 function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTemplate): void {
-  if (template === 'clean') return
+  if (template === 'clean' || template === 'inclined-plane') return
   const palette = getBoardPalette()
 
   ctx.save()
@@ -701,100 +947,6 @@ function drawTemplateLayer(ctx: CanvasRenderingContext2D, template: WhiteboardTe
     ctx.fillText('X', BOARD_W - margin + 8, cy + 4)
     ctx.fillText('Y', cx + 10, margin + 4)
     ctx.fillText('O', cx - 16, cy + 16)
-    ctx.restore()
-    return
-  }
-
-  if (template === 'inclined-plane') {
-    const ax = 220
-    const ay = 446
-    const baseLen = 460
-    const theta = Math.PI / 6 // 30°
-    const bx = ax + baseLen
-    const by = ay
-    const cx = bx
-    const cy = ay - baseLen * Math.tan(theta)
-
-    // Wedge triangle
-    ctx.strokeStyle = palette.templateAccent
-    ctx.globalAlpha = 0.7
-    ctx.lineWidth = 1.4
-    ctx.beginPath()
-    ctx.moveTo(ax, ay)
-    ctx.lineTo(bx, by)
-    ctx.lineTo(cx, cy)
-    ctx.closePath()
-    ctx.stroke()
-
-    // Right-angle marker at (bx, by)
-    ctx.globalAlpha = 0.45
-    ctx.lineWidth = 1
-    ctx.strokeRect(bx - 16, by - 16, 16, 16)
-
-    // 30° angle arc at (ax, ay)
-    ctx.strokeStyle = palette.templateAccent
-    ctx.globalAlpha = 0.8
-    ctx.beginPath()
-    ctx.arc(ax, ay, 48, -theta, 0)
-    ctx.stroke()
-    ctx.fillStyle = palette.templateAccent
-    ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace'
-    ctx.fillText('30°', ax + 56, ay - 10)
-
-    // Mass block resting parallel on slope
-    const sDist = 235
-    const blockW = 72
-    const blockH = 44
-    const slopeAnchorX = ax + sDist * Math.cos(theta)
-    const slopeAnchorY = ay - sDist * Math.sin(theta)
-    const normalX = -Math.sin(theta)
-    const normalY = -Math.cos(theta)
-    const blockCenterX = slopeAnchorX + normalX * (blockH / 2)
-    const blockCenterY = slopeAnchorY + normalY * (blockH / 2)
-
-    ctx.save()
-    ctx.translate(blockCenterX, blockCenterY)
-    ctx.rotate(-theta)
-    ctx.strokeStyle = palette.templateAccent
-    ctx.fillStyle = palette.templateAccent === '#7C5CFC' ? 'rgba(124, 92, 252, 0.12)' : 'rgba(167, 139, 250, 0.18)'
-    ctx.globalAlpha = 0.85
-    ctx.lineWidth = 1.4
-    ctx.fillRect(-blockW / 2, -blockH / 2, blockW, blockH)
-    ctx.strokeRect(-blockW / 2, -blockH / 2, blockW, blockH)
-    ctx.fillStyle = palette.templateAccent
-    ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
-    ctx.fillText('m', -4, 4)
-    ctx.restore()
-
-    // Dotted Normal (N) & Weight (mg) guide axes
-    ctx.setLineDash([4, 4])
-    ctx.strokeStyle = palette.templateAccent
-    ctx.globalAlpha = 0.65
-    ctx.lineWidth = 1.2
-
-    const nTipX = blockCenterX + normalX * 115
-    const nTipY = blockCenterY + normalY * 115
-    const mgTipX = blockCenterX
-    const mgTipY = blockCenterY + 125
-
-    ctx.beginPath()
-    // Normal axis (both directions for decomposition)
-    ctx.moveTo(blockCenterX - normalX * 70, blockCenterY - normalY * 70)
-    ctx.lineTo(nTipX, nTipY)
-    // Weight axis
-    ctx.moveTo(blockCenterX, blockCenterY)
-    ctx.lineTo(mgTipX, mgTipY)
-    ctx.stroke()
-    ctx.setLineDash([])
-
-    drawTemplateArrow(ctx, blockCenterX, blockCenterY, nTipX, nTipY, palette.templateAccent)
-    drawTemplateArrow(ctx, blockCenterX, blockCenterY, mgTipX, mgTipY, palette.templateAccent)
-
-    ctx.fillStyle = palette.templateAccent
-    ctx.globalAlpha = 0.9
-    ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
-    ctx.fillText('N', nTipX - 18, nTipY + 2)
-    ctx.fillText('mg', mgTipX + 8, mgTipY - 2)
     ctx.restore()
     return
   }
@@ -1006,21 +1158,96 @@ function renderBoardScene(
 
 export function WhiteboardLab() {
   const initialDoc = useMemo(() => getInitialDocument<WhiteboardFile>('whiteboard'), [])
-  const whiteboardFile = useDiskFile<WhiteboardFile>('whiteboard', 'json', initialDoc)
+  const whiteboardFile = useDiskFile<WhiteboardFileWithColors>('whiteboard', 'json', initialDoc)
 
   const [tool, setTool] = useState<WhiteboardTool>('pen')
   const [color, setColor] = useState<string>(PALETTE.chalk)
+  const [colorPopoverOpen, setColorPopoverOpen] = useState<boolean>(false)
   const [strokeWidth, setStrokeWidth] = useState<number>(2.5)
   const [draft, setDraft] = useState<DrawDraft | null>(null)
   const [snapHover, setSnapHover] = useState<Point | null>(null)
   const [historyTick, setHistoryTick] = useState<number>(0)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const colorPickerRef = useRef<HTMLDivElement>(null)
   const draftRef = useRef<DrawDraft | null>(null)
   const eraserActiveRef = useRef<boolean>(false)
   const eraserPushedUndoRef = useRef<boolean>(false)
   const undoStacksRef = useRef<Record<string, WhiteboardStroke[][]>>({})
   const redoStacksRef = useRef<Record<string, WhiteboardStroke[][]>>({})
+
+  const recentColors = useMemo(() => {
+    const raw = whiteboardFile.data.recentColors ?? []
+    const unique: string[] = []
+    for (const c of raw) {
+      if (typeof c !== 'string' || !c.trim()) continue
+      const norm = normalizeHex(c)
+      if (!unique.includes(norm)) unique.push(norm)
+      if (unique.length >= MAX_RECENT_COLORS) break
+    }
+    return unique
+  }, [whiteboardFile.data.recentColors])
+
+  const recordRecentColor = useCallback(
+    (hex: string) => {
+      const normalized = normalizeHex(hex)
+      whiteboardFile.update((prev) => {
+        const current = Array.isArray(prev.recentColors) ? prev.recentColors : []
+        const next = [
+          normalized,
+          ...current
+            .map((item) => normalizeHex(item))
+            .filter((item) => item !== normalized),
+        ].slice(0, MAX_RECENT_COLORS)
+        if (
+          current.length === next.length &&
+          current.every((item, idx) => normalizeHex(item) === next[idx])
+        ) {
+          return prev
+        }
+        return {
+          ...prev,
+          recentColors: next,
+        }
+      })
+    },
+    [whiteboardFile],
+  )
+
+  const selectColor = useCallback(
+    (hex: string, commitToRecent = true) => {
+      const normalized = normalizeHex(hex)
+      setColor(normalized)
+      if (tool === 'eraser') setTool('pen')
+      if (commitToRecent) {
+        recordRecentColor(normalized)
+      }
+    },
+    [tool, recordRecentColor],
+  )
+
+  const currentRgb = useMemo(() => hexToRgb(color), [color])
+
+  useEffect(() => {
+    if (!colorPopoverOpen) return
+    const handlePointerDownOutside = (e: PointerEvent) => {
+      const node = colorPickerRef.current
+      if (node && !node.contains(e.target as Node)) {
+        setColorPopoverOpen(false)
+      }
+    }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setColorPopoverOpen(false)
+      }
+    }
+    window.addEventListener('pointerdown', handlePointerDownOutside)
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDownOutside)
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [colorPopoverOpen])
 
   const boards = useMemo(
     () =>
@@ -1152,6 +1379,7 @@ export function WhiteboardLab() {
     whiteboardFile.update((prev) => {
       const list = prev.boards.length > 0 ? prev.boards : initialDoc.boards
       return {
+        ...prev,
         activeBoardId: newId,
         boards: [...list, newBoard],
       }
@@ -1179,10 +1407,11 @@ export function WhiteboardLab() {
     if (!fallback) return
     delete undoStacksRef.current[boardId]
     delete redoStacksRef.current[boardId]
-    whiteboardFile.update({
+    whiteboardFile.update((prev) => ({
+      ...prev,
       activeBoardId: fallback.id,
       boards: remaining,
-    })
+    }))
   }, [boards, boardId, whiteboardFile])
 
   // Keyboard shortcuts for Undo / Redo (skipping when focus is inside a text input)
@@ -1365,11 +1594,12 @@ export function WhiteboardLab() {
     }
 
     pushUndoSnapshot(boardId, activeBoard.strokes)
+    recordRecentColor(active.color)
     updateBoard(boardId, (b) => ({
       ...b,
       strokes: [...b.strokes, newStroke],
     }))
-  }, [boardId, activeBoard.strokes, pushUndoSnapshot, updateBoard])
+  }, [boardId, activeBoard.strokes, pushUndoSnapshot, recordRecentColor, updateBoard])
 
   const handlePointerUp = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -1417,6 +1647,9 @@ export function WhiteboardLab() {
         ? 'LOADING'
         : `${activeBoard.strokes.length} STROKES`
 
+  const effectiveTemplate: WhiteboardTemplate =
+    activeBoard.template === 'inclined-plane' ? 'clean' : activeBoard.template
+
   return (
     <div className="dlab-wb">
       <style>{WHITEBOARD_CSS}</style>
@@ -1430,7 +1663,6 @@ export function WhiteboardLab() {
           </div>
 
           <div className="dlab-wb-status-bar">
-            <span className="dlab-wb-pill">{BOARD_W} × {BOARD_H}</span>
             <span className={`dlab-wb-pill ${statusTone}`}>{statusLabel}</span>
           </div>
         </div>
@@ -1480,14 +1712,17 @@ export function WhiteboardLab() {
               }}
               maxLength={40}
             />
-            <button
-              type="button"
+            <HoldToConfirmButton
+              onConfirm={handleDeleteBoard}
+              holdMs={750}
+              compact
+              label="Delete"
+              holdingLabel="Hold…"
               className="dlab-wb-btn is-danger"
-              onClick={handleDeleteBoard}
+              ariaLabel="Hold to delete board"
+              title="Hold 750ms to delete board"
               disabled={boards.length <= 1 || whiteboardFile.status !== 'ready'}
-            >
-              Delete
-            </button>
+            />
           </div>
         </div>
 
@@ -1515,28 +1750,135 @@ export function WhiteboardLab() {
 
           <div className="dlab-wb-group" role="group" aria-label="Stroke color">
             <span className="dlab-wb-group-label">Ink</span>
-            {COLOR_SWATCHES.map((swatch) => {
-              const active = color === swatch.hex && tool !== 'eraser'
-              return (
-                <button
-                  key={swatch.hex}
-                  type="button"
-                  aria-label={swatch.label}
-                  aria-pressed={active}
-                  title={swatch.label}
-                  className={`dlab-wb-swatch${active ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setColor(swatch.hex)
-                    if (tool === 'eraser') setTool('pen')
-                  }}
+            <div className="dlab-wb-ink-wrap" ref={colorPickerRef}>
+              <button
+                type="button"
+                className={`dlab-wb-ink-trigger${colorPopoverOpen ? ' is-open' : ''}`}
+                aria-expanded={colorPopoverOpen}
+                aria-haspopup="dialog"
+                aria-label={`Stroke color ${normalizeHex(color)}. Click to edit RGB`}
+                onClick={() => setColorPopoverOpen((open) => !open)}
+              >
+                <span
+                  className="dlab-wb-ink-trigger__swatch"
+                  style={{ background: color }}
+                />
+                <span>{normalizeHex(color)}</span>
+                <span className="dlab-wb-ink-trigger__caret" aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+
+              {colorPopoverOpen && (
+                <div
+                  className="dlab-wb-color-popover dos-popover-enter"
+                  role="dialog"
+                  aria-label="RGB color picker"
                 >
-                  <span
-                    className="dlab-wb-swatch__dot"
-                    style={{ background: swatch.hex }}
-                  />
-                </button>
-              )
-            })}
+                  <div className="dlab-wb-color-preview">
+                    <span
+                      className="dlab-wb-color-preview__chip"
+                      style={{ background: color }}
+                    />
+                    <div className="dlab-wb-color-preview__meta">
+                      <span className="dlab-wb-color-preview__hex">{normalizeHex(color)}</span>
+                      <span className="dlab-wb-color-preview__rgb">
+                        RGB {currentRgb.r}, {currentRgb.g}, {currentRgb.b}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="dlab-wb-rgb-list">
+                    {([
+                      { key: 'r', label: 'R', value: currentRgb.r },
+                      { key: 'g', label: 'G', value: currentRgb.g },
+                      { key: 'b', label: 'B', value: currentRgb.b },
+                    ] as const).map((channel) => {
+                      const handleChannelChange = (nextVal: number) => {
+                        const clamped = clampByte(nextVal)
+                        const nextRgb: RgbColor = { ...currentRgb, [channel.key]: clamped }
+                        selectColor(rgbToHex(nextRgb.r, nextRgb.g, nextRgb.b), false)
+                      }
+                      return (
+                        <div key={channel.key} className="dlab-wb-rgb-row">
+                          <span className="dlab-wb-rgb-label">{channel.label}</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={255}
+                            step={1}
+                            value={channel.value}
+                            aria-label={`${channel.label} channel`}
+                            className={`dlab-wb-rgb-slider is-${channel.key}`}
+                            onChange={(e) => handleChannelChange(Number(e.target.value))}
+                            onPointerUp={() => recordRecentColor(color)}
+                            onKeyUp={() => recordRecentColor(color)}
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            max={255}
+                            value={channel.value}
+                            aria-label={`${channel.label} value`}
+                            className="dlab-wb-rgb-num"
+                            onChange={(e) => handleChannelChange(Number(e.target.value))}
+                            onBlur={() => recordRecentColor(color)}
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  <div className="dlab-wb-popover-section">
+                    <span className="dlab-wb-popover-label">Presets</span>
+                    <div className="dlab-wb-swatches-row">
+                      {COLOR_SWATCHES.map((swatch) => {
+                        const active = normalizeHex(color) === normalizeHex(swatch.hex)
+                        return (
+                          <button
+                            key={swatch.hex}
+                            type="button"
+                            title={swatch.label}
+                            aria-label={swatch.label}
+                            aria-pressed={active}
+                            className={`dlab-wb-mini-swatch${active ? ' is-active' : ''}`}
+                            style={{ background: swatch.hex }}
+                            onClick={() => selectColor(swatch.hex, true)}
+                          />
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="dlab-wb-popover-section">
+                    <span className="dlab-wb-popover-label">Recent</span>
+                    <div className="dlab-wb-swatches-row">
+                      {recentColors.length > 0 ? (
+                        recentColors.map((hex) => {
+                          const active = normalizeHex(color) === hex
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              title={hex}
+                              aria-label={`Recent color ${hex}`}
+                              aria-pressed={active}
+                              className={`dlab-wb-mini-swatch${active ? ' is-active' : ''}`}
+                              style={{ background: hex }}
+                              onClick={() => selectColor(hex, true)}
+                            />
+                          )
+                        })
+                      ) : (
+                        <span className="dlab-wb-popover-label">
+                          Picked colors will appear here
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <span className="dlab-wb-sep" aria-hidden="true" />
@@ -1604,7 +1946,7 @@ export function WhiteboardLab() {
           <div className="dlab-wb-group" role="group" aria-label="Physics and technical templates">
             <span className="dlab-wb-group-label">Template</span>
             {TEMPLATES.map((tpl) => {
-              const active = activeBoard.template === tpl.id
+              const active = effectiveTemplate === tpl.id
               return (
                 <button
                   key={tpl.id}

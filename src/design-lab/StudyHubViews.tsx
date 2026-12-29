@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useTabGlide } from '../components/MotionPrimitives'
+import { SmoothCollapse, useTabGlide } from '../components/MotionPrimitives'
 import { fetchLessonDetail } from '../lib/api'
 import { todayISO, uid } from '../lib/dates'
 import { useDiskFile } from '../lib/useDiskFile'
@@ -410,63 +410,466 @@ function matchingExamsForSubject(
   )
 }
 
-function formatStep(step: number): string {
-  return `#${String(step).padStart(2, '0')}`
-}
-
 function stripBackticks(text: string): string {
   return text.replace(/`/g, '')
 }
 
-/* ── Shared Sub-Views ───────────────────────────────────────────────────────────────────── */
+/* ── Minimalist Atmospheric SVG Artwork for Study Pillar Cards ─────────────────────────── */
 
-function LessonRow({
-  lesson,
-  isReady,
-  isDone,
-  isCurrent,
+function IoaiPillarArt() {
+  return (
+    <svg
+      className="study-pillar-card__art"
+      viewBox="0 0 360 180"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="ioaiGlow" cx="62%" cy="46%" r="48%">
+          <stop offset="0%" stopColor="var(--pillar-art-accent)" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="var(--pillar-art-accent)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="180" fill="url(#ioaiGlow)" />
+      <path
+        d="M -10 132 C 55 128, 92 62, 168 78 C 232 92, 268 38, 370 46"
+        fill="none"
+        stroke="var(--pillar-art-accent)"
+        strokeWidth="1.6"
+        strokeOpacity="0.55"
+      />
+      <path
+        d="M -10 108 C 68 88, 128 124, 198 86 C 254 56, 304 90, 372 72"
+        fill="none"
+        stroke="var(--pillar-art-ink-soft)"
+        strokeWidth="1.1"
+      />
+      <g stroke="var(--pillar-art-ink-soft)" strokeWidth="1" fill="none">
+        <line x1="78" y1="48" x2="152" y2="38" />
+        <line x1="78" y1="48" x2="152" y2="82" />
+        <line x1="78" y1="108" x2="152" y2="82" />
+        <line x1="78" y1="108" x2="152" y2="128" />
+        <line x1="152" y1="38" x2="228" y2="62" />
+        <line x1="152" y1="82" x2="228" y2="62" />
+        <line x1="152" y1="82" x2="228" y2="108" />
+        <line x1="152" y1="128" x2="228" y2="108" />
+        <line x1="228" y1="62" x2="294" y2="76" />
+        <line x1="228" y1="108" x2="294" y2="76" />
+      </g>
+      <g stroke="var(--pillar-art-accent)" strokeOpacity="0.5" strokeWidth="1.2">
+        <line x1="152" y1="82" x2="228" y2="62" />
+        <line x1="228" y1="62" x2="294" y2="76" />
+      </g>
+      <g>
+        <circle cx="78" cy="48" r="4" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.45" strokeWidth="1.2" />
+        <circle cx="78" cy="108" r="4" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.45" strokeWidth="1.2" />
+        <circle cx="152" cy="38" r="3.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.4" strokeWidth="1.2" />
+        <circle cx="152" cy="82" r="5" fill="var(--pillar-art-accent)" fillOpacity="0.85" />
+        <circle cx="152" cy="82" r="10" fill="none" stroke="var(--pillar-art-accent)" strokeOpacity="0.28" strokeWidth="1" />
+        <circle cx="152" cy="128" r="3.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.4" strokeWidth="1.2" />
+        <circle cx="228" cy="62" r="4.5" fill="var(--pillar-art-accent)" fillOpacity="0.65" />
+        <circle cx="228" cy="108" r="3.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.45" strokeWidth="1.2" />
+        <circle cx="294" cy="76" r="4.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-accent)" strokeOpacity="0.7" strokeWidth="1.4" />
+      </g>
+    </svg>
+  )
+}
+
+function ClassPillarArt() {
+  return (
+    <svg
+      className="study-pillar-card__art"
+      viewBox="0 0 360 180"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="classGlow" cx="52%" cy="48%" r="48%">
+          <stop offset="0%" stopColor="var(--pillar-art-accent)" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="var(--pillar-art-accent)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="180" fill="url(#classGlow)" />
+      {/* Minimalist bookshelf / library backdrop */}
+      <g stroke="var(--pillar-art-ink-soft)" strokeWidth="1.1" fill="none">
+        <line x1="48" y1="62" x2="312" y2="62" />
+        <line x1="48" y1="108" x2="312" y2="108" />
+        <rect x="64" y="28" width="12" height="34" rx="1.5" />
+        <rect x="80" y="34" width="10" height="28" rx="1.5" />
+        <rect x="94" y="26" width="14" height="36" rx="1.5" />
+        <path d="M 114 32 L 124 30 L 130 62 L 120 62 Z" />
+        <rect x="236" y="30" width="11" height="32" rx="1.5" />
+        <rect x="251" y="24" width="14" height="38" rx="1.5" />
+        <rect x="269" y="34" width="10" height="28" rx="1.5" />
+        <rect x="283" y="28" width="13" height="34" rx="1.5" />
+        <rect x="72" y="76" width="13" height="32" rx="1.5" />
+        <rect x="89" y="72" width="11" height="36" rx="1.5" />
+        <rect x="254" y="74" width="12" height="34" rx="1.5" />
+        <rect x="270" y="80" width="14" height="28" rx="1.5" />
+      </g>
+      {/* Calm editorial open book centered in foreground */}
+      <g fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.48" strokeWidth="1.3">
+        <path d="M 180 128 C 160 118, 134 118, 108 124 L 108 72 C 134 66, 160 66, 180 78 Z" />
+        <path d="M 180 128 C 200 118, 226 118, 252 124 L 252 72 C 226 66, 200 66, 180 78 Z" />
+      </g>
+      {/* Spine + crisp reading lines */}
+      <line x1="180" y1="78" x2="180" y2="132" stroke="var(--pillar-art-accent)" strokeOpacity="0.7" strokeWidth="1.4" />
+      <g stroke="var(--pillar-art-ink)" strokeOpacity="0.28" strokeWidth="1" strokeLinecap="round">
+        <line x1="122" y1="86" x2="166" y2="83" />
+        <line x1="122" y1="95" x2="166" y2="92" />
+        <line x1="122" y1="104" x2="156" y2="102" />
+        <line x1="194" y1="83" x2="238" y2="86" />
+        <line x1="194" y1="92" x2="238" y2="95" />
+        <line x1="194" y1="101" x2="226" y2="103" />
+      </g>
+      {/* Subtle bookmark ribbon */}
+      <path d="M 206 72 L 206 90 L 210 86 L 214 90 L 214 73" fill="var(--pillar-art-accent)" fillOpacity="0.65" />
+    </svg>
+  )
+}
+
+function IndependentPillarArt() {
+  return (
+    <svg
+      className="study-pillar-card__art"
+      viewBox="0 0 360 180"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="indepGlow" cx="46%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="var(--pillar-art-accent)" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="var(--pillar-art-accent)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="180" fill="url(#indepGlow)" />
+      {/* Subtle notebook ruled lines */}
+      <g stroke="var(--pillar-art-ink-soft)" strokeWidth="0.9" strokeOpacity="0.6">
+        <line x1="36" y1="42" x2="324" y2="42" />
+        <line x1="36" y1="68" x2="324" y2="68" />
+        <line x1="36" y1="94" x2="324" y2="94" />
+        <line x1="36" y1="120" x2="324" y2="120" />
+      </g>
+      {/* Minimalist circuit traces */}
+      <g fill="none" stroke="var(--pillar-art-accent)" strokeOpacity="0.52" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M 48 94 L 96 94 L 114 68 L 154 68" />
+        <path d="M 192 68 L 228 68 L 246 94 L 310 94" />
+        <path d="M 134 120 L 204 120 L 220 94" />
+      </g>
+      {/* Subtle chip/component outline */}
+      <rect
+        x="154"
+        y="50"
+        width="38"
+        height="36"
+        rx="5"
+        fill="var(--pillar-art-bg)"
+        stroke="var(--pillar-art-ink)"
+        strokeOpacity="0.45"
+        strokeWidth="1.2"
+      />
+      <rect x="164" y="60" width="18" height="16" rx="2" fill="var(--pillar-art-accent)" fillOpacity="0.22" stroke="var(--pillar-art-accent)" strokeOpacity="0.6" strokeWidth="1" />
+      <g fill="var(--pillar-art-bg)" stroke="var(--pillar-art-accent)" strokeOpacity="0.72" strokeWidth="1.25">
+        <circle cx="96" cy="94" r="3.5" />
+        <circle cx="246" cy="94" r="3.5" />
+        <circle cx="134" cy="120" r="3" />
+      </g>
+      <circle cx="220" cy="94" r="3.5" fill="var(--pillar-art-accent)" fillOpacity="0.85" />
+    </svg>
+  )
+}
+
+function IoaiHeroNeuralCurve() {
+  return (
+    <svg
+      className="ioai-hero__bg-art"
+      viewBox="0 0 420 180"
+      preserveAspectRatio="xMaxYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="heroCurveFade" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="var(--bg-surface)" stopOpacity="1" />
+          <stop offset="45%" stopColor="var(--accent)" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.18" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M 20 148 C 110 140, 142 54, 232 76 C 308 94, 344 26, 424 38"
+        fill="none"
+        stroke="url(#heroCurveFade)"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M 60 162 C 154 102, 212 138, 286 82 C 338 42, 378 72, 424 62"
+        fill="none"
+        stroke="var(--border-strong)"
+        strokeWidth="1.1"
+      />
+      <g fill="var(--accent)">
+        <circle cx="232" cy="76" r="4" fillOpacity="0.6" />
+        <circle cx="232" cy="76" r="9" fill="none" stroke="var(--accent)" strokeOpacity="0.22" strokeWidth="1" />
+        <circle cx="328" cy="48" r="3.2" fillOpacity="0.45" />
+        <circle cx="286" cy="82" r="2.8" fillOpacity="0.35" />
+      </g>
+    </svg>
+  )
+}
+
+function SearchIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="20" y1="20" x2="16.2" y2="16.2" />
+    </svg>
+  )
+}
+
+/* ── Shared IOAI Controls & Collapsible Accordions ──────────────────────────────────────── */
+
+function IoaiSegmentedBar({
+  mode,
+  dueCount,
+  errorCount,
+  searchQuery,
+  onSelectMode,
+  onChangeSearch,
+}: {
+  mode: IoaiViewMode
+  dueCount: number
+  errorCount: number
+  searchQuery: string
+  onSelectMode: (next: IoaiViewMode) => void
+  onChangeSearch: (next: string) => void
+}) {
+  const segRef = useRef<HTMLDivElement>(null)
+  const segGlide = useTabGlide(segRef, mode)
+  const [searchOpen, setSearchOpen] = useState(Boolean(searchQuery))
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (searchOpen) {
+      inputRef.current?.focus()
+    }
+  }, [searchOpen])
+
+  const tabs: ReadonlyArray<{ id: IoaiViewMode; label: string }> = [
+    { id: 'order', label: 'Order' },
+    { id: 'track', label: 'By Track' },
+    { id: 'reviews', label: dueCount > 0 ? `Review (${dueCount})` : 'Review' },
+    { id: 'errors', label: errorCount > 0 ? `Errors (${errorCount})` : 'Errors' },
+  ]
+
+  return (
+    <div className="ioai-topbar__controls">
+      <div
+        ref={segRef}
+        className="ioai-segmented"
+        role="tablist"
+        aria-label="IOAI view mode"
+      >
+        <span
+          className="ioai-segmented__pill"
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${segGlide.x}px, 0, 0)`,
+            width: `${segGlide.width}px`,
+            opacity: segGlide.ready ? 1 : 0,
+          }}
+        />
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={mode === tab.id}
+            data-tab-active={mode === tab.id ? 'true' : undefined}
+            className={`ioai-segmented__btn${mode === tab.id ? ' is-active' : ''}`}
+            onClick={() => onSelectMode(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {(mode === 'order' || mode === 'track') && (
+        <div className={`ioai-search${searchOpen ? ' is-open' : ''}`}>
+          <button
+            type="button"
+            className="ioai-search__btn"
+            aria-label={searchOpen ? 'Focus search' : 'Search curriculum'}
+            onClick={() => setSearchOpen((prev) => (prev && !searchQuery ? false : true))}
+          >
+            <SearchIcon />
+          </button>
+          {searchOpen && (
+            <input
+              ref={inputRef}
+              type="search"
+              className="ioai-search__input"
+              placeholder="Search ID, title, track…"
+              value={searchQuery}
+              onChange={(e) => onChangeSearch(e.target.value)}
+              onBlur={() => {
+                if (!searchQuery.trim()) setSearchOpen(false)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  onChangeSearch('')
+                  setSearchOpen(false)
+                }
+              }}
+              aria-label="Search IOAI curriculum"
+            />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function IoaiModuleAccordion({
+  title,
+  lessons,
+  totalCount,
+  doneCount,
+  readyLessonIds,
+  completedIds,
+  currentHighlightId,
+  defaultOpen,
+  forceExpandOutline,
   onSelectLesson,
 }: {
-  lesson: CurriculumLessonRow
-  isReady: boolean
-  isDone: boolean
-  isCurrent: boolean
+  title: string
+  lessons: CurriculumLessonRow[]
+  totalCount: number
+  doneCount: number
+  readyLessonIds: Set<string>
+  completedIds: Set<string>
+  currentHighlightId: string | null
+  defaultOpen: boolean
+  forceExpandOutline: boolean
   onSelectLesson: (id: string) => void
 }) {
-  return (
-    <div
-      className={`dlab-lesson-row${isCurrent ? ' is-current' : ''}${isDone ? ' is-done' : ''}`}
-    >
+  const [open, setOpen] = useState(defaultOpen)
+  const [outlineOpen, setOutlineOpen] = useState(false)
+
+  useEffect(() => {
+    if (forceExpandOutline) {
+      setOpen(true)
+    }
+  }, [forceExpandOutline])
+
+  const readyOrDone = useMemo(
+    () => lessons.filter((l) => readyLessonIds.has(l.id) || completedIds.has(l.id)),
+    [lessons, readyLessonIds, completedIds],
+  )
+  const outlineOnly = useMemo(
+    () => lessons.filter((l) => !readyLessonIds.has(l.id) && !completedIds.has(l.id)),
+    [lessons, readyLessonIds, completedIds],
+  )
+  const readyCount = lessons.filter((l) => readyLessonIds.has(l.id)).length
+  const showOutline = forceExpandOutline || outlineOpen || readyOrDone.length === 0
+
+  const renderRow = (lesson: CurriculumLessonRow, isOutline: boolean) => {
+    const isDone = completedIds.has(lesson.id)
+    const isReady = readyLessonIds.has(lesson.id)
+    const isCurrent = currentHighlightId === lesson.id
+    return (
       <button
+        key={lesson.id}
         type="button"
-        className="dlab-lesson-row__main"
+        className={`ioai-row${isDone ? ' is-done' : isReady ? ' is-ready' : ' is-outline'}`}
         onClick={() => onSelectLesson(lesson.id)}
       >
-        <span className="dlab-lesson-row__step">{formatStep(lesson.studyOrder)}</span>
-        <span className="dlab-lesson-row__track-code">
-          Track {lesson.track} · {lesson.id}
+        <span className="ioai-row__left">
+          <span className="ioai-row__dot" aria-hidden="true" />
+          <span className="ioai-row__id">{lesson.id}</span>
+          <span className="ioai-row__title">{stripBackticks(lesson.title)}</span>
         </span>
-        <span className="dlab-lesson-row__title">{stripBackticks(lesson.title)}</span>
+        <span className="ioai-row__right">
+          {isDone ? (
+            <span>Done</span>
+          ) : isCurrent ? (
+            <span>Next</span>
+          ) : isOutline ? (
+            <span>Outline</span>
+          ) : (
+            <span>{categoryLabel(lesson.category)}</span>
+          )}
+          {isReady && (
+            <span className="ioai-row__arrow" aria-hidden="true">
+              →
+            </span>
+          )}
+        </span>
       </button>
-      <div className="dlab-lesson-row__meta">
-        <span className="dlab-lesson-row__tag">{categoryLabel(lesson.category)}</span>
-        {isDone ? (
-          <span className="dlab-lesson-row__status">Done</span>
-        ) : isCurrent ? (
-          <span className="dlab-lesson-row__status">Next</span>
-        ) : !isReady ? (
-          <span className="dlab-lesson-row__status">Outline</span>
-        ) : null}
-        {isReady && <span className="dlab-ready-pill">READY</span>}
-        <button
-          type="button"
-          className={`dlab-lesson-row__open-btn${isReady ? ' is-ready' : ''}`}
-          onClick={() => onSelectLesson(lesson.id)}
-        >
-          Open →
-        </button>
-      </div>
-    </div>
+    )
+  }
+
+  return (
+    <section className="ioai-accordion">
+      <button
+        type="button"
+        className="ioai-accordion__head"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="ioai-accordion__left">
+          <h2 className="ioai-accordion__title">{title}</h2>
+        </span>
+        <span className="ioai-accordion__right">
+          {readyCount > 0 && (
+            <span className="ioai-accordion__ready">
+              <span className="ioai-accordion__dot" aria-hidden="true" />
+              {readyCount} ready
+            </span>
+          )}
+          <span>
+            {doneCount} / {totalCount}
+          </span>
+          <span className={`ioai-accordion__chev${open ? ' is-open' : ''}`} aria-hidden="true">
+            ▾
+          </span>
+        </span>
+      </button>
+
+      <SmoothCollapse open={open}>
+        <div className="ioai-accordion__body">
+          {readyOrDone.map((lesson) => renderRow(lesson, false))}
+
+          {outlineOnly.length > 0 && readyOrDone.length > 0 && (
+            <>
+              <SmoothCollapse open={showOutline}>
+                <div>{outlineOnly.map((lesson) => renderRow(lesson, true))}</div>
+              </SmoothCollapse>
+              {!forceExpandOutline && (
+                <button
+                  type="button"
+                  className="ioai-outline-toggle"
+                  aria-expanded={outlineOpen}
+                  onClick={() => setOutlineOpen((v) => !v)}
+                >
+                  <span>
+                    {outlineOpen
+                      ? 'Hide upcoming outline lessons'
+                      : `Show ${outlineOnly.length} upcoming outline ${outlineOnly.length === 1 ? 'lesson' : 'lessons'}`}
+                  </span>
+                  <span
+                    className={`ioai-outline-toggle__chev${outlineOpen ? ' is-open' : ''}`}
+                    aria-hidden="true"
+                  >
+                    ▾
+                  </span>
+                </button>
+              )}
+            </>
+          )}
+
+          {readyOrDone.length === 0 && outlineOnly.map((lesson) => renderRow(lesson, true))}
+        </div>
+      </SmoothCollapse>
+    </section>
   )
 }
 
@@ -1071,10 +1474,11 @@ export function StudyHubViews({
     (tasksOpenToday > 0 ? ` · ${tasksOpenToday} tasks today` : '') +
     (tasksOverdue > 0 ? ` · ${tasksOverdue} overdue` : '')
 
-  /* ── Drill View: IOAI (Learning Order | By Track | Review Queue | Error Log) ────────────── */
+  /* ── Drill View: IOAI (Order | By Track | Review | Errors) ──────────────────────────────── */
 
   if (view === 'ioai') {
     const errorLog = progress.errorLog ?? []
+    const heroLesson = nextLesson ?? readyLessons[0] ?? sortedByStudyOrder[0] ?? null
 
     return (
       <section className="dlab-module-page study-hub">
@@ -1083,88 +1487,70 @@ export function StudyHubViews({
           subtitle={studyHeaderSubtitle}
           onSelectView={handleSelectStudyTab}
         />
-        <div className="dlab-study-drill">
-          <div className="dlab-study-drill__top">
-            <div>
-              <p className="study-hub__subtitle">
-                {readyCount} ready · {completedCount} / {totalLessons} completed ({ioaiPct}%) ·{' '}
-                {dueTodayItems.length} due
-                {tasksOpenToday > 0 ? ` · ${tasksOpenToday} tasks today` : ''}
-              </p>
-            </div>
 
-            <div className="dlab-head-controls">
-              <div className="dlab-order-toggle" role="tablist" aria-label="IOAI view mode">
+        <div className="ioai-shell">
+          <div className="ioai-topbar">
+            <span className="ioai-topbar__stats">
+              {completedCount} / {totalLessons} completed · {readyCount} ready
+            </span>
+
+            <IoaiSegmentedBar
+              mode={ioaiViewMode}
+              dueCount={dueTodayItems.length}
+              errorCount={errorLog.length}
+              searchQuery={ioaiSearch}
+              onSelectMode={setIoaiViewMode}
+              onChangeSearch={setIoaiSearch}
+            />
+          </div>
+
+          {heroLesson && !normalizedQuery && (ioaiViewMode === 'order' || ioaiViewMode === 'track') && (
+            <article className="ioai-hero">
+              <IoaiHeroNeuralCurve />
+              <div className="ioai-hero__content">
+                <div className="ioai-hero__eyebrow">
+                  <span className="ioai-hero__tag">Next up</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Track {heroLesson.track} · Step {heroLesson.studyOrder}
+                  </span>
+                </div>
+                <h2 className="ioai-hero__title">{stripBackticks(heroLesson.title)}</h2>
+                <div className="ioai-hero__meta">
+                  <span>{categoryLabel(heroLesson.category)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{ioaiPct}% curriculum progress</span>
+                </div>
+                <div className="ioai-hero__progress" aria-label={`${ioaiPct}% complete`}>
+                  <div className="ioai-hero__progress-fill" style={{ width: `${ioaiPct}%` }} />
+                </div>
+              </div>
+              <div className="ioai-hero__action">
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={ioaiViewMode === 'order'}
-                  className={`dlab-filter-btn${ioaiViewMode === 'order' ? ' is-active' : ''}`}
-                  onClick={() => setIoaiViewMode('order')}
+                  className="study-primary-btn"
+                  onClick={() => openLesson(heroLesson.id)}
                 >
-                  Learning Order
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={ioaiViewMode === 'track'}
-                  className={`dlab-filter-btn${ioaiViewMode === 'track' ? ' is-active' : ''}`}
-                  onClick={() => setIoaiViewMode('track')}
-                >
-                  By Track
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={ioaiViewMode === 'reviews'}
-                  className={`dlab-filter-btn${ioaiViewMode === 'reviews' ? ' is-active' : ''}`}
-                  onClick={() => setIoaiViewMode('reviews')}
-                >
-                  Review Queue{dueTodayItems.length > 0 ? ` (${dueTodayItems.length})` : ''}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={ioaiViewMode === 'errors'}
-                  className={`dlab-filter-btn${ioaiViewMode === 'errors' ? ' is-active' : ''}`}
-                  onClick={() => setIoaiViewMode('errors')}
-                >
-                  Error Log{errorLog.length > 0 ? ` (${errorLog.length})` : ''}
+                  Open lesson →
                 </button>
               </div>
-            </div>
-          </div>
+            </article>
+          )}
 
-          <div className="dlab-progress-track" aria-label={`${ioaiPct}% complete`}>
-            <div className="dlab-progress-fill" style={{ width: `${ioaiPct}%` }} />
-          </div>
-
-          {(ioaiViewMode === 'order' || ioaiViewMode === 'track') && (
-            <div className="dlab-study-toolbar">
-              <input
-                type="search"
-                className="dlab-search-input"
-                placeholder="Search lessons by ID (e.g. B1), title, track, or category…"
-                value={ioaiSearch}
-                onChange={(e) => setIoaiSearch(e.target.value)}
-                aria-label="Search IOAI curriculum"
-              />
-              {ioaiViewMode === 'track' && (
-                <div className="dlab-track-pills" role="tablist" aria-label="Filter track">
-                  {TRACK_FILTER_ORDER.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      role="tab"
-                      aria-selected={selectedTrack === t}
-                      className={`dlab-filter-btn${selectedTrack === t ? ' is-active' : ''}`}
-                      onClick={() => setSelectedTrack(t)}
-                    >
-                      {t === 'ALL' ? 'All' : t}
-                    </button>
-                  ))}
-                </div>
-              )}
+          {ioaiViewMode === 'track' && (
+            <div className="ioai-track-pills" role="tablist" aria-label="Filter track">
+              {TRACK_FILTER_ORDER.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedTrack === t}
+                  className={`ioai-track-pill${selectedTrack === t ? ' is-active' : ''}`}
+                  onClick={() => setSelectedTrack(t)}
+                >
+                  {t === 'ALL' ? 'All' : `Track ${t}`}
+                </button>
+              ))}
             </div>
           )}
 
@@ -1172,40 +1558,26 @@ export function StudyHubViews({
             (phasedLessons.length === 0 ? (
               <p className="dlab-empty">No lessons match "{ioaiSearch}".</p>
             ) : (
-              <div className="dlab-phase-stack">
-                {phasedLessons.map(({ phase, lessons }) => {
-                  const phaseReady = lessons.filter((l) => readyLessonIds.has(l.id)).length
+              <div className="ioai-accordions">
+                {phasedLessons.map(({ phase, lessons }, idx) => {
                   const phaseDone = lessons.filter((l) => completedIds.has(l.id)).length
+                  const hasReadyOrCurrent = lessons.some(
+                    (l) => readyLessonIds.has(l.id) || currentHighlightId === l.id,
+                  )
                   return (
-                    <section key={phase.number} className="dlab-phase-section">
-                      <header className="dlab-phase-head">
-                        <div className="dlab-phase-head__left">
-                          <span className="dlab-phase-num">{phase.number}</span>
-                          <h2 className="dlab-phase-title">{phase.title}</h2>
-                        </div>
-                        <div className="dlab-phase-head__right">
-                          {phaseReady > 0 && (
-                            <span className="dlab-ready-pill">{phaseReady} READY</span>
-                          )}
-                          <span className="dlab-mono-label">
-                            {phaseDone} / {lessons.length}
-                          </span>
-                        </div>
-                      </header>
-
-                      <div className="dlab-lesson-list">
-                        {lessons.map((lesson) => (
-                          <LessonRow
-                            key={lesson.id}
-                            lesson={lesson}
-                            isReady={readyLessonIds.has(lesson.id)}
-                            isDone={completedIds.has(lesson.id)}
-                            isCurrent={currentHighlightId === lesson.id}
-                            onSelectLesson={openLesson}
-                          />
-                        ))}
-                      </div>
-                    </section>
+                    <IoaiModuleAccordion
+                      key={phase.number}
+                      title={phase.title}
+                      lessons={lessons}
+                      totalCount={lessons.length}
+                      doneCount={phaseDone}
+                      readyLessonIds={readyLessonIds}
+                      completedIds={completedIds}
+                      currentHighlightId={currentHighlightId}
+                      defaultOpen={hasReadyOrCurrent || idx === 0}
+                      forceExpandOutline={Boolean(normalizedQuery)}
+                      onSelectLesson={openLesson}
+                    />
                   )
                 })}
               </div>
@@ -1215,40 +1587,27 @@ export function StudyHubViews({
             (trackGroups.length === 0 ? (
               <p className="dlab-empty">No lessons match "{ioaiSearch}".</p>
             ) : (
-              <div className="dlab-phase-stack">
-                {trackGroups.map((group) => (
-                  <section key={group.trackId} className="dlab-phase-section">
-                    <header className="dlab-phase-head">
-                      <div className="dlab-phase-head__left">
-                        <span className="dlab-phase-num">{group.trackId}</span>
-                        <h2 className="dlab-phase-title">
-                          Track {group.trackId} · {group.title}
-                        </h2>
-                      </div>
-                      <div className="dlab-phase-head__right">
-                        {group.ready > 0 && (
-                          <span className="dlab-ready-pill">{group.ready} READY</span>
-                        )}
-                        <span className="dlab-mono-label">
-                          {group.done} / {group.total}
-                        </span>
-                      </div>
-                    </header>
-
-                    <div className="dlab-lesson-list">
-                      {group.lessons.map((lesson) => (
-                        <LessonRow
-                          key={lesson.id}
-                          lesson={lesson}
-                          isReady={readyLessonIds.has(lesson.id)}
-                          isDone={completedIds.has(lesson.id)}
-                          isCurrent={currentHighlightId === lesson.id}
-                          onSelectLesson={openLesson}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
+              <div className="ioai-accordions">
+                {trackGroups.map((group, idx) => {
+                  const hasReadyOrCurrent = group.lessons.some(
+                    (l) => readyLessonIds.has(l.id) || currentHighlightId === l.id,
+                  )
+                  return (
+                    <IoaiModuleAccordion
+                      key={group.trackId}
+                      title={`Track ${group.trackId} · ${group.title}`}
+                      lessons={group.lessons}
+                      totalCount={group.total}
+                      doneCount={group.done}
+                      readyLessonIds={readyLessonIds}
+                      completedIds={completedIds}
+                      currentHighlightId={currentHighlightId}
+                      defaultOpen={hasReadyOrCurrent || selectedTrack !== 'ALL' || idx === 0}
+                      forceExpandOutline={Boolean(normalizedQuery)}
+                      onSelectLesson={openLesson}
+                    />
+                  )
+                })}
               </div>
             ))}
 
@@ -1711,9 +2070,14 @@ export function StudyHubViews({
     )
   }
 
-  /* ── Top-Level Study Hub: Continue Strip + 3 Pillar Cards ───────────────────────────────── */
+  /* ── Top-Level Study Hub: Single-Row Next Up Strip + 3 Atmospheric Pillar Cards ─────────── */
 
-  const continueTargetId = nextLesson?.id ?? readyLessons[0]?.id ?? 'B1'
+  const continueLesson = nextLesson ?? readyLessons[0] ?? null
+  const continueTargetId = continueLesson?.id ?? 'B1'
+  const continueTitle = continueLesson
+    ? `${continueLesson.id} · ${stripBackticks(continueLesson.title)}`
+    : 'Start curriculum'
+  const extraReadyCount = Math.max(0, readyCount - (continueLesson && readyLessonIds.has(continueLesson.id) ? 1 : 0))
 
   return (
     <section className="dlab-module-page study-hub">
@@ -1723,24 +2087,19 @@ export function StudyHubViews({
         onSelectView={handleSelectStudyTab}
       />
 
-      <div className="study-overview-continue">
-        <div className="study-overview-continue__left">
-          <span className="study-overview-continue__label">Continue Studying</span>
-          <div className="study-overview-continue__pills">
-            {readyLessons.map((lesson) => (
-              <button
-                key={lesson.id}
-                type="button"
-                className="study-ready-chip"
-                onClick={() => openLesson(lesson.id)}
-              >
-                <span className="study-ready-chip__id">{lesson.id}</span>
-                <span className="study-ready-chip__title">
-                  {stripBackticks(lesson.title)}
-                </span>
-              </button>
-            ))}
-          </div>
+      <div className="study-next-strip">
+        <div className="study-next-strip__left">
+          <span className="study-next-strip__label">Next up</span>
+          <span className="study-next-strip__title">{continueTitle}</span>
+          {extraReadyCount > 0 && (
+            <button
+              type="button"
+              className="study-next-strip__more"
+              onClick={() => setView('ioai')}
+            >
+              +{extraReadyCount} ready
+            </button>
+          )}
         </div>
         <button
           type="button"
@@ -1757,23 +2116,23 @@ export function StudyHubViews({
           className="study-pillar-card"
           onClick={() => setView('ioai')}
         >
-          <div className="study-pillar-card__top">
-            <span className="study-pillar-card__eyebrow">Competitive AI</span>
-            {readyCount > 0 && (
-              <span className="study-pillar-card__badge">{readyCount} ready</span>
-            )}
+          <div className="study-pillar-card__preview">
+            <IoaiPillarArt />
+            <div className="study-pillar-card__fade" aria-hidden="true" />
           </div>
-          <div>
-            <h2 className="study-pillar-card__title">IOAI</h2>
+          <div className="study-pillar-card__body">
+            <div className="study-pillar-card__head">
+              <h2 className="study-pillar-card__title">IOAI</h2>
+              {readyCount > 0 && (
+                <span className="study-pillar-card__badge">{readyCount} ready</span>
+              )}
+            </div>
             <p className="study-pillar-card__meta">
-              {completedCount} / {totalLessons} completed ({ioaiPct}%)
+              {completedCount} / {totalLessons} lessons completed ({ioaiPct}%)
             </p>
-            <p className="study-pillar-card__desc">
-              81-lesson competitive AI curriculum in dependency order
-            </p>
-          </div>
-          <div className="study-progress-track" aria-hidden="true">
-            <div className="study-progress-fill" style={{ width: `${ioaiPct}%` }} />
+            <div className="study-progress-track" aria-hidden="true">
+              <div className="study-progress-fill" style={{ width: `${ioaiPct}%` }} />
+            </div>
           </div>
         </button>
 
@@ -1785,22 +2144,24 @@ export function StudyHubViews({
             setView('class')
           }}
         >
-          <div className="study-pillar-card__top">
-            <span className="study-pillar-card__eyebrow">School Timetable</span>
-            <span className="study-pillar-card__badge">{classSubjects.length} subjects</span>
+          <div className="study-pillar-card__preview">
+            <ClassPillarArt />
+            <div className="study-pillar-card__fade" aria-hidden="true" />
           </div>
-          <div>
-            <h2 className="study-pillar-card__title">Class</h2>
-            <p className="study-pillar-card__meta">{schedule.title}</p>
-            <p className="study-pillar-card__desc">
-              Subjects, grades, PAU banks, interactive labs, and notes
+          <div className="study-pillar-card__body">
+            <div className="study-pillar-card__head">
+              <h2 className="study-pillar-card__title">Class</h2>
+              <span className="study-pillar-card__badge">{classSubjects.length} subjects</span>
+            </div>
+            <p className="study-pillar-card__meta">
+              Grades, PAU banks, labs, and notes
             </p>
-          </div>
-          <div className="study-progress-track" aria-hidden="true">
-            <div
-              className="study-progress-fill"
-              style={{ width: classSubjects.length > 0 ? '100%' : '0%' }}
-            />
+            <div className="study-progress-track" aria-hidden="true">
+              <div
+                className="study-progress-fill"
+                style={{ width: classSubjects.length > 0 ? '100%' : '0%' }}
+              />
+            </div>
           </div>
         </button>
 
@@ -1809,19 +2170,21 @@ export function StudyHubViews({
           className="study-pillar-card"
           onClick={() => setView('independent')}
         >
-          <div className="study-pillar-card__top">
-            <span className="study-pillar-card__eyebrow">Self-Study</span>
-            <span className="study-pillar-card__badge">3 spaces</span>
+          <div className="study-pillar-card__preview">
+            <IndependentPillarArt />
+            <div className="study-pillar-card__fade" aria-hidden="true" />
           </div>
-          <div>
-            <h2 className="study-pillar-card__title">Independent</h2>
-            <p className="study-pillar-card__meta">Reading, languages &amp; custom</p>
-            <p className="study-pillar-card__desc">
-              Technical reading, language immersion, and self-designed tracks
+          <div className="study-pillar-card__body">
+            <div className="study-pillar-card__head">
+              <h2 className="study-pillar-card__title">Independent</h2>
+              <span className="study-pillar-card__badge">3 spaces</span>
+            </div>
+            <p className="study-pillar-card__meta">
+              Reading, languages &amp; custom tracks
             </p>
-          </div>
-          <div className="study-progress-track" aria-hidden="true">
-            <div className="study-progress-fill" style={{ width: '0%' }} />
+            <div className="study-progress-track" aria-hidden="true">
+              <div className="study-progress-fill" style={{ width: '0%' }} />
+            </div>
           </div>
         </button>
       </div>

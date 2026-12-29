@@ -5,7 +5,11 @@ import {
   getSubjectAccentColor,
 } from '../gamification/academicEngine'
 import { hexToRgba } from '../gamification/GradeExamModal'
-import { matchSubjectSlugFromText, type StatsDayBadge } from '../gamification/planningBridge'
+import {
+  findActiveVacationForDate,
+  matchSubjectSlugFromText,
+  type StatsDayBadge,
+} from '../gamification/planningBridge'
 import type { AcademicSubject, ExamRecord } from '../gamification/types'
 import { addDays, fromISODate, toISODate, weekdayIndex } from '../lib/dates'
 import type {
@@ -16,6 +20,7 @@ import type {
   TaskDraft,
   TaskPriority,
   TaskType,
+  VacationPeriod,
 } from '../types'
 import {
   HoldToConfirmButton,
@@ -64,6 +69,9 @@ export interface PlanningViewProps {
   onDeleteSlot: (slotIdx: number) => void
   onAddSlot: () => void
   onUpdateScheduleCell: (slotIdx: number, dayIdx: number, rawValue: string) => void
+  vacations?: VacationPeriod[]
+  onAddVacation?: (draft: Omit<VacationPeriod, 'id'>) => void
+  onDeleteVacation?: (id: string) => void
 }
 
 const CAL_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -256,6 +264,9 @@ export function PlanningView({
   onDeleteSlot,
   onAddSlot,
   onUpdateScheduleCell,
+  vacations = [],
+  onAddVacation,
+  onDeleteVacation,
 }: PlanningViewProps) {
   const [viewMode, setViewMode] = useState<PlanningViewMode>('week')
   const [taskFilter, setTaskFilter] = useState<PlanningTaskFilter>('today')
@@ -278,6 +289,34 @@ export function PlanningView({
     return { year: d.getFullYear(), month: d.getMonth() }
   })
   const [modal, setModal] = useState<ModalState | null>(null)
+  const [vacationsModalOpen, setVacationsModalOpen] = useState(false)
+
+  const sortedVacations = useMemo(
+    () =>
+      vacations
+        .slice()
+        .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.endDate.localeCompare(b.endDate)),
+    [vacations],
+  )
+
+  const selectedDayVacation = useMemo(
+    () => findActiveVacationForDate(selectedDay, vacations),
+    [selectedDay, vacations],
+  )
+
+  const currentWeekDays = useMemo(() => {
+    const base = fromISODate(selectedDay || today)
+    const mon = addDays(base, -weekdayIndex(base))
+    return Array.from({ length: 7 }, (_, i) => {
+      const iso = toISODate(addDays(mon, i))
+      return {
+        iso,
+        vacation: findActiveVacationForDate(iso, vacations),
+      }
+    })
+  }, [selectedDay, today, vacations])
+
+  const hasWeekVacation = currentWeekDays.some((d) => d.vacation !== null)
 
   const academicSubjects = useMemo(
     () => Array.from(subjectsBySlug.values()),
@@ -566,6 +605,9 @@ export function PlanningView({
       <div className="pl-day-strip__head">
         <span className="pl-day-strip__title">
           {formatShortDate(selectedDay, today)} · {selectedDay}
+          {selectedDayVacation && (
+            <span className="pl-vacation-band">Vacation · {selectedDayVacation.name}</span>
+          )}
           <span className="pl-day-strip__meta">
             {selectedDayEvents.length} {selectedDayEvents.length === 1 ? 'event' : 'events'} ·{' '}
             {selectedDayTasks.length} {selectedDayTasks.length === 1 ? 'task' : 'tasks'}
@@ -626,10 +668,11 @@ export function PlanningView({
               : []
           const dayEvents = (eventsByDay.get(iso) ?? []).slice().sort(compareEvents)
           const dayTasks = tasksByDay.get(iso) ?? []
-          const hasContent = dayClasses.length > 0 || dayEvents.length > 0 || dayTasks.length > 0
+          const dayVacation = findActiveVacationForDate(iso, vacations)
+          const hasContent = dayClasses.length > 0 || dayEvents.length > 0 || dayTasks.length > 0 || Boolean(dayVacation)
 
           return (
-            <div key={iso} className={`pl-day-group${isToday ? ' is-today' : ''}`}>
+            <div key={iso} className={`pl-day-group${isToday ? ' is-today' : ''}${dayVacation ? ' is-vacation' : ''}`}>
               <div className="pl-day-group__label">
                 <span className="pl-day-group__wd">
                   {isToday ? 'Today' : WEEKDAY_LONG_FMT.format(d)}
@@ -640,6 +683,11 @@ export function PlanningView({
               </div>
 
               <div className="pl-day-group__content">
+                {dayVacation && (
+                  <span className="pl-vacation-band">
+                    Vacation · {dayVacation.name}
+                  </span>
+                )}
                 {dayClasses.length > 0 && (
                   <div className="pl-class-strip">
                     {dayClasses.map((cls, idx) => {
@@ -778,6 +826,13 @@ export function PlanningView({
         <div className="pl-head__actions">
           <button
             type="button"
+            className="pl-ghost-btn"
+            onClick={() => setVacationsModalOpen(true)}
+          >
+            Vacations{vacations.length > 0 ? ` (${vacations.length})` : ''}
+          </button>
+          <button
+            type="button"
             className="pl-primary-btn"
             onClick={() => openNewModal('task', selectedDay || today)}
           >
@@ -887,6 +942,28 @@ export function PlanningView({
         <div className="pl-card__body pl-card__body--flush">
           {viewMode === 'week' && (
             <>
+              {hasWeekVacation && (
+                <div className="pl-vacation-week-strip" aria-label="Vacation days this week">
+                  <div className="pl-vacation-week-strip__gutter">Off</div>
+                  {currentWeekDays.map((day, idx) => {
+                    const prevVac = idx > 0 ? currentWeekDays[idx - 1]?.vacation : null
+                    const showLabel =
+                      day.vacation !== null &&
+                      (idx === 0 || prevVac?.id !== day.vacation.id || day.iso === day.vacation.startDate)
+                    return (
+                      <div
+                        key={day.iso}
+                        className={`pl-vacation-week-strip__cell${day.vacation ? ' is-active' : ''}`}
+                        title={day.vacation ? `Vacation · ${day.vacation.name}` : undefined}
+                      >
+                        {showLabel && day.vacation && (
+                          <span className="pl-vacation-week-strip__label">{day.vacation.name}</span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
               <WeeklyTimeline
                 tasks={tasks}
                 events={events}
@@ -953,6 +1030,7 @@ export function PlanningView({
                   const cellTasks = tasksByDay.get(cell.iso) ?? []
                   const hasOpenTask = cellTasks.some((t) => !t.done)
                   const hasStats = (statsBadgesByDay.get(cell.iso)?.length ?? 0) > 0
+                  const cellVacation = findActiveVacationForDate(cell.iso, vacations)
 
                   return (
                     <button
@@ -960,8 +1038,8 @@ export function PlanningView({
                       type="button"
                       onClick={() => onSelectDay(cell.iso)}
                       className={`pl-month-cell${cell.inMonth ? '' : ' is-out'}${
-                        isToday ? ' is-today' : ''
-                      }${isSelected ? ' is-selected' : ''}`}
+                        cellVacation ? ' is-vacation' : ''
+                      }${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
                     >
                       <div className="pl-month-cell__top">
                         <span className="pl-month-cell__num">{cell.day}</span>
@@ -973,6 +1051,11 @@ export function PlanningView({
                         )}
                       </div>
                       <div className="pl-month-pills">
+                        {cellVacation && (
+                          <span className="pl-vacation-band" title={`Vacation · ${cellVacation.name}`}>
+                            {cellVacation.startDate === cell.iso ? cellVacation.name : 'Vacation'}
+                          </span>
+                        )}
                         {cellEvents.slice(0, 2).map((ev) => {
                           const subjSlug =
                             (ev.linkedExamId ? examsById.get(ev.linkedExamId)?.subjectSlug : undefined) ??
@@ -1210,7 +1293,189 @@ export function PlanningView({
           onUpdateEvent={onUpdateEvent}
         />
       )}
+
+      {/* Vacations Modal */}
+      {vacationsModalOpen && (
+        <VacationsModal
+          defaultDate={selectedDay || today}
+          vacations={sortedVacations}
+          onClose={() => setVacationsModalOpen(false)}
+          onAddVacation={onAddVacation}
+          onDeleteVacation={onDeleteVacation}
+        />
+      )}
     </section>
+  )
+}
+
+function VacationsModal({
+  defaultDate,
+  vacations,
+  onClose,
+  onAddVacation,
+  onDeleteVacation,
+}: {
+  defaultDate: string
+  vacations: VacationPeriod[]
+  onClose: () => void
+  onAddVacation?: (draft: Omit<VacationPeriod, 'id'>) => void
+  onDeleteVacation?: (id: string) => void
+}) {
+  const [name, setName] = useState('')
+  const [startDate, setStartDate] = useState(defaultDate)
+  const [endDate, setEndDate] = useState(defaultDate)
+  const [error, setError] = useState('')
+  const [modalShake, triggerModalShake] = useTransientFlag(240)
+  const nameRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    nameRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const handleSubmit = (e: React.FormEvent): void => {
+    e.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setError('Enter a vacation name.')
+      triggerModalShake()
+      nameRef.current?.focus()
+      return
+    }
+    if (!startDate || !endDate) {
+      setError('Select both start and end dates.')
+      triggerModalShake()
+      return
+    }
+    if (endDate < startDate) {
+      setError('End date must be on or after start date.')
+      triggerModalShake()
+      return
+    }
+    onAddVacation?.({ name: trimmed, startDate, endDate })
+    setName('')
+    setStartDate(defaultDate)
+    setEndDate(defaultDate)
+    setError('')
+    nameRef.current?.focus()
+  }
+
+  return (
+    <div
+      className="pl-modal-backdrop dos-backdrop-enter"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manage vacations"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className={`pl-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}>
+        <div className="pl-modal__head">
+          <h2 className="pl-modal__title">Vacations</h2>
+          <button
+            type="button"
+            className="pl-icon-btn"
+            aria-label="Close modal"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="pl-modal__body">
+          <form className="pl-modal__body" style={{ padding: 0 }} onSubmit={handleSubmit}>
+            <label className="pl-field">
+              <span className="pl-label">Name</span>
+              <input
+                ref={nameRef}
+                type="text"
+                className="pl-input"
+                placeholder="Easter break…"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  if (error) setError('')
+                }}
+              />
+            </label>
+
+            <div className="pl-field-row">
+              <label className="pl-field">
+                <span className="pl-label">Start date</span>
+                <input
+                  type="date"
+                  className="pl-input"
+                  value={startDate}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setStartDate(next)
+                    if (endDate && endDate < next) setEndDate(next)
+                    if (error) setError('')
+                  }}
+                />
+              </label>
+              <label className="pl-field">
+                <span className="pl-label">End date</span>
+                <input
+                  type="date"
+                  className="pl-input"
+                  value={endDate}
+                  min={startDate}
+                  onChange={(e) => {
+                    setEndDate(e.target.value)
+                    if (error) setError('')
+                  }}
+                />
+              </label>
+            </div>
+
+            {error && <p className="pl-error">{error}</p>}
+
+            <div className="pl-modal__foot" style={{ paddingTop: 0 }}>
+              <button type="submit" className="pl-primary-btn">
+                Add vacation
+              </button>
+            </div>
+          </form>
+
+          <div className="pl-vacation-list">
+            {vacations.length === 0 ? (
+              <p className="pl-card__meta" style={{ margin: '6px 0' }}>
+                No vacation periods scheduled yet.
+              </p>
+            ) : (
+              vacations.map((vac) => (
+                <div key={vac.id} className="pl-vacation-row">
+                  <div className="pl-vacation-row__info">
+                    <span className="pl-vacation-row__name">{vac.name}</span>
+                    <span className="pl-vacation-row__dates">
+                      {vac.startDate} → {vac.endDate}
+                    </span>
+                  </div>
+                  <HoldToConfirmButton
+                    holdMs={750}
+                    compact
+                    label="Delete"
+                    holdingLabel="Hold…"
+                    ariaLabel={`Delete ${vac.name}`}
+                    title="Hold to delete vacation"
+                    onConfirm={() => onDeleteVacation?.(vac.id)}
+                  />
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 

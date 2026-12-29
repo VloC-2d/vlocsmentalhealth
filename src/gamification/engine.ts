@@ -716,6 +716,7 @@ export function runWeeklyQuotaClose(
   state: GamificationState,
   weekKey: string,
   nowIso: string = new Date().toISOString(),
+  options?: { effectiveQuotaOverride?: number },
 ): WeeklyCloseResult {
   if (
     state.profile.lastClosedWeekKey === weekKey ||
@@ -725,7 +726,12 @@ export function runWeeklyQuotaClose(
   }
 
   const closeDate = nowIso.slice(0, 10)
-  const quota = state.profile.weeklyQuota
+  const quota =
+    typeof options?.effectiveQuotaOverride === 'number' &&
+    Number.isFinite(options.effectiveQuotaOverride) &&
+    options.effectiveQuotaOverride > 0
+      ? Math.round(options.effectiveQuotaOverride)
+      : state.profile.weeklyQuota
   const balanceBefore = state.profile.creditsBalance
   let collateralUsed = 0
 

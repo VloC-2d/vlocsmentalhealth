@@ -38,6 +38,10 @@ import {
   QuotaRingGauge,
   SegmentedBatteryBar,
 } from '../gamification/HudVisuals'
+import {
+  computeEffectiveWeeklyQuota,
+  findActiveVacationForDate,
+} from '../gamification/planningBridge'
 import { computeMentalAgilityDailyCap } from '../gamification/mentalAgilityEngine'
 import type { StatsTab } from '../gamification/SystemHub'
 import type { GemCategory } from '../gamification/types'
@@ -356,7 +360,25 @@ export function DashboardView({
     [upcomingEvents7d],
   )
 
+  const activeVacation = useMemo(
+    () => findActiveVacationForDate(today, calendarFile.data.vacations),
+    [today, calendarFile.data.vacations],
+  )
+
   const rightNow = useMemo(() => {
+    if (activeVacation) {
+      const primary = todayOpenTasks[0]
+      return {
+        kicker: 'Vacation',
+        title: `Vacation · ${activeVacation.name}`,
+        next: primary
+          ? primary.title
+          : nextLesson
+            ? `${nextLesson.id} · ${nextLesson.title}`
+            : 'Rest, personal projects, or light review',
+        target: primary ? ('planning' as const) : ('personal' as const),
+      }
+    }
     if (activeClassSlot) {
       const nextSlot = upcomingClassSlots.find((s) => s.startMin > activeClassSlot.startMin)
       const nextTask = todayOpenTasks[0]
@@ -415,7 +437,7 @@ export function DashboardView({
       next: 'Pick a priority or review notes',
       target: 'planning' as const,
     }
-  }, [activeClassSlot, upcomingClassSlots, todayOpenTasks, upcomingExam7d, nextLesson, today])
+  }, [activeVacation, activeClassSlot, upcomingClassSlots, todayOpenTasks, upcomingExam7d, nextLesson, today])
 
   const handleStartNow = (): void => {
     if (!sessionTimer.running) {
@@ -649,7 +671,16 @@ export function DashboardView({
     [exams],
   )
 
-  const rolloverCap = Math.floor(profile.weeklyQuota * 0.15)
+  const effectiveQuota = useMemo(
+    () =>
+      computeEffectiveWeeklyQuota(
+        profile.weeklyQuota,
+        weekKey,
+        calendarFile.data.vacations,
+      ),
+    [profile.weeklyQuota, weekKey, calendarFile.data.vacations],
+  )
+  const rolloverCap = Math.floor(effectiveQuota.quota * 0.15)
   const hoursToClose = getHoursToSundayClose(now)
 
   const handleRadarNavigate = (target: RadarTargetView): void => {
@@ -1410,16 +1441,21 @@ export function DashboardView({
               />
             </div>
 
-            <div className="dash-stats-zone--quota">
+            <div className="dash-stats-zone--quota" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               <QuotaRingGauge
                 compact
                 creditsBalance={profile.creditsBalance}
                 frozenCredits={frozenCollateral}
-                weeklyQuota={profile.weeklyQuota}
+                weeklyQuota={effectiveQuota.quota}
                 rolloverCap={rolloverCap}
                 hoursToClose={hoursToClose}
                 isDebtor={profile.isDebtor}
               />
+              {effectiveQuota.isReduced && (
+                <span className="dash-badge dash-badge--warn">
+                  Reduced quota · Vacation
+                </span>
+              )}
             </div>
 
             <div className="dash-stats-batteries">

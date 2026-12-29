@@ -5,7 +5,10 @@ import type {
   LearningProgressFile,
   Task,
   TypingProgressFile,
+  VacationPeriod,
 } from '../types'
+import { isoWeekKey } from '../lib/dates'
+import { computeEffectiveWeeklyQuota } from './planningBridge'
 import { AcademicPanel } from './AcademicPanel'
 import { ClubAndHomePanel } from './ClubAndHomePanel'
 import { ConfigModal } from './ConfigModal'
@@ -77,6 +80,7 @@ export interface SystemHubProps {
   onExamCreated?: (exam: ExamRecord) => void
   onExamUpdated?: (exam: ExamRecord) => void
   onExamDeleted?: (examId: string) => void
+  vacations?: VacationPeriod[]
 }
 
 interface HudToastState {
@@ -288,6 +292,7 @@ export function SystemHub({
   onExamCreated,
   onExamUpdated,
   onExamDeleted,
+  vacations = [],
 }: SystemHubProps) {
   const {
     state,
@@ -604,7 +609,16 @@ export function SystemHub({
     [exams],
   )
 
-  const rolloverCap = Math.floor(profile.weeklyQuota * 0.15)
+  const effectiveQuota = useMemo(
+    () =>
+      computeEffectiveWeeklyQuota(
+        profile.weeklyQuota,
+        isoWeekKey(new Date()),
+        vacations,
+      ),
+    [profile.weeklyQuota, vacations],
+  )
+  const rolloverCap = Math.round(effectiveQuota.quota * 0.15)
   const activeComebacks = useMemo(
     () => comebacks.filter((c) => c.status === 'active'),
     [comebacks],
@@ -1222,10 +1236,19 @@ export function SystemHub({
                   />
                   <h2 className="stats-panel__title">Energy &amp; Quota</h2>
                 </div>
-                {frozenCollateral > 0 && (
-                  <span className="stats-pill stats-pill--warn">
-                    Frozen {frozenCollateral} cr
-                  </span>
+                {(frozenCollateral > 0 || effectiveQuota.isReduced) && (
+                  <div className="stats-panel__head-right">
+                    {effectiveQuota.isReduced && (
+                      <span className="stats-pill stats-pill--warn">
+                        Reduced quota · Vacation
+                      </span>
+                    )}
+                    {frozenCollateral > 0 && (
+                      <span className="stats-pill stats-pill--warn">
+                        Frozen {frozenCollateral} cr
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1235,7 +1258,7 @@ export function SystemHub({
                     <QuotaRingGauge
                       creditsBalance={profile.creditsBalance}
                       frozenCollateral={frozenCollateral}
-                      weeklyQuota={profile.weeklyQuota}
+                      weeklyQuota={effectiveQuota.quota}
                       rolloverCap={rolloverCap}
                       hoursToClose={hoursToClose}
                       isDebtor={profile.isDebtor}
