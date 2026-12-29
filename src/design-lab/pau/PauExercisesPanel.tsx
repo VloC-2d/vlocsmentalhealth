@@ -46,8 +46,8 @@ interface DraftPart {
 const STATUS_FILTER_OPTIONS: ReadonlyArray<{ id: StatusFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'pending', label: 'Pending' },
-  { id: 'clean', label: 'Clean Solve' },
-  { id: 'doubts', label: 'With Doubts' },
+  { id: 'clean', label: 'Clean' },
+  { id: 'doubts', label: 'Doubts' },
   { id: 'failed', label: 'Failed' },
 ]
 
@@ -1087,58 +1087,38 @@ export function PauExercisesPanel({
   return (
     <div className="pau-workspace">
       <div className="pau-toolbar">
-        <div className="pau-toolbar__top">
-          <div className="pau-toolbar__selects">
-            <div className="pau-field-group">
-              <label className="pau-field-label" htmlFor={`pau-exam-filter-${subjectKey}`}>
-                Upcoming Exam
-              </label>
-              <select
-                id={`pau-exam-filter-${subjectKey}`}
-                className="pau-select"
-                value={examFilter}
-                onChange={(e) => setExamFilter(e.target.value)}
-              >
-                <option value="">All Exams</option>
-                <option value="__unlinked__">Unlinked</option>
-                {upcomingExams.map((exam) => (
-                  <option key={exam.id} value={exam.id}>
-                    {exam.title} ({exam.examDate})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="pau-field-group">
-              <label className="pau-field-label" htmlFor={`pau-block-filter-${subjectKey}`}>
-                Block / Topic
-              </label>
-              <select
-                id={`pau-block-filter-${subjectKey}`}
-                className="pau-select"
-                value={blockFilter}
-                onChange={(e) => setBlockFilter(e.target.value)}
-              >
-                <option value="">All Topics</option>
-                {blockOptions.map((blk) => (
-                  <option key={blk} value={blk}>
-                    {blk}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="pau-import-btn"
-            onClick={() => setModalOpen(true)}
+        <div className="pau-toolbar__filters">
+          <select
+            id={`pau-exam-filter-${subjectKey}`}
+            aria-label="Filter by exam"
+            className="pau-select pau-select--toolbar"
+            value={examFilter}
+            onChange={(e) => setExamFilter(e.target.value)}
           >
-            + Import JSON / Create
-          </button>
-        </div>
+            <option value="">All Exams</option>
+            <option value="__unlinked__">Unlinked</option>
+            {upcomingExams.map((exam) => (
+              <option key={exam.id} value={exam.id}>
+                {exam.title} ({exam.examDate})
+              </option>
+            ))}
+          </select>
 
-        <div className="pau-toolbar__bottom">
+          <select
+            id={`pau-block-filter-${subjectKey}`}
+            aria-label="Filter by topic"
+            className="pau-select pau-select--toolbar"
+            value={blockFilter}
+            onChange={(e) => setBlockFilter(e.target.value)}
+          >
+            <option value="">All Topics</option>
+            {blockOptions.map((blk) => (
+              <option key={blk} value={blk}>
+                {blk}
+              </option>
+            ))}
+          </select>
+
           <div className="pau-status-pills" role="tablist" aria-label="Filter exercise status">
             {STATUS_FILTER_OPTIONS.map((opt) => (
               <button
@@ -1153,12 +1133,24 @@ export function PauExercisesPanel({
               </button>
             ))}
           </div>
+        </div>
 
+        <button
+          type="button"
+          className="pau-primary-btn"
+          onClick={() => setModalOpen(true)}
+        >
+          + New / Import
+        </button>
+      </div>
+
+      {subjectExercises.length > 0 && (
+        <div className="pau-summary-row">
           <span className="pau-summary-meta">
             {filteredExercises.length} / {subjectExercises.length} shown · {cleanCount} clean
           </span>
         </div>
-      </div>
+      )}
 
       {pauFile.status === 'loading' ? (
         <div className="pau-empty-card">
@@ -1170,16 +1162,9 @@ export function PauExercisesPanel({
             No PAU exercises logged for {subjectDisplayName} yet
           </p>
           <p className="pau-empty-card__sub">
-            Import a PAU Canarias JSON problem or create one manually with LaTeX, rubric notes, and
-            optional Lab presets.
+            Use <strong>+ New / Import</strong> above to load a PAU Canarias JSON problem or create
+            one with LaTeX, rubric notes, and optional Lab presets.
           </p>
-          <button
-            type="button"
-            className="pau-import-btn"
-            onClick={() => setModalOpen(true)}
-          >
-            + Import JSON / Create
-          </button>
         </div>
       ) : filteredExercises.length === 0 ? (
         <div className="pau-empty-card">

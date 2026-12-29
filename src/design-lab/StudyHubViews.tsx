@@ -410,6 +410,32 @@ function matchingExamsForSubject(
   )
 }
 
+function getWeekdayOrder(day: string): number {
+  const normalized = day
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  if (normalized.startsWith('mon') || normalized.startsWith('lun')) return 0
+  if (normalized.startsWith('tue') || normalized.startsWith('mar')) return 1
+  if (normalized.startsWith('wed') || normalized.startsWith('mie')) return 2
+  if (normalized.startsWith('thu') || normalized.startsWith('jue')) return 3
+  if (normalized.startsWith('fri') || normalized.startsWith('vie')) return 4
+  if (normalized.startsWith('sat') || normalized.startsWith('sab')) return 5
+  if (normalized.startsWith('sun') || normalized.startsWith('dom')) return 6
+  return 99
+}
+
+function sortOccurrencesChronologically(
+  occurrences: Array<{ day: string; start: string; end: string }>,
+): Array<{ day: string; start: string; end: string }> {
+  return [...occurrences].sort((a, b) => {
+    const dayDiff = getWeekdayOrder(a.day) - getWeekdayOrder(b.day)
+    if (dayDiff !== 0) return dayDiff
+    return a.start.localeCompare(b.start)
+  })
+}
+
 function stripBackticks(text: string): string {
   return text.replace(/`/g, '')
 }
@@ -875,7 +901,6 @@ function IoaiModuleAccordion({
 
 function ClassSubjectDetail({
   subject,
-  scheduleTitle,
   calendarEvents,
   subjectNotes,
   onUpdateSubjectNotes,
@@ -886,7 +911,6 @@ function ClassSubjectDetail({
   initialSubTab = 'pau',
 }: {
   subject: ClassSubjectInfo
-  scheduleTitle: string
   calendarEvents: CalendarEvent[]
   subjectNotes: SubjectNotesFile
   onUpdateSubjectNotes: (updater: (prev: SubjectNotesFile) => SubjectNotesFile) => void
@@ -910,6 +934,8 @@ function ClassSubjectDetail({
     sourceTitle?: string
   } | null>(null)
   const presetNonceRef = useRef(0)
+  const subTabsRef = useRef<HTMLDivElement>(null)
+  const subTabGlide = useTabGlide(subTabsRef, `${subject.name}:${showLabTab}:${subTab}`)
 
   useEffect(() => {
     setSubTab(initialSubTab === 'lab' && !showLabTab ? 'pau' : initialSubTab)
@@ -927,6 +953,11 @@ function ClassSubjectDetail({
   const matchingExams = useMemo(
     () => matchingExamsForSubject(subject.name, calendarEvents),
     [subject.name, calendarEvents],
+  )
+
+  const sortedOccurrences = useMemo(
+    () => sortOccurrencesChronologically(subject.occurrences),
+    [subject.occurrences],
   )
 
   const notesText = subjectNotes.notes[subject.name] ?? ''
@@ -960,12 +991,18 @@ function ClassSubjectDetail({
 
   return (
     <div className="dlab-class-workspace">
-      <div className="study-subtabs" role="tablist" aria-label={`${subject.name} workspace tabs`}>
+      <div
+        ref={subTabsRef}
+        className="study-subtabs dos-tab-track"
+        role="tablist"
+        aria-label={`${subject.name} workspace tabs`}
+      >
         {showLabTab && (
           <button
             type="button"
             role="tab"
             aria-selected={subTab === 'lab'}
+            data-tab-active={subTab === 'lab' ? 'true' : undefined}
             className={`study-subtab${subTab === 'lab' ? ' is-active' : ''}`}
             onClick={() => setSubTab('lab')}
           >
@@ -976,6 +1013,7 @@ function ClassSubjectDetail({
           type="button"
           role="tab"
           aria-selected={subTab === 'pau'}
+          data-tab-active={subTab === 'pau' ? 'true' : undefined}
           className={`study-subtab${subTab === 'pau' ? ' is-active' : ''}`}
           onClick={() => setSubTab('pau')}
         >
@@ -985,11 +1023,20 @@ function ClassSubjectDetail({
           type="button"
           role="tab"
           aria-selected={subTab === 'notes'}
+          data-tab-active={subTab === 'notes' ? 'true' : undefined}
           className={`study-subtab${subTab === 'notes' ? ' is-active' : ''}`}
           onClick={() => setSubTab('notes')}
         >
           Notes &amp; Schedule
         </button>
+        <span
+          className="dos-tab-indicator dos-tab-indicator--underline"
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${subTabGlide.x}px, 0, 0) scaleX(${subTabGlide.width})`,
+            opacity: subTabGlide.ready ? 1 : 0,
+          }}
+        />
       </div>
 
       {subTab === 'lab' && showLabTab && subjectKey === 'physics' && (
@@ -1032,67 +1079,70 @@ function ClassSubjectDetail({
         ))}
 
       {subTab === 'notes' && (
-        <div className="dlab-class-drill-grid">
-          <article className="dlab-surface-card">
-            <div className="dlab-surface-card__head">
-              <h2 className="dlab-surface-card__title">Weekly Schedule</h2>
-              <span className="dlab-mono-label">{subject.weeklySlots} slots / wk</span>
-            </div>
-            <p className="dlab-muted-line" style={{ marginBottom: 12 }}>
-              Synced from {scheduleTitle}
-            </p>
-            {subject.occurrences.length === 0 ? (
-              <p className="dlab-muted-line">No weekly slots assigned in schedule.json.</p>
-            ) : (
-              <div className="dlab-slot-list">
-                {subject.occurrences.map((occ, idx) => (
-                  <div key={`${occ.day}-${occ.start}-${idx}`} className="dlab-slot-row">
-                    <span className="dlab-slot-row__time">
-                      {occ.start}–{occ.end}
-                    </span>
-                    <span className="dlab-slot-row__name">{occ.day}</span>
-                  </div>
-                ))}
+        <div className="study-subject-notes-grid">
+          <article className="study-notes-card">
+            <section className="study-notes-card__section">
+              <div className="study-notes-card__head">
+                <h2 className="study-notes-card__title">Weekly Schedule</h2>
+                <span className="study-notes-card__meta">
+                  {sortedOccurrences.length} {sortedOccurrences.length === 1 ? 'slot' : 'slots'}
+                </span>
               </div>
-            )}
+              {sortedOccurrences.length === 0 ? (
+                <p className="study-notes-empty">No weekly slots assigned yet.</p>
+              ) : (
+                <div className="study-schedule-list">
+                  {sortedOccurrences.map((occ, idx) => (
+                    <div key={`${occ.day}-${occ.start}-${idx}`} className="study-schedule-row">
+                      <span className="study-schedule-row__day">{occ.day}</span>
+                      <span className="study-schedule-row__time">
+                        {occ.start}–{occ.end}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="study-notes-card__section">
+              <div className="study-notes-card__head">
+                <h2 className="study-notes-card__title">Upcoming Exams</h2>
+                <span className="study-notes-card__meta">
+                  {matchingExams.length > 0 ? `${matchingExams.length} logged` : 'Calendar'}
+                </span>
+              </div>
+              {matchingExams.length === 0 ? (
+                <p className="study-notes-empty">
+                  No exams logged for {subject.name}. Add exam dates in Planning → Calendar.
+                </p>
+              ) : (
+                <div className="study-schedule-list">
+                  {matchingExams.map((ev) => (
+                    <div key={ev.id} className="study-schedule-row">
+                      <span className="study-schedule-row__day">{ev.title}</span>
+                      <span className="study-schedule-row__time">
+                        {formatShortExamDate(ev.date)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </article>
 
-          <article className="dlab-surface-card">
-            <div className="dlab-surface-card__head">
-              <h2 className="dlab-surface-card__title">Subject Notes</h2>
-              <span className="dlab-mono-label">
-                {notesText.trim() ? `${notesText.length} chars · saved` : 'Synced notes'}
+          <article className="study-notes-card study-notes-card--editor">
+            <div className="study-notes-card__head">
+              <h2 className="study-notes-card__title">Quick Notes</h2>
+              <span className="study-notes-card__meta">
+                {notesText.trim() ? `${notesText.length} chars saved` : 'Auto-saved'}
               </span>
             </div>
             <textarea
-              className="dlab-notes-area dlab-notes-area--subject"
-              placeholder={`Write notes for ${subject.name} — syllabus outlines, key formulas, class notes…`}
+              className="study-notes-textarea"
+              placeholder={`Write quick notes for ${subject.name} — formulas, syllabus outlines, reminders…`}
               value={notesText}
               onChange={(e) => handleNotesChange(e.target.value)}
             />
-          </article>
-
-          <article className="dlab-surface-card dlab-slot-placeholder">
-            <div className="dlab-surface-card__head">
-              <h2 className="dlab-surface-card__title">Exams &amp; Milestones</h2>
-              <span className="dlab-mono-label">
-                {matchingExams.length > 0 ? `${matchingExams.length} logged` : 'CALENDAR SYNC'}
-              </span>
-            </div>
-            {matchingExams.length === 0 ? (
-              <p className="dlab-muted-line">
-                No exams logged for {subject.name}. Add exam dates in Planning → Calendar.
-              </p>
-            ) : (
-              <div className="dlab-slot-list">
-                {matchingExams.map((ev) => (
-                  <div key={ev.id} className="dlab-slot-row">
-                    <span className="dlab-slot-row__time">{ev.date}</span>
-                    <span className="dlab-slot-row__name">{ev.title}</span>
-                  </div>
-                ))}
-              </div>
-            )}
           </article>
         </div>
       )}
@@ -1887,6 +1937,16 @@ export function StudyHubViews({
         occurrences: [],
       }
       const dotColor = getSubjectDotColor(subj.name)
+      const subjectKey = resolvePauSubjectKey(subj.name)
+      const academicSlug = subjectKey ? pauSubjectToAcademicSlug(subjectKey) : ''
+      const academicSubject = academicSlug
+        ? academicSubjectsBySlug.get(academicSlug)
+        : undefined
+      const currentGrade = academicSubject?.currentGrade
+      const gradeTone =
+        typeof currentGrade === 'number'
+          ? getGradeTrafficTone(currentGrade, Boolean(academicSubject?.isBoss))
+          : null
 
       return (
         <section className="dlab-module-page study-hub">
@@ -1903,7 +1963,7 @@ export function StudyHubViews({
                   className="study-back-link"
                   onClick={() => setSelectedClassSubject(null)}
                 >
-                  ← Back to Class
+                  ← Class
                 </button>
                 <h2 className="study-detail-title">
                   <span
@@ -1914,15 +1974,21 @@ export function StudyHubViews({
                   {subj.name}
                 </h2>
                 <p className="study-hub__subtitle">
-                  {schedule.title} · {subj.weeklySlots}{' '}
-                  {subj.weeklySlots === 1 ? 'slot' : 'slots'} / wk
+                  {schedule.title} · {subj.weeklySlots} h/wk
                 </p>
               </div>
+              {typeof currentGrade === 'number' && gradeTone && (
+                <span
+                  className={`study-grade-pill study-detail-grade is-${gradeTone}`}
+                  aria-label={`Current grade ${currentGrade.toFixed(1)}`}
+                >
+                  {currentGrade.toFixed(1)}
+                </span>
+              )}
             </div>
 
             <ClassSubjectDetail
               subject={subj}
-              scheduleTitle={schedule.title}
               calendarEvents={calendarEvents}
               subjectNotes={subjectNotesFile.data}
               onUpdateSubjectNotes={subjectNotesFile.update}

@@ -1005,18 +1005,30 @@
 }
 
 .study-detail-dot {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
+.study-detail-grade {
+  font-size: 13px;
+  padding: 5px 12px;
+  align-self: flex-end;
+}
+
 .study-subtabs {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 22px;
   border-bottom: 1px solid var(--border-subtle);
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.study-subtabs::-webkit-scrollbar {
+  display: none;
 }
 
 .study-subtab {
@@ -1024,7 +1036,8 @@
   appearance: none;
   background: transparent;
   border: none;
-  padding: 8px 2px 10px;
+  box-shadow: none;
+  padding: 9px 2px 11px;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13.5px;
   font-weight: 500;
@@ -1039,19 +1052,146 @@
 }
 
 .study-subtab.is-active {
+  border: none;
+  background: transparent;
   color: var(--text-primary);
   font-weight: 600;
 }
 
-.study-subtab.is-active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent);
-  border-radius: 2px;
+/* ── Class Subject Detail: Notes & Schedule (2 balanced columns) ────────────────────────── */
+
+.study-subject-notes-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 20px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.study-notes-card {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 22px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.study-notes-card__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.study-notes-card__section + .study-notes-card__section {
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.study-notes-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.study-notes-card__title {
+  margin: 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.study-notes-card__meta {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.study-schedule-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.study-schedule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.study-schedule-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.study-schedule-row__day {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.study-schedule-row__time {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.study-notes-empty {
+  margin: 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.study-notes-card--editor {
+  gap: 12px;
+}
+
+.study-notes-textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 280px;
+  padding: 12px 0 0;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 14px;
+  line-height: 1.65;
+  resize: vertical;
+  outline: none;
+}
+
+.study-notes-textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+@media (max-width: 860px) {
+  .study-subject-notes-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ── Independent Spaces Grid ────────────────────────────────────────────────────────────── */
