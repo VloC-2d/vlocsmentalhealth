@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import { HoldToConfirmButton } from '../components/MotionPrimitives'
 import { uid } from '../lib/dates'
 import type {
@@ -6,7 +7,10 @@ import type {
   WorkoutSplit,
   WorkoutsFile,
 } from '../types'
+import { normalizeRoutineExercises, resolveTodaySplit } from './workoutsAdapter'
 import './personal.css'
+
+export { normalizeRoutineExercises, resolveTodaySplit }
 
 const SHORT_DATE_FMT = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -24,56 +28,6 @@ function formatShortDate(isoDate: string): string {
     return isoDate
   }
   return SHORT_DATE_FMT.format(new Date(year, month - 1, day))
-}
-
-function slugPart(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
-export function normalizeRoutineExercises(split: WorkoutSplit): WorkoutRoutineExercise[] {
-  if (Array.isArray(split.routineExercises)) {
-    return split.routineExercises
-      .map((ex, idx) => ({
-        id: ex.id || `${split.id}-ex-${idx}-${slugPart(ex.name) || 'item'}`,
-        name: ex.name,
-        ...(ex.note && ex.note.trim() ? { note: ex.note.trim() } : {}),
-      }))
-      .filter((ex) => ex.name.trim().length > 0)
-  }
-
-  return (split.exercises ?? [])
-    .map((rawName, idx) => {
-      const name = rawName.trim()
-      if (!name) return null
-      return {
-        id: `${split.id}-ex-${idx}-${slugPart(name) || 'item'}`,
-        name,
-      }
-    })
-    .filter((ex): ex is WorkoutRoutineExercise => ex !== null)
-}
-
-export function resolveTodaySplit(workoutsFile: WorkoutsFile): {
-  split: WorkoutSplit | null
-  splitIndex: number
-} {
-  const splits = workoutsFile.splits ?? []
-  if (splits.length === 0) {
-    return { split: null, splitIndex: -1 }
-  }
-  const rawIndex =
-    typeof workoutsFile.nextSplitIndex === 'number' && Number.isFinite(workoutsFile.nextSplitIndex)
-      ? Math.trunc(workoutsFile.nextSplitIndex)
-      : 0
-  const splitIndex = ((rawIndex % splits.length) + splits.length) % splits.length
-  return {
-    split: splits[splitIndex] ?? null,
-    splitIndex,
-  }
 }
 
 export interface WorkoutsViewProps {
@@ -588,7 +542,7 @@ export function WorkoutsView({
       </section>
 
       {/* Edit Routines Modal */}
-      {editorOpen && (
+      <ModalPortal open={editorOpen}>
         <div
           className="personal-modal-backdrop dos-backdrop-enter"
           role="dialog"
@@ -850,7 +804,7 @@ export function WorkoutsView({
             </div>
           </div>
         </div>
-      )}
+      </ModalPortal>
     </div>
   )
 }

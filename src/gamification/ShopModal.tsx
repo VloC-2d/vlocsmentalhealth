@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import type { ShopReward } from './types'
 
 export interface ShopDynamicPriceFactor {
@@ -174,6 +175,7 @@ export function ShopModal({
   }
 
   return (
+    <ModalPortal>
     <div
       className="stats-modal-backdrop"
       role="dialog"
@@ -396,5 +398,6 @@ export function ShopModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

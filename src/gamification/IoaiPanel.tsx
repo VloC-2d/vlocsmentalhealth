@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ModalPortal, useIsMobile } from '../components/ModalPortal'
 import { addLocalDays, toLocalIsoDate } from './engine'
 import { getIoaiBranchOrder, IOAI_DIFFICULTY_CREDITS } from './knowledgeEngine'
 import type { CreditLedgerEntry, IoaiDeliverable, IoaiDifficulty, SkillNode } from './types'
@@ -100,8 +101,10 @@ export function IoaiPanel({
   deleteSkillNode,
   logIoaiDeliverable,
 }: IoaiPanelProps) {
+  const isMobile = useIsMobile()
   const [filter, setFilter] = useState<TreeFilter>('all')
   const [editMode, setEditMode] = useState(false)
+  const canEdit = editMode && !isMobile
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [metricNoteDraft, setMetricNoteDraft] = useState('')
   const [inspectorBusy, setInspectorBusy] = useState(false)
@@ -418,18 +421,25 @@ export function IoaiPanel({
             ) : (
               <span className="stats-pill">No Monthly Boss set</span>
             )}
-            <button
-              type="button"
-              className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
-              aria-pressed={editMode}
-              onClick={() => setEditMode((v) => !v)}
-            >
-              {editMode ? 'Done' : 'Edit'}
-            </button>
+            {!isMobile && (
+              <button
+                type="button"
+                className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
+                aria-pressed={editMode}
+                onClick={() => setEditMode((v) => !v)}
+              >
+                {editMode ? 'Done' : 'Edit'}
+              </button>
+            )}
           </div>
         </div>
 
         <div className="stats-panel__body">
+          {isMobile && (
+            <div className="stats-desktop-only-note" role="note">
+              Skill tree editing is available on desktop.
+            </div>
+          )}
           <div className="stats-alerts-row">
             <div className="stats-badges-cluster">
               <span className="stats-pill stats-pill--healthy">
@@ -469,7 +479,7 @@ export function IoaiPanel({
             </div>
           </div>
 
-          {editMode && (
+          {canEdit && (
             <form className="stats-inline-box" onSubmit={(e) => void handleAddNode(e)}>
               <div className="stats-label">+ Add IOAI Node</div>
               <div className="stats-ioai-add-grid">
@@ -893,6 +903,7 @@ export function IoaiPanel({
 
       {/* ── IOAI Node Inspector Modal / Mobile Bottom Sheet ──────────────────────────────── */}
       {selectedNode && (
+        <ModalPortal>
         <div
           className="stats-modal-backdrop"
           role="dialog"
@@ -940,7 +951,7 @@ export function IoaiPanel({
                       <button
                         key={item.level}
                         type="button"
-                        disabled={inspectorBusy}
+                        disabled={inspectorBusy || isMobile}
                         className={`stats-chip${active ? ' is-active' : ''}`}
                         onClick={() => void handleSelectLevel(item.level)}
                       >
@@ -953,7 +964,7 @@ export function IoaiPanel({
 
               <div className="stats-field">
                 <span className="stats-label">Objective Criterion</span>
-                {editMode ? (
+                {canEdit ? (
                   <div className="stats-session-save-row">
                     <input
                       type="text"
@@ -989,7 +1000,7 @@ export function IoaiPanel({
                 <div className="stats-chip-row">
                   <button
                     type="button"
-                    disabled={inspectorBusy}
+                    disabled={inspectorBusy || isMobile}
                     aria-pressed={selectedNode.isWeakPoint}
                     className={`stats-chip${
                       selectedNode.isWeakPoint ? ' is-warn' : ''
@@ -1001,7 +1012,7 @@ export function IoaiPanel({
 
                   <button
                     type="button"
-                    disabled={inspectorBusy || selectedNode.isMonthlyBoss}
+                    disabled={inspectorBusy || selectedNode.isMonthlyBoss || isMobile}
                     className={`stats-chip${
                       selectedNode.isMonthlyBoss ? ' is-active' : ''
                     }`}
@@ -1026,7 +1037,7 @@ export function IoaiPanel({
               )}
 
               <div className="stats-modal__footer">
-                {editMode && (
+                {canEdit && (
                   <button
                     type="button"
                     className="stats-btn stats-btn--danger"
@@ -1047,6 +1058,7 @@ export function IoaiPanel({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   )

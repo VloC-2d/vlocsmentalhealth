@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import {
   DEFAULT_WEIGHT_PRESET,
   GRADE_TRAFFIC_HEX,
@@ -217,6 +218,7 @@ export function SubjectConfigModal({
   }
 
   return (
+    <ModalPortal>
     <div
       className="stats-modal-backdrop"
       role="dialog"
@@ -449,5 +451,6 @@ export function SubjectConfigModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

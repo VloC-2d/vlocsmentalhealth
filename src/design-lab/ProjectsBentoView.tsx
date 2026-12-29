@@ -6,6 +6,7 @@ import type {
   ProjectsFile,
   ProjectStatus,
 } from '../types'
+import { ModalPortal } from '../components/ModalPortal'
 import { HoldToConfirmButton } from '../components/MotionPrimitives'
 import { InlineDraftInput } from './BentoWidgets'
 import './personal.css'
@@ -334,112 +335,114 @@ export function ProjectsBentoView({
 
       {/* ── New Project Modal ──────────────────────────────────────────────────────────── */}
       {createOpen && (
-        <div
-          className="personal-modal-backdrop dos-backdrop-enter"
-          role="dialog"
-          aria-modal="true"
-          aria-label="New Project"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeCreateModal()
-          }}
-        >
-          <form className="personal-modal dos-modal-enter" onSubmit={handleAddProject}>
-            <div className="personal-modal__head">
-              <h3 className="personal-modal__title">New Project</h3>
-              <button
-                type="button"
-                className="personal-modal__close"
-                aria-label="Close modal"
-                onClick={closeCreateModal}
-              >
-                ×
-              </button>
-            </div>
-
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Title</span>
-              <input
-                ref={titleInputRef}
-                type="text"
-                className="personal-modal__input"
-                placeholder="Project title…"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </label>
-
-            <div className="personal-modal__row">
-              <label className="personal-modal__field">
-                <span className="personal-modal__label">Category</span>
-                <select
-                  className="personal-modal__select"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as ProjectCategory)}
+        <ModalPortal open={createOpen}>
+          <div
+            className="personal-modal-backdrop dos-backdrop-enter"
+            role="dialog"
+            aria-modal="true"
+            aria-label="New Project"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeCreateModal()
+            }}
+          >
+            <form className="personal-modal dos-modal-enter" onSubmit={handleAddProject}>
+              <div className="personal-modal__head">
+                <h3 className="personal-modal__title">New Project</h3>
+                <button
+                  type="button"
+                  className="personal-modal__close"
+                  aria-label="Close modal"
+                  onClick={closeCreateModal}
                 >
-                  {CATEGORY_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  ×
+                </button>
+              </div>
+
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Title</span>
+                <input
+                  ref={titleInputRef}
+                  type="text"
+                  className="personal-modal__input"
+                  placeholder="Project title…"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+              </label>
+
+              <div className="personal-modal__row">
+                <label className="personal-modal__field">
+                  <span className="personal-modal__label">Category</span>
+                  <select
+                    className="personal-modal__select"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as ProjectCategory)}
+                  >
+                    {CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="personal-modal__field">
+                  <span className="personal-modal__label">Status</span>
+                  <select
+                    className="personal-modal__select"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                  >
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Repository or URL (optional)</span>
+                <input
+                  type="url"
+                  className="personal-modal__input"
+                  placeholder="https://…"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
               </label>
 
               <label className="personal-modal__field">
-                <span className="personal-modal__label">Status</span>
-                <select
-                  className="personal-modal__select"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-                >
-                  {STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <span className="personal-modal__label">Summary / next step (optional)</span>
+                <textarea
+                  className="personal-modal__textarea"
+                  placeholder="Brief goal or next milestone…"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                />
               </label>
-            </div>
 
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Repository or URL (optional)</span>
-              <input
-                type="url"
-                className="personal-modal__input"
-                placeholder="https://…"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-            </label>
-
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Summary / next step (optional)</span>
-              <textarea
-                className="personal-modal__textarea"
-                placeholder="Brief goal or next milestone…"
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-              />
-            </label>
-
-            <div className="personal-modal__actions">
-              <button
-                type="button"
-                className="personal-action-btn personal-action-btn--ghost"
-                onClick={closeCreateModal}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="personal-action-btn"
-                disabled={!isReady || !title.trim()}
-              >
-                Create Project
-              </button>
-            </div>
-          </form>
-        </div>
+              <div className="personal-modal__actions">
+                <button
+                  type="button"
+                  className="personal-action-btn personal-action-btn--ghost"
+                  onClick={closeCreateModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="personal-action-btn"
+                  disabled={!isReady || !title.trim()}
+                >
+                  Create Project
+                </button>
+              </div>
+            </form>
+          </div>
+        </ModalPortal>
       )}
 
       {/* ── Empty State ────────────────────────────────────────────────────────────────── */}

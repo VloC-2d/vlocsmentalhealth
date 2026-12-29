@@ -22,6 +22,7 @@ import type {
   TaskType,
   VacationPeriod,
 } from '../types'
+import { ModalPortal, useIsMobile } from '../components/ModalPortal'
 import {
   HoldToConfirmButton,
   SmoothCollapse,
@@ -33,6 +34,7 @@ import './planning.css'
 
 export type PlanningViewMode = 'list' | 'week' | 'month' | 'timeline'
 export type PlanningTaskFilter = 'today' | 'pending' | 'exams'
+type MobilePlanTab = 'today' | 'week' | 'exams'
 
 export interface PlanningViewProps {
   tasks: Task[]
@@ -271,7 +273,9 @@ export function PlanningView({
   onDeleteVacation,
   resetNonce,
 }: PlanningViewProps) {
+  const isMobile = useIsMobile()
   const [viewMode, setViewMode] = useState<PlanningViewMode>('week')
+  const [mobileTab, setMobileTab] = useState<MobilePlanTab>('today')
   const [taskFilter, setTaskFilter] = useState<PlanningTaskFilter>('today')
   const [timetableOpen, setTimetableOpen] = useState(false)
   const [timetableEditMode, setTimetableEditMode] = useState(false)
@@ -802,6 +806,217 @@ export function PlanningView({
     (taskFilter === 'exams' && examEvents.length === 0)
 
   const datalistSubjects = scheduleSubjectOptions ?? subjects
+
+  if (isMobile) {
+    const mobileTabOptions: ReadonlyArray<{ id: MobilePlanTab; label: string }> = [
+      { id: 'today', label: 'Today' },
+      { id: 'week', label: 'Week' },
+      { id: 'exams', label: 'Exams' },
+    ]
+    const mobileListEmpty =
+      (mobileTab === 'today' && todayTasks.length === 0 && todayExams.length === 0) ||
+      (mobileTab === 'week' && selectedDayTasks.length === 0 && selectedDayEvents.length === 0) ||
+      (mobileTab === 'exams' && examEvents.length === 0)
+
+    return (
+      <section className="pl-root pl-mobile">
+        <header className="pl-mobile-head">
+          <div className="pl-mobile-head__top">
+            <h1 className="pl-title pl-mobile-title">Plan</h1>
+            <div className="pl-mobile-head__actions">
+              <button
+                type="button"
+                className="pl-ghost-btn pl-mobile-vac-btn"
+                onClick={() => setVacationsModalOpen(true)}
+              >
+                Vacations{vacations.length > 0 ? ` (${vacations.length})` : ''}
+              </button>
+              <button
+                type="button"
+                className="pl-primary-btn pl-mobile-add-btn"
+                aria-label="New task or event"
+                onClick={() =>
+                  openNewModal(
+                    mobileTab === 'exams' ? 'event' : 'task',
+                    mobileTab === 'today' ? today : selectedDay || today,
+                  )
+                }
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div className="pl-segmented pl-mobile-seg" role="tablist" aria-label="Plan view">
+            {mobileTabOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === opt.id}
+                className={`pl-segmented__btn${mobileTab === opt.id ? ' is-active' : ''}`}
+                onClick={() => setMobileTab(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        {/* Horizontal 7-day strip with continuous sage/teal 2px top bar for vacations */}
+        <div className="pl-mobile-week-wrap" aria-label="Week days">
+          {hasWeekVacation && (
+            <div className="pl-mobile-vac-row" aria-label="Vacation days this week">
+              {currentWeekDays.map((day, idx) => {
+                const prevVac = idx > 0 ? currentWeekDays[idx - 1]?.vacation : null
+                const nextVac =
+                  idx < currentWeekDays.length - 1 ? currentWeekDays[idx + 1]?.vacation : null
+                const isStart = day.vacation !== null && prevVac?.id !== day.vacation.id
+                const isEnd = day.vacation !== null && nextVac?.id !== day.vacation.id
+                const showLabel =
+                  day.vacation !== null &&
+                  (idx === 0 || day.iso === day.vacation.startDate)
+                return (
+                  <div
+                    key={day.iso}
+                    className={`pl-mobile-vac-cell${day.vacation ? ' is-active' : ''}${
+                      isStart ? ' is-start' : ''
+                    }${isEnd ? ' is-end' : ''}`}
+                    title={day.vacation ? `Vacation · ${day.vacation.name}` : undefined}
+                  >
+                    {showLabel && day.vacation && (
+                      <span className="pl-mobile-vac-label">{day.vacation.name}</span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="pl-mobile-week">
+            {currentWeekDays.map((day, idx) => {
+              const d = fromISODate(day.iso)
+              const isToday = day.iso === today
+              const isSelected = day.iso === selectedDay
+              const dayEvents = eventsByDay.get(day.iso) ?? []
+              const dayTasks = tasksByDay.get(day.iso) ?? []
+              const hasExam = dayEvents.some((ev) => ev.kind === 'exam')
+              const hasOpenTask = dayTasks.some((t) => !t.done)
+              return (
+                <button
+                  key={day.iso}
+                  type="button"
+                  className={`pl-mobile-day${day.vacation ? ' is-vacation' : ''}${
+                    isToday ? ' is-today' : ''
+                  }${isSelected ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    onSelectDay(day.iso)
+                    if (mobileTab !== 'week') setMobileTab('week')
+                  }}
+                >
+                  <span className="pl-mobile-day__wd">{CAL_WEEKDAYS[idx]}</span>
+                  <span className="pl-mobile-day__num">{d.getDate()}</span>
+                  <span className="pl-mobile-day__dots" aria-hidden="true">
+                    {hasExam && <span className="pl-mobile-dot is-exam" />}
+                    {hasOpenTask && <span className="pl-mobile-dot is-task" />}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <article className="pl-card pl-mobile-card">
+          <div className="pl-card__head pl-mobile-card__head">
+            <div className="pl-card__title-group">
+              <h2 className="pl-card__title">
+                {mobileTab === 'today'
+                  ? 'Today'
+                  : mobileTab === 'week'
+                    ? `${formatShortDate(selectedDay, today)} · ${WEEKDAY_SHORT_FMT.format(fromISODate(selectedDay))}`
+                    : 'Exams'}
+              </h2>
+              {mobileTab === 'today' && (
+                <span className="pl-card__meta">
+                  {todayDoneCount}/{todayTasks.length}
+                </span>
+              )}
+              {mobileTab === 'week' && selectedDayVacation && (
+                <span className="pl-vacation-band">{selectedDayVacation.name}</span>
+              )}
+            </div>
+            {mobileTab === 'exams' && (
+              <span className="pl-card__meta">{examEvents.length}</span>
+            )}
+          </div>
+
+          <div className="pl-card__body">
+            {mobileListEmpty ? (
+              <div className="pl-empty">
+                <span>
+                  {mobileTab === 'today'
+                    ? 'Nothing scheduled for today.'
+                    : mobileTab === 'week'
+                      ? 'Open day — no tasks or events.'
+                      : 'No exams recorded yet.'}
+                </span>
+                <button
+                  type="button"
+                  className="pl-ghost-btn"
+                  onClick={() =>
+                    openNewModal(
+                      mobileTab === 'exams' ? 'event' : 'task',
+                      mobileTab === 'week' ? selectedDay : today,
+                    )
+                  }
+                >
+                  {mobileTab === 'exams' ? '+ Add exam' : '+ New task'}
+                </button>
+              </div>
+            ) : (
+              <div className="pl-list">
+                {mobileTab === 'today' && (
+                  <>
+                    {todayExams.map((ev) => renderEventRow(ev))}
+                    {todayTasks.map((t) => renderTaskRow(t))}
+                  </>
+                )}
+                {mobileTab === 'week' && (
+                  <>
+                    {selectedDayEvents.map((ev) => renderEventRow(ev))}
+                    {selectedDayTasks.map((t) => renderTaskRow(t))}
+                  </>
+                )}
+                {mobileTab === 'exams' && examEvents.map((ev) => renderEventRow(ev))}
+              </div>
+            )}
+          </div>
+        </article>
+
+        {modal && (
+          <PlanningModal
+            state={modal}
+            subjects={subjects}
+            onClose={() => setModal(null)}
+            onAddTask={onAddTask}
+            onUpdateTask={onUpdateTask}
+            onAddEvent={onAddEvent}
+            onUpdateEvent={onUpdateEvent}
+          />
+        )}
+
+        {vacationsModalOpen && (
+          <VacationsModal
+            defaultDate={selectedDay || today}
+            vacations={sortedVacations}
+            onClose={() => setVacationsModalOpen(false)}
+            onAddVacation={onAddVacation}
+            onDeleteVacation={onDeleteVacation}
+          />
+        )}
+      </section>
+    )
+  }
 
   return (
     <section className="pl-root">
@@ -1376,117 +1591,119 @@ function VacationsModal({
   }
 
   return (
-    <div
-      className="pl-modal-backdrop dos-backdrop-enter"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Manage vacations"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className={`pl-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}>
-        <div className="pl-modal__head">
-          <h2 className="pl-modal__title">Vacations</h2>
-          <button
-            type="button"
-            className="pl-icon-btn"
-            aria-label="Close modal"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
+    <ModalPortal>
+      <div
+        className="pl-modal-backdrop dos-backdrop-enter"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Manage vacations"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose()
+        }}
+      >
+        <div className={`pl-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}>
+          <div className="pl-modal__head">
+            <h2 className="pl-modal__title">Vacations</h2>
+            <button
+              type="button"
+              className="pl-icon-btn"
+              aria-label="Close modal"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          </div>
 
-        <form className="pl-modal__form" onSubmit={handleSubmit}>
-          <div className="pl-modal__body">
-            <label className="pl-field">
-              <span className="pl-label">Name</span>
-              <input
-                ref={nameRef}
-                type="text"
-                className="pl-input"
-                placeholder="Easter break…"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value)
-                  if (error) setError('')
-                }}
-              />
-            </label>
-
-            <div className="pl-field-row">
+          <form className="pl-modal__form" onSubmit={handleSubmit}>
+            <div className="pl-modal__body">
               <label className="pl-field">
-                <span className="pl-label">Start date</span>
+                <span className="pl-label">Name</span>
                 <input
-                  type="date"
+                  ref={nameRef}
+                  type="text"
                   className="pl-input"
-                  value={startDate}
+                  placeholder="Easter break…"
+                  value={name}
                   onChange={(e) => {
-                    const next = e.target.value
-                    setStartDate(next)
-                    if (endDate && endDate < next) setEndDate(next)
+                    setName(e.target.value)
                     if (error) setError('')
                   }}
                 />
               </label>
-              <label className="pl-field">
-                <span className="pl-label">End date</span>
-                <input
-                  type="date"
-                  className="pl-input"
-                  value={endDate}
-                  min={startDate}
-                  onChange={(e) => {
-                    setEndDate(e.target.value)
-                    if (error) setError('')
-                  }}
-                />
-              </label>
-            </div>
 
-            {error && <p className="pl-error">{error}</p>}
+              <div className="pl-field-row">
+                <label className="pl-field">
+                  <span className="pl-label">Start date</span>
+                  <input
+                    type="date"
+                    className="pl-input"
+                    value={startDate}
+                    onChange={(e) => {
+                      const next = e.target.value
+                      setStartDate(next)
+                      if (endDate && endDate < next) setEndDate(next)
+                      if (error) setError('')
+                    }}
+                  />
+                </label>
+                <label className="pl-field">
+                  <span className="pl-label">End date</span>
+                  <input
+                    type="date"
+                    className="pl-input"
+                    value={endDate}
+                    min={startDate}
+                    onChange={(e) => {
+                      setEndDate(e.target.value)
+                      if (error) setError('')
+                    }}
+                  />
+                </label>
+              </div>
 
-            <div className="pl-vacation-list">
-              {vacations.length === 0 ? (
-                <p className="pl-card__meta" style={{ margin: '6px 0' }}>
-                  No vacation periods scheduled yet.
-                </p>
-              ) : (
-                vacations.map((vac) => (
-                  <div key={vac.id} className="pl-vacation-row">
-                    <div className="pl-vacation-row__info">
-                      <span className="pl-vacation-row__name">{vac.name}</span>
-                      <span className="pl-vacation-row__dates">
-                        {vac.startDate} → {vac.endDate}
-                      </span>
+              {error && <p className="pl-error">{error}</p>}
+
+              <div className="pl-vacation-list">
+                {vacations.length === 0 ? (
+                  <p className="pl-card__meta" style={{ margin: '6px 0' }}>
+                    No vacation periods scheduled yet.
+                  </p>
+                ) : (
+                  vacations.map((vac) => (
+                    <div key={vac.id} className="pl-vacation-row">
+                      <div className="pl-vacation-row__info">
+                        <span className="pl-vacation-row__name">{vac.name}</span>
+                        <span className="pl-vacation-row__dates">
+                          {vac.startDate} → {vac.endDate}
+                        </span>
+                      </div>
+                      <HoldToConfirmButton
+                        holdMs={750}
+                        compact
+                        label="Delete"
+                        holdingLabel="Hold…"
+                        ariaLabel={`Delete ${vac.name}`}
+                        title="Hold to delete vacation"
+                        onConfirm={() => onDeleteVacation?.(vac.id)}
+                      />
                     </div>
-                    <HoldToConfirmButton
-                      holdMs={750}
-                      compact
-                      label="Delete"
-                      holdingLabel="Hold…"
-                      ariaLabel={`Delete ${vac.name}`}
-                      title="Hold to delete vacation"
-                      onConfirm={() => onDeleteVacation?.(vac.id)}
-                    />
-                  </div>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
-          </div>
 
-          <div className="pl-modal__foot">
-            <button type="button" className="pl-ghost-btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="pl-primary-btn">
-              Add vacation
-            </button>
-          </div>
-        </form>
+            <div className="pl-modal__foot">
+              <button type="button" className="pl-ghost-btn" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="pl-primary-btn">
+                Add vacation
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }
 
@@ -1621,191 +1838,193 @@ function PlanningModal({
   }
 
   return (
-    <div
-      className="pl-modal-backdrop dos-backdrop-enter"
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEditing ? 'Edit item' : 'Create task or event'}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className={`pl-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}>
-        <div className="pl-modal__head">
-          <h2 className="pl-modal__title">
-            {isEditingTask ? 'Edit task' : isEditingEvent ? 'Edit event' : 'New item'}
-          </h2>
-          <button
-            type="button"
-            className="pl-icon-btn"
-            aria-label="Close modal"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
+    <ModalPortal>
+      <div
+        className="pl-modal-backdrop dos-backdrop-enter"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEditing ? 'Edit item' : 'Create task or event'}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose()
+        }}
+      >
+        <div className={`pl-modal dos-modal-enter${modalShake ? ' dos-shake' : ''}`}>
+          <div className="pl-modal__head">
+            <h2 className="pl-modal__title">
+              {isEditingTask ? 'Edit task' : isEditingEvent ? 'Edit event' : 'New item'}
+            </h2>
+            <button
+              type="button"
+              className="pl-icon-btn"
+              aria-label="Close modal"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          </div>
 
-        <form className="pl-modal__form" onSubmit={handleSubmit}>
-          <div className="pl-modal__body">
-            {!isEditing && (
-            <div className="pl-segmented" role="tablist" aria-label="Item type">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'task'}
-                className={`pl-segmented__btn${tab === 'task' ? ' is-active' : ''}`}
-                onClick={() => setTab('task')}
-              >
-                Task
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'event'}
-                className={`pl-segmented__btn${tab === 'event' ? ' is-active' : ''}`}
-                onClick={() => setTab('event')}
-              >
-                Event / Exam
-              </button>
-            </div>
-          )}
+          <form className="pl-modal__form" onSubmit={handleSubmit}>
+            <div className="pl-modal__body">
+              {!isEditing && (
+              <div className="pl-segmented" role="tablist" aria-label="Item type">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'task'}
+                  className={`pl-segmented__btn${tab === 'task' ? ' is-active' : ''}`}
+                  onClick={() => setTab('task')}
+                >
+                  Task
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'event'}
+                  className={`pl-segmented__btn${tab === 'event' ? ' is-active' : ''}`}
+                  onClick={() => setTab('event')}
+                >
+                  Event / Exam
+                </button>
+              </div>
+            )}
 
-          <label className="pl-field">
-            <span className="pl-label">Title</span>
-            <input
-              ref={inputRef}
-              type="text"
-              className="pl-input"
-              placeholder={tab === 'task' ? 'Finish physics worksheet…' : 'Calculus midterm…'}
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value)
-                if (error) setError('')
-              }}
-            />
-          </label>
-
-          <div className="pl-field-row">
             <label className="pl-field">
-              <span className="pl-label">Date</span>
+              <span className="pl-label">Title</span>
               <input
-                type="date"
+                ref={inputRef}
+                type="text"
                 className="pl-input"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                placeholder={tab === 'task' ? 'Finish physics worksheet…' : 'Calculus midterm…'}
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value)
+                  if (error) setError('')
+                }}
               />
             </label>
 
-            {tab === 'event' ? (
+            <div className="pl-field-row">
               <label className="pl-field">
-                <span className="pl-label">End date (optional)</span>
+                <span className="pl-label">Date</span>
                 <input
                   type="date"
                   className="pl-input"
-                  value={endDate}
-                  min={date}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
                 />
               </label>
-            ) : (
-              <label className="pl-field">
-                <span className="pl-label">Priority</span>
-                <select
-                  className="pl-select"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                >
-                  <option value="low">Low</option>
-                  <option value="mid">Mid</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-            )}
-          </div>
 
-          <div className="pl-field-row">
-            <label className="pl-field">
-              <span className="pl-label">Start time (optional)</span>
-              <input
-                type="time"
-                className="pl-input"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </label>
-
-            {tab === 'task' ? (
-              <label className="pl-field">
-                <span className="pl-label">End time (optional)</span>
-                <input
-                  type="time"
-                  className="pl-input"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                />
-              </label>
-            ) : (
-              <label className="pl-field">
-                <span className="pl-label">Kind</span>
-                <select
-                  className="pl-select"
-                  value={eventKind}
-                  onChange={(e) => setEventKind(e.target.value as EventKind)}
-                >
-                  <option value="event">Event</option>
-                  <option value="exam">Exam</option>
-                </select>
-              </label>
-            )}
-          </div>
-
-          {tab === 'task' && (
-            <div className="pl-field-row">
-              <label className="pl-field">
-                <span className="pl-label">Type</span>
-                <select
-                  className="pl-select"
-                  value={taskType}
-                  onChange={(e) => setTaskType(e.target.value as ModalTaskType)}
-                >
-                  <option value="personal">Personal</option>
-                  <option value="class">Class</option>
-                  {!isEditingTask && <option value="exam">Exam</option>}
-                </select>
-              </label>
-
-              {(taskType === 'class' || taskType === 'exam') && subjects.length > 0 && (
+              {tab === 'event' ? (
                 <label className="pl-field">
-                  <span className="pl-label">Subject</span>
+                  <span className="pl-label">End date (optional)</span>
+                  <input
+                    type="date"
+                    className="pl-input"
+                    value={endDate}
+                    min={date}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </label>
+              ) : (
+                <label className="pl-field">
+                  <span className="pl-label">Priority</span>
                   <select
                     className="pl-select"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value as TaskPriority)}
                   >
-                    {subjects.map((subj) => (
-                      <option key={subj} value={subj}>
-                        {subj}
-                      </option>
-                    ))}
+                    <option value="low">Low</option>
+                    <option value="mid">Mid</option>
+                    <option value="high">High</option>
                   </select>
                 </label>
               )}
             </div>
-          )}
 
-            {error && <p className="pl-error">{error}</p>}
-          </div>
+            <div className="pl-field-row">
+              <label className="pl-field">
+                <span className="pl-label">Start time (optional)</span>
+                <input
+                  type="time"
+                  className="pl-input"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                />
+              </label>
 
-          <div className="pl-modal__foot">
-            <button type="button" className="pl-ghost-btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="pl-primary-btn">
-              {isEditing ? 'Save changes' : tab === 'event' ? 'Add event' : 'Add task'}
-            </button>
-          </div>
-        </form>
+              {tab === 'task' ? (
+                <label className="pl-field">
+                  <span className="pl-label">End time (optional)</span>
+                  <input
+                    type="time"
+                    className="pl-input"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </label>
+              ) : (
+                <label className="pl-field">
+                  <span className="pl-label">Kind</span>
+                  <select
+                    className="pl-select"
+                    value={eventKind}
+                    onChange={(e) => setEventKind(e.target.value as EventKind)}
+                  >
+                    <option value="event">Event</option>
+                    <option value="exam">Exam</option>
+                  </select>
+                </label>
+              )}
+            </div>
+
+            {tab === 'task' && (
+              <div className="pl-field-row">
+                <label className="pl-field">
+                  <span className="pl-label">Type</span>
+                  <select
+                    className="pl-select"
+                    value={taskType}
+                    onChange={(e) => setTaskType(e.target.value as ModalTaskType)}
+                  >
+                    <option value="personal">Personal</option>
+                    <option value="class">Class</option>
+                    {!isEditingTask && <option value="exam">Exam</option>}
+                  </select>
+                </label>
+
+                {(taskType === 'class' || taskType === 'exam') && subjects.length > 0 && (
+                  <label className="pl-field">
+                    <span className="pl-label">Subject</span>
+                    <select
+                      className="pl-select"
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                    >
+                      {subjects.map((subj) => (
+                        <option key={subj} value={subj}>
+                          {subj}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+
+              {error && <p className="pl-error">{error}</p>}
+            </div>
+
+            <div className="pl-modal__foot">
+              <button type="button" className="pl-ghost-btn" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="pl-primary-btn">
+                {isEditing ? 'Save changes' : tab === 'event' ? 'Add event' : 'Add task'}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   )
 }

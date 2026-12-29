@@ -2,6 +2,7 @@
 // Dual-theme Daylight Paper / Studio Mono design, 100% English UI.
 
 import React, { useEffect, useId, useRef } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import type { PlayerRank } from './types'
 
 export interface EventStatusModalProps {
@@ -72,6 +73,7 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
     .replace(/>=/g, '≥')
 
   return (
+    <ModalPortal>
     <div
       role="presentation"
       onClick={(e) => {
@@ -82,7 +84,8 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 110,
+        height: '100dvh',
+        zIndex: 120,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -354,5 +357,6 @@ export const EventStatusModal: React.FC<EventStatusModalProps> = ({
         </button>
       </div>
     </div>
+    </ModalPortal>
   )
 }

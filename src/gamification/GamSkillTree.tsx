@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ModalPortal, useIsMobile } from '../components/ModalPortal'
 import { GAM_BRANCH_ORDER } from './physicalEngine'
 import type { SkillNode } from './types'
 
@@ -47,8 +48,10 @@ export function GamSkillTree({
   setMonthlyBossNode,
   updateSkillNodeMetricNote,
 }: GamSkillTreeProps) {
+  const isMobile = useIsMobile()
   const [filter, setFilter] = useState<TreeFilter>('all')
   const [editMode, setEditMode] = useState<boolean>(false)
+  const canEdit = editMode && !isMobile
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [metricNoteDraft, setMetricNoteDraft] = useState<string>('')
   const [inspectorBusy, setInspectorBusy] = useState<boolean>(false)
@@ -189,18 +192,25 @@ export function GamSkillTree({
             ) : (
               <span className="stats-pill">No Monthly Boss set</span>
             )}
-            <button
-              type="button"
-              className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
-              aria-pressed={editMode}
-              onClick={() => setEditMode((v) => !v)}
-            >
-              {editMode ? 'Done' : 'Edit'}
-            </button>
+            {!isMobile && (
+              <button
+                type="button"
+                className={`stats-btn${editMode ? ' is-active' : ' stats-btn--ghost'}`}
+                aria-pressed={editMode}
+                onClick={() => setEditMode((v) => !v)}
+              >
+                {editMode ? 'Done' : 'Edit'}
+              </button>
+            )}
           </div>
         </div>
 
         <div className="stats-panel__body">
+          {isMobile && (
+            <div className="stats-desktop-only-note" role="note">
+              Skill tree editing is available on desktop.
+            </div>
+          )}
           <div className="stats-alerts-row">
             <div className="stats-badges-cluster">
               <span className="stats-pill stats-pill--healthy">
@@ -308,6 +318,7 @@ export function GamSkillTree({
 
       {/* ── Node Inspector Modal / Mobile Bottom Sheet ───────────────────────────────────── */}
       {selectedNode && (
+        <ModalPortal>
         <div
           className="stats-modal-backdrop"
           role="dialog"
@@ -355,7 +366,7 @@ export function GamSkillTree({
                       <button
                         key={item.level}
                         type="button"
-                        disabled={inspectorBusy}
+                        disabled={inspectorBusy || isMobile}
                         className={`stats-chip${active ? ' is-active' : ''}`}
                         onClick={() => void handleSelectLevel(item.level)}
                       >
@@ -368,7 +379,7 @@ export function GamSkillTree({
 
               <div className="stats-field">
                 <span className="stats-label">Objective Criterion</span>
-                {editMode ? (
+                {canEdit ? (
                   <div className="stats-session-save-row">
                     <input
                       type="text"
@@ -404,7 +415,7 @@ export function GamSkillTree({
                 <div className="stats-chip-row">
                   <button
                     type="button"
-                    disabled={inspectorBusy}
+                    disabled={inspectorBusy || isMobile}
                     aria-pressed={selectedNode.isWeakPoint}
                     className={`stats-chip${
                       selectedNode.isWeakPoint ? ' is-warn' : ''
@@ -416,7 +427,7 @@ export function GamSkillTree({
 
                   <button
                     type="button"
-                    disabled={inspectorBusy || selectedNode.isMonthlyBoss}
+                    disabled={inspectorBusy || selectedNode.isMonthlyBoss || isMobile}
                     className={`stats-chip${
                       selectedNode.isMonthlyBoss ? ' is-active' : ''
                     }`}
@@ -452,6 +463,7 @@ export function GamSkillTree({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   )

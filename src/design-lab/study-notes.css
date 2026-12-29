@@ -931,6 +931,117 @@
   font-style: italic;
 }
 
+.sn-import-notice {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.sn-completed-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Notion-grade Markdown Blocks (Callouts, Toggles, Checklists) ───────────────────────── */
+
+.sn-callout {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.sn-callout > :last-child {
+  margin-bottom: 0;
+}
+
+.sn-toggle {
+  margin: 10px 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.sn-toggle__summary {
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sn-toggle__summary::-webkit-details-marker {
+  display: none;
+}
+
+.sn-toggle__summary::before {
+  content: '▸';
+  display: inline-block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  transition: transform 140ms ease;
+}
+
+.sn-toggle[open] > .sn-toggle__summary::before {
+  transform: rotate(90deg);
+}
+
+.sn-toggle__body {
+  padding: 2px 14px 12px 28px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.sn-toggle__body > :last-child {
+  margin-bottom: 0;
+}
+
+.sn-checklist {
+  list-style: none;
+  margin: 6px 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sn-checklist__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.sn-checklist__box {
+  width: 15px;
+  height: 15px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.sn-checklist__item.is-checked .sn-checklist__label {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
 /* ── Sketchpad ──────────────────────────────────────────────────────────────────────────── */
 
 .sn-sketchpad {
@@ -1005,6 +1116,8 @@
 .sn-modal {
   width: 100%;
   max-width: 480px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 18px;

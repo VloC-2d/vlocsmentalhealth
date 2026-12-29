@@ -1425,11 +1425,74 @@
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 767px) {
+  .study-hub__tabs {
+    gap: 20px;
+  }
+
+  .study-hub__tab {
+    font-size: 14px;
+    padding: 8px 2px 10px;
+  }
+
   .study-class-grid,
   .study-overview-grid,
   .study-independent-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .study-class-card {
+    padding: 16px;
+  }
+
+  .ioai-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px 18px;
+    gap: 16px;
+  }
+
+  .ioai-hero__bg-art {
+    display: none;
+  }
+
+  .ioai-hero__action {
+    width: 100%;
+  }
+
+  .ioai-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .ioai-topbar__controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ioai-segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ioai-segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ioai-accordion__head {
+    padding: 14px 16px;
+  }
+
+  .ioai-accordion__body {
+    padding: 0 16px 12px;
+  }
+
+  .ioai-row__title {
+    white-space: normal;
+    line-height: 1.35;
   }
 
   .study-overview-continue {

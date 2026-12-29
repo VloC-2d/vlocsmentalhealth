@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { fetchCurriculum, fetchLessons } from '../lib/api'
+import { DesktopOnlyCard, useIsMobile } from '../components/ModalPortal'
 import {
   isoWeekKey,
   minutesOf,
@@ -190,6 +191,8 @@ function DesignLabInner({
   initialStatsView = 'hub',
 }: DesignLabProps) {
   const cloudMode = isCloudMode()
+  const isMobile = useIsMobile()
+  const scrollContainerRef = useRef<HTMLElement | null>(null)
   const [section, setSection] = useState<SectionId>(initialSection)
   const [practiceTab, setPracticeTab] = useState<PracticeToolId>('hub')
   const [personalView, setPersonalView] = useState<PersonalView>(initialPersonalView)
@@ -200,6 +203,7 @@ function DesignLabInner({
   )
   const [studyResetNonce, setStudyResetNonce] = useState(0)
   const [planningResetNonce, setPlanningResetNonce] = useState(0)
+  const [openStatsShopNonce, setOpenStatsShopNonce] = useState(0)
   const [statsTab, setStatsTab] = useState<StatsTab>(
     initialStatsView === 'physical' ||
       initialStatsView === 'gym' ||
@@ -316,6 +320,11 @@ function DesignLabInner({
   useEffect(() => {
     setSection((prev) => (prev === initialSection ? prev : initialSection))
   }, [initialSection])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    scrollContainerRef.current?.scrollTo({ top: 0 })
+  }, [section, personalView, practiceTab, statsTab, activeReaderLessonId])
 
   useEffect(() => {
     if (initialPersonalView === 'workouts') {
@@ -1935,6 +1944,8 @@ function DesignLabInner({
           onCompleteWorkoutRoutine={handleCompleteWorkoutRoutine}
           onSwitchWorkoutSplit={handleSwitchWorkoutSplit}
           onOpenWorkouts={() => handleOpenPersonalSubView('workouts')}
+          onOpenToday={() => openSection('home')}
+          openShopNonce={openStatsShopNonce}
         />
       )
     }
@@ -2049,14 +2060,19 @@ function DesignLabInner({
                   </div>
                 </div>
                 <div className="personal-bento-card__body">
-                  <h2 className="personal-bento-card__title">Habits</h2>
+                  <div className="personal-bento-card__mobile-title-row">
+                    <span className="personal-bento-card__mobile-dot" aria-hidden="true" />
+                    <h2 className="personal-bento-card__title">Habits</h2>
+                  </div>
                   <p className="personal-bento-card__desc">
                     Scheduled weekday cadence and monthly streak grid
                   </p>
                   <div className="personal-bento-card__footer">
+                    <span className="personal-bento-card__mobile-stat">{weeklyHabitsPct}% week</span>
                     <span aria-hidden="true">→</span>
                   </div>
                 </div>
+                <span className="personal-bento-card__mobile-chevron" aria-hidden="true">›</span>
               </button>
 
               <button
@@ -2079,14 +2095,19 @@ function DesignLabInner({
                   </div>
                 </div>
                 <div className="personal-bento-card__body">
-                  <h2 className="personal-bento-card__title">Finances</h2>
+                  <div className="personal-bento-card__mobile-title-row">
+                    <span className="personal-bento-card__mobile-dot" aria-hidden="true" />
+                    <h2 className="personal-bento-card__title">Finances</h2>
+                  </div>
                   <p className="personal-bento-card__desc">
                     Balance trend, savings vaults, and wishlist
                   </p>
                   <div className="personal-bento-card__footer">
+                    <span className="personal-bento-card__mobile-stat">{formattedTotalBalance}</span>
                     <span aria-hidden="true">→</span>
                   </div>
                 </div>
+                <span className="personal-bento-card__mobile-chevron" aria-hidden="true">›</span>
               </button>
 
               <button
@@ -2112,14 +2133,19 @@ function DesignLabInner({
                   </div>
                 </div>
                 <div className="personal-bento-card__body">
-                  <h2 className="personal-bento-card__title">Workouts</h2>
+                  <div className="personal-bento-card__mobile-title-row">
+                    <span className="personal-bento-card__mobile-dot" aria-hidden="true" />
+                    <h2 className="personal-bento-card__title">Workouts</h2>
+                  </div>
                   <p className="personal-bento-card__desc">
                     Training splits, session log, and monthly volume
                   </p>
                   <div className="personal-bento-card__footer">
+                    <span className="personal-bento-card__mobile-stat">{workoutsThisMonthCount} this month</span>
                     <span aria-hidden="true">→</span>
                   </div>
                 </div>
+                <span className="personal-bento-card__mobile-chevron" aria-hidden="true">›</span>
               </button>
 
               <button
@@ -2143,14 +2169,19 @@ function DesignLabInner({
                   </div>
                 </div>
                 <div className="personal-bento-card__body">
-                  <h2 className="personal-bento-card__title">Projects</h2>
+                  <div className="personal-bento-card__mobile-title-row">
+                    <span className="personal-bento-card__mobile-dot" aria-hidden="true" />
+                    <h2 className="personal-bento-card__title">Projects</h2>
+                  </div>
                   <p className="personal-bento-card__desc">
                     Personal builds, milestones, and active ideas
                   </p>
                   <div className="personal-bento-card__footer">
+                    <span className="personal-bento-card__mobile-stat">{projectsSummary.active} active</span>
                     <span aria-hidden="true">→</span>
                   </div>
                 </div>
+                <span className="personal-bento-card__mobile-chevron" aria-hidden="true">›</span>
               </button>
             </div>
           </section>
@@ -2242,6 +2273,15 @@ function DesignLabInner({
     }
 
     // section === 'practice'
+    if (isMobile && (practiceTab === 'typing' || practiceTab === 'whiteboard')) {
+      return (
+        <DesktopOnlyCard
+          title={practiceTab === 'typing' ? 'Typing Lab' : 'Whiteboard Lab'}
+          onBack={() => setPracticeTab('hub')}
+        />
+      )
+    }
+
     return (
       <PracticeHubView
         activeTool={practiceTab}
@@ -2361,6 +2401,8 @@ function DesignLabInner({
         <AppSidebar
           activeSection={section}
           onSelect={(id) => openSection(id)}
+          activePersonalView={personalView}
+          onSelectGym={() => handleOpenPersonalSubView('workouts')}
           isCloudMode={cloudMode}
           onSignOut={() => void getSupabaseClient()?.auth.signOut()}
           clockStr={`${clockStr} · ${dateShortStr}`}
@@ -2371,7 +2413,7 @@ function DesignLabInner({
           }
         />
 
-        <main className="dlab-main">
+        <main className="dlab-main" ref={scrollContainerRef}>
           {section === 'home' ? (
             <DashboardView
               gamification={gamification}
@@ -2381,6 +2423,9 @@ function DesignLabInner({
               habitsFile={habitsFile}
               financesFile={financesFile}
               workoutsFile={workoutsFile}
+              studyNotesPendingCount={
+                studyNotesFile.data.notes.filter((n) => n.status === 'pending').length
+              }
               quickNotes={quickNotes}
               learningProgress={learningProgress}
               liveTypingProgress={liveTypingProgress}
@@ -2398,6 +2443,15 @@ function DesignLabInner({
               openSection={openSection}
               openStatsSubView={openStatsSubView}
               onOpenPersonalSubView={handleOpenPersonalSubView}
+              onOpenGym={() => handleOpenPersonalSubView('workouts')}
+              onOpenNightClose={() => {
+                setGlobalReminderMode('night')
+                setGlobalReminderOpen(true)
+              }}
+              onOpenShop={() => {
+                setOpenStatsShopNonce((n) => n + 1)
+                openStatsSubView('hub')
+              }}
               onOpenPractice={handleOpenPractice}
               onOpenCheckin={handleOpenManualCheckin}
               onAddTask={handleAddTask}

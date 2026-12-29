@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import type { ChangeEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import { ModalPortal, useIsMobile } from '../components/ModalPortal'
 import type {
   StudyNote,
   StudyNoteIdeaType,
@@ -164,6 +165,79 @@ function renderInlineMarkdown(line: string, keyPrefix: string): ReactNode[] {
   return parts
 }
 
+function parseCsvRows(raw: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let field = ''
+  let inQuotes = false
+  const text = raw.replace(/^\uFEFF/, '')
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    const next = text[i + 1]
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"'
+        i += 1
+      } else if (ch === '"') {
+        inQuotes = false
+      } else {
+        field += ch
+      }
+      continue
+    }
+
+    if (ch === '"') {
+      inQuotes = true
+    } else if (ch === ',') {
+      row.push(field.trim())
+      field = ''
+    } else if (ch === '\r' && next === '\n') {
+      row.push(field.trim())
+      rows.push(row)
+      row = []
+      field = ''
+      i += 1
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(field.trim())
+      rows.push(row)
+      row = []
+      field = ''
+    } else {
+      field += ch
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim())
+    rows.push(row)
+  }
+
+  return rows.filter((r) => r.some((cell) => cell.trim().length > 0))
+}
+
+function normalizeImportedStatus(raw: string | undefined, fallback: StudyNoteStatus): StudyNoteStatus {
+  const v = (raw ?? '').trim().toLowerCase()
+  if (v === 'completed' || v === 'done') return 'completed'
+  if (v === 'archived' || v === 'archive') return 'archived'
+  if (v === 'pending' || v === 'inbox' || v === 'todo') return 'pending'
+  return fallback
+}
+
+function normalizeImportedOutputType(raw: string | undefined): StudyNoteOutputType {
+  const v = (raw ?? '').trim().toLowerCase()
+  if (v === 'ideas' || v === 'idea') return 'ideas'
+  if (v === 'resources' || v === 'resource' || v === 'link') return 'resources'
+  return 'content'
+}
+
+function normalizeImportedIdeaType(raw: string | undefined): StudyNoteIdeaType | null {
+  const v = (raw ?? '').trim().toLowerCase()
+  if (v === 'thesis' || v === 'synthesis' || v === 'explanation') return v
+  return null
+}
+
 function MarkdownMathPreview({ markdown }: { markdown: string }) {
   if (!markdown.trim()) {
     return <p className="sn-preview__empty">Nothing written yet. Switch to Write or Split to start drafting.</p>
@@ -172,6 +246,8 @@ function MarkdownMathPreview({ markdown }: { markdown: string }) {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   const blocks: ReactNode[] = []
   let listBuffer: string[] = []
+  let checkBuffer: Array<{ checked: boolean; text: string }> = []
+  let quoteBuffer: string[] = []
   let paragraphBuffer: string[] = []
 
   const flushList = (key: string) => {
@@ -184,6 +260,41 @@ function MarkdownMathPreview({ markdown }: { markdown: string }) {
       </ul>,
     )
     listBuffer = []
+  }
+
+  const flushChecklist = (key: string) => {
+    if (checkBuffer.length === 0) return
+    blocks.push(
+      <ul key={key} className="sn-checklist">
+        {checkBuffer.map((item, i) => (
+          <li key={`${key}-${i}`} className={`sn-checklist__item${item.checked ? ' is-checked' : ''}`}>
+            <input
+              type="checkbox"
+              className="sn-checklist__box"
+              checked={item.checked}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+            <span className="sn-checklist__label">
+              {renderInlineMarkdown(item.text, `${key}-${i}`)}
+            </span>
+          </li>
+        ))}
+      </ul>,
+    )
+    checkBuffer = []
+  }
+
+  const flushQuote = (key: string) => {
+    if (quoteBuffer.length === 0) return
+    const inner = quoteBuffer.join('\n')
+    blocks.push(
+      <aside key={key} className="sn-callout">
+        <MarkdownMathPreview markdown={inner} />
+      </aside>,
+    )
+    quoteBuffer = []
   }
 
   const flushParagraph = (key: string) => {
@@ -201,54 +312,168 @@ function MarkdownMathPreview({ markdown }: { markdown: string }) {
     paragraphBuffer = []
   }
 
-  lines.forEach((rawLine, idx) => {
+  const flushAll = (key: string) => {
+    flushList(`ul-${key}`)
+    flushChecklist(`chk-${key}`)
+    flushQuote(`qt-${key}`)
+    flushParagraph(`p-${key}`)
+  }
+
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const rawLine = lines[idx] ?? ''
     const trimmed = rawLine.trim()
+
     if (!trimmed) {
-      flushList(`ul-${idx}`)
-      flushParagraph(`p-${idx}`)
-      return
+      flushAll(`${idx}`)
+      continue
     }
-    if (trimmed.startsWith('### ')) {
+
+    // Native <details> / <summary> toggle block
+    if (/^<details\b[^>]*>/i.test(trimmed)) {
+      flushAll(`det-${idx}`)
+      const blockLines: string[] = []
+      let current = trimmed.replace(/^<details\b[^>]*>/i, '')
+      let closed = false
+
+      if (/<\/details>/i.test(current)) {
+        blockLines.push(current.replace(/<\/details>.*$/i, ''))
+        closed = true
+      } else if (current.trim()) {
+        blockLines.push(current)
+      }
+
+      while (!closed && idx + 1 < lines.length) {
+        idx += 1
+        const nextLine = lines[idx] ?? ''
+        if (/<\/details>/i.test(nextLine)) {
+          const beforeClose = nextLine.replace(/<\/details>.*$/i, '')
+          if (beforeClose.trim()) blockLines.push(beforeClose)
+          closed = true
+        } else {
+          blockLines.push(nextLine)
+        }
+      }
+
+      const joined = blockLines.join('\n')
+      const summaryMatch = joined.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/i)
+      const summaryText = (summaryMatch?.[1] ?? 'Details').trim()
+      const bodyMd = summaryMatch ? joined.replace(summaryMatch[0], '').trim() : joined.trim()
+
+      blocks.push(
+        <details key={`details-${idx}`} className="sn-toggle">
+          <summary className="sn-toggle__summary">
+            {renderInlineMarkdown(summaryText, `sum-${idx}`)}
+          </summary>
+          {bodyMd && (
+            <div className="sn-toggle__body">
+              <MarkdownMathPreview markdown={bodyMd} />
+            </div>
+          )}
+        </details>,
+      )
+      continue
+    }
+
+    // <aside> callout block
+    if (/^<aside\b[^>]*>/i.test(trimmed)) {
+      flushAll(`aside-${idx}`)
+      const blockLines: string[] = []
+      const afterOpen = trimmed.replace(/^<aside\b[^>]*>/i, '')
+      let closed = false
+
+      if (/<\/aside>/i.test(afterOpen)) {
+        blockLines.push(afterOpen.replace(/<\/aside>.*$/i, ''))
+        closed = true
+      } else if (afterOpen.trim()) {
+        blockLines.push(afterOpen)
+      }
+
+      while (!closed && idx + 1 < lines.length) {
+        idx += 1
+        const nextLine = lines[idx] ?? ''
+        if (/<\/aside>/i.test(nextLine)) {
+          const beforeClose = nextLine.replace(/<\/aside>.*$/i, '')
+          if (beforeClose.trim()) blockLines.push(beforeClose)
+          closed = true
+        } else {
+          blockLines.push(nextLine)
+        }
+      }
+
+      const asideMd = blockLines.join('\n').trim()
+      blocks.push(
+        <aside key={`aside-${idx}`} className="sn-callout">
+          <MarkdownMathPreview markdown={asideMd} />
+        </aside>,
+      )
+      continue
+    }
+
+    // Blockquote (> ) rendered as subtle lavender callout
+    if (/^>\s?/.test(trimmed)) {
       flushList(`ul-${idx}`)
+      flushChecklist(`chk-${idx}`)
       flushParagraph(`p-${idx}`)
+      quoteBuffer.push(trimmed.replace(/^>\s?/, ''))
+      continue
+    }
+
+    if (trimmed.startsWith('### ')) {
+      flushAll(`h3-${idx}`)
       blocks.push(
         <h3 key={`h3-${idx}`} className="sn-preview__h3">
           {renderInlineMarkdown(trimmed.slice(4), `h3-${idx}`)}
         </h3>,
       )
-      return
+      continue
     }
     if (trimmed.startsWith('## ')) {
-      flushList(`ul-${idx}`)
-      flushParagraph(`p-${idx}`)
+      flushAll(`h2-${idx}`)
       blocks.push(
         <h2 key={`h2-${idx}`} className="sn-preview__h2">
           {renderInlineMarkdown(trimmed.slice(3), `h2-${idx}`)}
         </h2>,
       )
-      return
+      continue
     }
     if (trimmed.startsWith('# ')) {
-      flushList(`ul-${idx}`)
-      flushParagraph(`p-${idx}`)
+      flushAll(`h1-${idx}`)
       blocks.push(
         <h1 key={`h1-${idx}`} className="sn-preview__h1">
           {renderInlineMarkdown(trimmed.slice(2), `h1-${idx}`)}
         </h1>,
       )
-      return
+      continue
     }
+
+    // Checklist items: - [ ] / - [x] / * [ ] / * [x]
+    const checkMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s*(.*)$/)
+    if (checkMatch) {
+      flushList(`ul-${idx}`)
+      flushQuote(`qt-${idx}`)
+      flushParagraph(`p-${idx}`)
+      checkBuffer.push({
+        checked: (checkMatch[1] ?? '').toLowerCase() === 'x',
+        text: checkMatch[2] ?? '',
+      })
+      continue
+    }
+
     if (/^[-*]\s+/.test(trimmed)) {
+      flushChecklist(`chk-${idx}`)
+      flushQuote(`qt-${idx}`)
       flushParagraph(`p-${idx}`)
       listBuffer.push(trimmed.replace(/^[-*]\s+/, ''))
-      return
+      continue
     }
-    flushList(`ul-${idx}`)
-    paragraphBuffer.push(rawLine)
-  })
 
-  flushList('ul-final')
-  flushParagraph('p-final')
+    flushList(`ul-${idx}`)
+    flushChecklist(`chk-${idx}`)
+    flushQuote(`qt-${idx}`)
+    paragraphBuffer.push(rawLine)
+  }
+
+  flushAll('final')
 
   return <>{blocks}</>
 }
@@ -699,6 +924,9 @@ export function StudyNotesView({
   initialNoteId = null,
   resetNonce,
 }: StudyNotesViewProps) {
+  const isMobile = useIsMobile()
+  const importInputRef = useRef<HTMLInputElement | null>(null)
+  const [importNotice, setImportNotice] = useState<string | null>(null)
   const [lifecycle, setLifecycle] = useState<StudyNoteStatus>('pending')
   const [activeNoteId, setActiveNoteId] = useState<string | null>(initialNoteId)
   const prevResetNonceRef = useRef<number | undefined>(resetNonce)
@@ -833,6 +1061,112 @@ export function StudyNotesView({
     setLifecycle(resStatus)
   }
 
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    try {
+      const content = await file.text()
+      const lowerName = file.name.toLowerCase()
+      const stamp = nowIso()
+      const defaultStatus: StudyNoteStatus = lifecycle === 'archived' ? 'pending' : lifecycle
+
+      if (lowerName.endsWith('.csv') || file.type === 'text/csv') {
+        const rows = parseCsvRows(content)
+        if (rows.length === 0) {
+          setImportNotice('CSV file is empty.')
+          return
+        }
+
+        const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase())
+        const findCol = (...names: string[]) =>
+          header.findIndex((h) => names.includes(h))
+
+        const titleIdx = findCol('title', 'name', 'note')
+        const bodyIdx = findCol('markdown', 'content', 'body', 'notes', 'text')
+        const subjectIdx = findCol('subject', 'course', 'class')
+        const statusIdx = findCol('status', 'state')
+        const outputIdx = findCol('outputtype', 'output_type', 'type')
+        const ideaIdx = findCol('ideatype', 'idea_type', 'idea')
+        const folderIdx = findCol('folder', 'group', 'unit')
+        const urlIdx = findCol('resourceurl', 'resource_url', 'url', 'link')
+
+        const hasHeader =
+          titleIdx >= 0 ||
+          bodyIdx >= 0 ||
+          subjectIdx >= 0 ||
+          statusIdx >= 0 ||
+          outputIdx >= 0 ||
+          urlIdx >= 0
+
+        const dataRows = hasHeader ? rows.slice(1) : rows
+        const importedNotes: StudyNote[] = []
+        for (const cols of dataRows) {
+          const get = (idx: number) => (idx >= 0 ? (cols[idx] ?? '').trim() : '')
+          const title = hasHeader ? get(titleIdx >= 0 ? titleIdx : 0) : (cols[0] ?? '').trim()
+          const markdown = hasHeader ? get(bodyIdx) : (cols[1] ?? '').trim()
+          const resourceUrl = hasHeader ? get(urlIdx) : ''
+          if (!title && !markdown && !resourceUrl) continue
+          importedNotes.push({
+            id: makeId(),
+            title: title || resourceUrl || 'Imported note',
+            status: hasHeader ? normalizeImportedStatus(get(statusIdx), defaultStatus) : defaultStatus,
+            outputType: hasHeader
+              ? normalizeImportedOutputType(get(outputIdx) || (resourceUrl && !markdown ? 'resources' : 'content'))
+              : 'content',
+            ideaType: hasHeader ? normalizeImportedIdeaType(get(ideaIdx)) : null,
+            subject: hasHeader && get(subjectIdx) ? get(subjectIdx) : null,
+            folder: hasHeader && get(folderIdx) ? get(folderIdx) : null,
+            resourceUrl: resourceUrl || null,
+            markdown,
+            sketchStrokes: [],
+            createdAt: stamp,
+            updatedAt: stamp,
+          })
+        }
+
+        if (importedNotes.length === 0) {
+          setImportNotice('No valid rows found in CSV.')
+          return
+        }
+
+        onUpdateNotes((prev) => ({
+          ...prev,
+          notes: [...importedNotes, ...prev.notes],
+        }))
+        setImportNotice(`Imported ${importedNotes.length} ${importedNotes.length === 1 ? 'note' : 'notes'}`)
+        return
+      }
+
+      // Default: Markdown (.md) imported as a single StudyNote
+      const headingMatch = content.match(/^\s*#\s+(.+)$/m)
+      const fallbackTitle = file.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' ').trim()
+      const note: StudyNote = {
+        id: makeId(),
+        title: headingMatch?.[1]?.trim() || fallbackTitle || 'Imported note',
+        status: defaultStatus,
+        outputType: 'content',
+        ideaType: null,
+        subject: null,
+        folder: null,
+        resourceUrl: null,
+        markdown: content,
+        sketchStrokes: [],
+        createdAt: stamp,
+        updatedAt: stamp,
+      }
+      onUpdateNotes((prev) => ({
+        ...prev,
+        notes: [note, ...prev.notes],
+      }))
+      setImportNotice(`Imported "${note.title}"`)
+      setActiveNoteId(note.id)
+    } catch {
+      setImportNotice('Could not read file.')
+    }
+  }
+
   const activeNote = activeNoteId ? allNotes.find((n) => n.id === activeNoteId) ?? null : null
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
@@ -912,8 +1246,27 @@ export function StudyNotesView({
         <div className="sn-header__title-group">
           <h2 className="sn-header__title">Notes</h2>
           <span className="sn-header__count">{allNotes.length} total</span>
+          {importNotice && (
+            <span className="sn-import-notice" role="status">
+              {importNotice}
+            </span>
+          )}
         </div>
         <div className="sn-header__actions">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".md,.csv,text/markdown,text/csv"
+            style={{ display: 'none' }}
+            onChange={handleImportFile}
+          />
+          <button
+            type="button"
+            className="sn-btn"
+            onClick={() => importInputRef.current?.click()}
+          >
+            Import .md / .csv
+          </button>
           <button
             type="button"
             className="sn-btn"
@@ -1159,77 +1512,134 @@ export function StudyNotesView({
           {completedNotes.length === 0 ? (
             <div className="sn-empty">No completed notes match the current filters.</div>
           ) : completedView === 'table' ? (
-            <div className="sn-table-wrap">
-              <table className="sn-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Subject</th>
-                    <th>Date</th>
-                    <th>Link</th>
-                    <th className="sn-table__actions" aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {completedNotes.map((note) => {
-                    const ext = safeExternalUrl(note.resourceUrl)
-                    return (
-                      <tr key={note.id}>
-                        <td>
-                          <button
-                            type="button"
-                            className="sn-table__name-btn"
-                            onClick={() => setActiveNoteId(note.id)}
-                          >
-                            <span>{note.title || 'Untitled note'}</span>
-                          </button>
-                        </td>
-                        <td>
-                          <div className="sn-table__type-cell">
-                            <span className={`sn-tag sn-tag--${note.outputType}`}>
-                              {OUTPUT_TYPE_LABELS[note.outputType]}
-                            </span>
-                            {note.ideaType && (
-                              <span className="sn-tag sn-tag--idea-sub">
-                                {IDEA_TYPE_LABELS[note.ideaType]}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td>{note.subject || '—'}</td>
-                        <td className="sn-table__date">{formatShortDate(note.updatedAt)}</td>
-                        <td>
-                          {ext ? (
+            isMobile ? (
+              <div className="sn-completed-cards">
+                {completedNotes.map((note) => {
+                  const ext = safeExternalUrl(note.resourceUrl)
+                  const excerpt = buildExcerpt(note.markdown)
+                  return (
+                    <article key={note.id} className="sn-card sn-completed-card">
+                      <div className="sn-card__top">
+                        <button
+                          type="button"
+                          className="sn-card__title"
+                          onClick={() => setActiveNoteId(note.id)}
+                        >
+                          {note.title || 'Untitled note'}
+                        </button>
+                        <span className="sn-card__date">{formatShortDate(note.updatedAt)}</span>
+                      </div>
+                      {excerpt && <p className="sn-card__excerpt">{excerpt}</p>}
+                      <div className="sn-card__meta-row">
+                        <span className={`sn-tag sn-tag--${note.outputType}`}>
+                          {OUTPUT_TYPE_LABELS[note.outputType]}
+                        </span>
+                        {note.ideaType && (
+                          <span className="sn-tag sn-tag--idea-sub">
+                            {IDEA_TYPE_LABELS[note.ideaType]}
+                          </span>
+                        )}
+                        {note.subject && <span className="sn-tag">{note.subject}</span>}
+                      </div>
+                      <div className="sn-card__controls">
+                        <div>
+                          {ext && (
                             <a
                               href={ext}
                               target="_blank"
                               rel="noreferrer"
                               className="sn-table__link"
-                              title={ext}
                             >
                               <ExternalIcon />
-                              Open
+                              Open link
                             </a>
-                          ) : (
-                            <span className="sn-table__date">—</span>
                           )}
-                        </td>
-                        <td className="sn-table__actions">
-                          <button
-                            type="button"
-                            className="sn-btn sn-btn--sm sn-btn--ghost"
-                            onClick={() => patchNote(note.id, { status: 'archived' })}
-                          >
-                            Archive
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="sn-btn sn-btn--sm sn-btn--ghost"
+                          onClick={() => patchNote(note.id, { status: 'archived' })}
+                        >
+                          Archive
+                        </button>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="sn-table-wrap">
+                <table className="sn-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Subject</th>
+                      <th>Date</th>
+                      <th>Link</th>
+                      <th className="sn-table__actions" aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {completedNotes.map((note) => {
+                      const ext = safeExternalUrl(note.resourceUrl)
+                      return (
+                        <tr key={note.id}>
+                          <td>
+                            <button
+                              type="button"
+                              className="sn-table__name-btn"
+                              onClick={() => setActiveNoteId(note.id)}
+                            >
+                              <span>{note.title || 'Untitled note'}</span>
+                            </button>
+                          </td>
+                          <td>
+                            <div className="sn-table__type-cell">
+                              <span className={`sn-tag sn-tag--${note.outputType}`}>
+                                {OUTPUT_TYPE_LABELS[note.outputType]}
+                              </span>
+                              {note.ideaType && (
+                                <span className="sn-tag sn-tag--idea-sub">
+                                  {IDEA_TYPE_LABELS[note.ideaType]}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>{note.subject || '—'}</td>
+                          <td className="sn-table__date">{formatShortDate(note.updatedAt)}</td>
+                          <td>
+                            {ext ? (
+                              <a
+                                href={ext}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="sn-table__link"
+                                title={ext}
+                              >
+                                <ExternalIcon />
+                                Open
+                              </a>
+                            ) : (
+                              <span className="sn-table__date">—</span>
+                            )}
+                          </td>
+                          <td className="sn-table__actions">
+                            <button
+                              type="button"
+                              className="sn-btn sn-btn--sm sn-btn--ghost"
+                              onClick={() => patchNote(note.id, { status: 'archived' })}
+                            >
+                              Archive
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )
           ) : (
             <div className="sn-sketch-grid">
               {completedNotes.map((note) => (
@@ -1328,160 +1738,164 @@ export function StudyNotesView({
       )}
 
       {modalKind === 'fast' && (
-        <div
-          className="sn-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Fast Note"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalKind(null)
-          }}
-        >
-          <div className="sn-modal">
-            <div className="sn-modal__header">
-              <h3 className="sn-modal__title">Fast Note</h3>
-              <button
-                type="button"
-                className="sn-btn sn-btn--sm sn-btn--ghost"
-                onClick={() => setModalKind(null)}
-              >
-                Close
-              </button>
-            </div>
-            <label className="sn-modal__field">
-              <span className="sn-modal__label">Title</span>
-              <input
-                type="text"
-                className="sn-input"
-                autoFocus
-                value={fastTitle}
-                placeholder="Quick thought or takeaway"
-                onChange={(e) => setFastTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setModalKind(null)
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSaveFastNote()
-                }}
-              />
-            </label>
-            <label className="sn-modal__field">
-              <span className="sn-modal__label">Quick body</span>
-              <textarea
-                className="sn-modal__textarea"
-                value={fastBody}
-                placeholder="Jot down the idea, formula, or question..."
-                onChange={(e) => setFastBody(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setModalKind(null)
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSaveFastNote()
-                }}
-              />
-            </label>
-            <div className="sn-modal__footer">
-              <button type="button" className="sn-btn" onClick={() => setModalKind(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="sn-btn sn-btn--primary"
-                onClick={handleSaveFastNote}
-              >
-                Save to Pending
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {modalKind === 'resource' && (
-        <div
-          className="sn-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Add Resource"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalKind(null)
-          }}
-        >
-          <div className="sn-modal">
-            <div className="sn-modal__header">
-              <h3 className="sn-modal__title">Add Resource</h3>
-              <button
-                type="button"
-                className="sn-btn sn-btn--sm sn-btn--ghost"
-                onClick={() => setModalKind(null)}
-              >
-                Close
-              </button>
-            </div>
-            <label className="sn-modal__field">
-              <span className="sn-modal__label">Title</span>
-              <input
-                type="text"
-                className="sn-input"
-                autoFocus
-                value={resTitle}
-                placeholder="Paper, PDF, or lecture video title"
-                onChange={(e) => setResTitle(e.target.value)}
-              />
-            </label>
-            <label className="sn-modal__field">
-              <span className="sn-modal__label">URL or PDF link</span>
-              <input
-                type="url"
-                className="sn-input"
-                value={resUrl}
-                placeholder="https://..."
-                onChange={(e) => setResUrl(e.target.value)}
-              />
-            </label>
-            <label className="sn-modal__field">
-              <span className="sn-modal__label">Subject (optional)</span>
-              <select
-                className="sn-select"
-                value={resSubject}
-                onChange={(e) => setResSubject(e.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {subjectOptions.map((subj) => (
-                  <option key={subj} value={subj}>
-                    {subj}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="sn-modal__field">
-              <span className="sn-modal__label">Destination</span>
-              <div className="sn-seg">
+        <ModalPortal>
+          <div
+            className="sn-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Fast Note"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setModalKind(null)
+            }}
+          >
+            <div className="sn-modal">
+              <div className="sn-modal__header">
+                <h3 className="sn-modal__title">Fast Note</h3>
                 <button
                   type="button"
-                  className={`sn-seg__btn${resStatus === 'completed' ? ' is-active' : ''}`}
-                  onClick={() => setResStatus('completed')}
+                  className="sn-btn sn-btn--sm sn-btn--ghost"
+                  onClick={() => setModalKind(null)}
                 >
-                  Completed
+                  Close
+                </button>
+              </div>
+              <label className="sn-modal__field">
+                <span className="sn-modal__label">Title</span>
+                <input
+                  type="text"
+                  className="sn-input"
+                  autoFocus
+                  value={fastTitle}
+                  placeholder="Quick thought or takeaway"
+                  onChange={(e) => setFastTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setModalKind(null)
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSaveFastNote()
+                  }}
+                />
+              </label>
+              <label className="sn-modal__field">
+                <span className="sn-modal__label">Quick body</span>
+                <textarea
+                  className="sn-modal__textarea"
+                  value={fastBody}
+                  placeholder="Jot down the idea, formula, or question..."
+                  onChange={(e) => setFastBody(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setModalKind(null)
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSaveFastNote()
+                  }}
+                />
+              </label>
+              <div className="sn-modal__footer">
+                <button type="button" className="sn-btn" onClick={() => setModalKind(null)}>
+                  Cancel
                 </button>
                 <button
                   type="button"
-                  className={`sn-seg__btn${resStatus === 'pending' ? ' is-active' : ''}`}
-                  onClick={() => setResStatus('pending')}
+                  className="sn-btn sn-btn--primary"
+                  onClick={handleSaveFastNote}
                 >
-                  Pending
+                  Save to Pending
                 </button>
               </div>
             </div>
-            <div className="sn-modal__footer">
-              <button type="button" className="sn-btn" onClick={() => setModalKind(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="sn-btn sn-btn--primary"
-                onClick={handleSaveResource}
-              >
-                Save Resource
-              </button>
+          </div>
+        </ModalPortal>
+      )}
+
+      {modalKind === 'resource' && (
+        <ModalPortal>
+          <div
+            className="sn-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Resource"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setModalKind(null)
+            }}
+          >
+            <div className="sn-modal">
+              <div className="sn-modal__header">
+                <h3 className="sn-modal__title">Add Resource</h3>
+                <button
+                  type="button"
+                  className="sn-btn sn-btn--sm sn-btn--ghost"
+                  onClick={() => setModalKind(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <label className="sn-modal__field">
+                <span className="sn-modal__label">Title</span>
+                <input
+                  type="text"
+                  className="sn-input"
+                  autoFocus
+                  value={resTitle}
+                  placeholder="Paper, PDF, or lecture video title"
+                  onChange={(e) => setResTitle(e.target.value)}
+                />
+              </label>
+              <label className="sn-modal__field">
+                <span className="sn-modal__label">URL or PDF link</span>
+                <input
+                  type="url"
+                  className="sn-input"
+                  value={resUrl}
+                  placeholder="https://..."
+                  onChange={(e) => setResUrl(e.target.value)}
+                />
+              </label>
+              <label className="sn-modal__field">
+                <span className="sn-modal__label">Subject (optional)</span>
+                <select
+                  className="sn-select"
+                  value={resSubject}
+                  onChange={(e) => setResSubject(e.target.value)}
+                >
+                  <option value="">Unassigned</option>
+                  {subjectOptions.map((subj) => (
+                    <option key={subj} value={subj}>
+                      {subj}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="sn-modal__field">
+                <span className="sn-modal__label">Destination</span>
+                <div className="sn-seg">
+                  <button
+                    type="button"
+                    className={`sn-seg__btn${resStatus === 'completed' ? ' is-active' : ''}`}
+                    onClick={() => setResStatus('completed')}
+                  >
+                    Completed
+                  </button>
+                  <button
+                    type="button"
+                    className={`sn-seg__btn${resStatus === 'pending' ? ' is-active' : ''}`}
+                    onClick={() => setResStatus('pending')}
+                  >
+                    Pending
+                  </button>
+                </div>
+              </div>
+              <div className="sn-modal__footer">
+                <button type="button" className="sn-btn" onClick={() => setModalKind(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="sn-btn sn-btn--primary"
+                  onClick={handleSaveResource}
+                >
+                  Save Resource
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   )

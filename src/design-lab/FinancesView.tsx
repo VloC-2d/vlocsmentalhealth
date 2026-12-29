@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import {
   HoldToConfirmButton,
   SmoothCollapse,
@@ -1542,374 +1543,382 @@ export function FinancesView({
 
       {/* ── Transaction Modal ────────────────────────────────────────── */}
       {txModalOpen && (
-        <div
-          className="personal-modal-backdrop dos-backdrop-enter"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTxModalOpen(false)
-          }}
-        >
-          <form
-            className="personal-modal dos-modal-enter"
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingTx ? 'Edit transaction' : 'New transaction'}
-            onSubmit={handleSaveTx}
+        <ModalPortal open={txModalOpen}>
+          <div
+            className="personal-modal-backdrop dos-backdrop-enter"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setTxModalOpen(false)
+            }}
           >
-            <div className="personal-modal__head">
-              <h3 className="personal-modal__title">
-                {editingTx ? 'Edit Transaction' : 'New Transaction'}
-              </h3>
-              <button
-                type="button"
-                className="personal-modal__close"
-                onClick={() => setTxModalOpen(false)}
-                aria-label="Close modal"
-              >
-                ×
-              </button>
-            </div>
+            <form
+              className="personal-modal dos-modal-enter"
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingTx ? 'Edit transaction' : 'New transaction'}
+              onSubmit={handleSaveTx}
+            >
+              <div className="personal-modal__head">
+                <h3 className="personal-modal__title">
+                  {editingTx ? 'Edit Transaction' : 'New Transaction'}
+                </h3>
+                <button
+                  type="button"
+                  className="personal-modal__close"
+                  onClick={() => setTxModalOpen(false)}
+                  aria-label="Close modal"
+                >
+                  ×
+                </button>
+              </div>
 
-            <div className="fin-type-toggle">
-              <button
-                type="button"
-                className={`fin-type-btn${txType === 'expense' ? ' is-active' : ''}`}
-                onClick={() => setTxType('expense')}
-              >
-                Expense
-              </button>
-              <button
-                type="button"
-                className={`fin-type-btn${txType === 'income' ? ' is-active' : ''}`}
-                onClick={() => setTxType('income')}
-              >
-                Income
-              </button>
-            </div>
+              <div className="fin-type-toggle">
+                <button
+                  type="button"
+                  className={`fin-type-btn${txType === 'expense' ? ' is-active' : ''}`}
+                  onClick={() => setTxType('expense')}
+                >
+                  Expense
+                </button>
+                <button
+                  type="button"
+                  className={`fin-type-btn${txType === 'income' ? ' is-active' : ''}`}
+                  onClick={() => setTxType('income')}
+                >
+                  Income
+                </button>
+              </div>
 
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Label</span>
-              <input
-                type="text"
-                autoFocus
-                className="personal-modal__input"
-                placeholder="e.g. Saturday match or groceries"
-                value={txLabel}
-                onChange={(e) => {
-                  setTxLabel(e.target.value)
-                  if (txError) setTxError('')
-                }}
-              />
-            </label>
-
-            <div className="personal-modal__row">
               <label className="personal-modal__field">
-                <span className="personal-modal__label">{`Amount (${currency})`}</span>
+                <span className="personal-modal__label">Label</span>
                 <input
                   type="text"
-                  inputMode="decimal"
+                  autoFocus
                   className="personal-modal__input"
-                  placeholder="0.00"
-                  value={txAmount}
+                  placeholder="e.g. Saturday match or groceries"
+                  value={txLabel}
                   onChange={(e) => {
-                    setTxAmount(e.target.value)
+                    setTxLabel(e.target.value)
                     if (txError) setTxError('')
                   }}
                 />
               </label>
-              <label className="personal-modal__field">
-                <span className="personal-modal__label">Date</span>
-                <input
-                  type="date"
-                  className="personal-modal__input"
-                  value={txDate}
-                  onChange={(e) => setTxDate(e.target.value)}
-                />
-              </label>
-            </div>
 
-            {txError && <p className="fin-field-error">{txError}</p>}
+              <div className="personal-modal__row">
+                <label className="personal-modal__field">
+                  <span className="personal-modal__label">{`Amount (${currency})`}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="personal-modal__input"
+                    placeholder="0.00"
+                    value={txAmount}
+                    onChange={(e) => {
+                      setTxAmount(e.target.value)
+                      if (txError) setTxError('')
+                    }}
+                  />
+                </label>
+                <label className="personal-modal__field">
+                  <span className="personal-modal__label">Date</span>
+                  <input
+                    type="date"
+                    className="personal-modal__input"
+                    value={txDate}
+                    onChange={(e) => setTxDate(e.target.value)}
+                  />
+                </label>
+              </div>
 
-            <div className="personal-modal__actions">
-              <button
-                type="button"
-                className="personal-action-btn personal-action-btn--ghost"
-                onClick={() => setTxModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="personal-action-btn">
-                {editingTx ? 'Save changes' : 'Add transaction'}
-              </button>
-            </div>
-          </form>
-        </div>
+              {txError && <p className="fin-field-error">{txError}</p>}
+
+              <div className="personal-modal__actions">
+                <button
+                  type="button"
+                  className="personal-action-btn personal-action-btn--ghost"
+                  onClick={() => setTxModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="personal-action-btn">
+                  {editingTx ? 'Save changes' : 'Add transaction'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </ModalPortal>
       )}
 
       {/* ── Vault Modal ──────────────────────────────────────────────── */}
       {vaultModalOpen && (
-        <div
-          className="personal-modal-backdrop dos-backdrop-enter"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setVaultModalOpen(false)
-          }}
-        >
-          <form
-            className="personal-modal dos-modal-enter"
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingVault ? 'Edit vault' : 'New vault'}
-            onSubmit={handleSaveVault}
+        <ModalPortal open={vaultModalOpen}>
+          <div
+            className="personal-modal-backdrop dos-backdrop-enter"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setVaultModalOpen(false)
+            }}
           >
-            <div className="personal-modal__head">
-              <h3 className="personal-modal__title">
-                {editingVault ? 'Edit Vault' : 'New Vault'}
-              </h3>
-              <button
-                type="button"
-                className="personal-modal__close"
-                onClick={() => setVaultModalOpen(false)}
-                aria-label="Close modal"
-              >
-                ×
-              </button>
-            </div>
-
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Name</span>
-              <input
-                type="text"
-                autoFocus
-                className="personal-modal__input"
-                placeholder="e.g. Interrail, New Laptop, Emergency"
-                value={vaultName}
-                onChange={(e) => {
-                  setVaultName(e.target.value)
-                  if (vaultError) setVaultError('')
-                }}
-              />
-            </label>
-
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">{`Target (${currency})`}</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="personal-modal__input"
-                placeholder="500"
-                value={vaultTarget}
-                onChange={(e) => {
-                  setVaultTarget(e.target.value)
-                  if (vaultError) setVaultError('')
-                }}
-              />
-            </label>
-
-            <div className="personal-modal__field">
-              <span className="personal-modal__label">Accent color</span>
-              <div className="fin-color-swatches" role="radiogroup" aria-label="Vault accent color">
-                {VAULT_COLORS.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    role="radio"
-                    aria-checked={vaultColor === hex}
-                    className={`fin-color-swatch${vaultColor === hex ? ' is-selected' : ''}`}
-                    style={{ background: hex }}
-                    onClick={() => setVaultColor(hex)}
-                    aria-label={hex}
-                  />
-                ))}
+            <form
+              className="personal-modal dos-modal-enter"
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingVault ? 'Edit vault' : 'New vault'}
+              onSubmit={handleSaveVault}
+            >
+              <div className="personal-modal__head">
+                <h3 className="personal-modal__title">
+                  {editingVault ? 'Edit Vault' : 'New Vault'}
+                </h3>
+                <button
+                  type="button"
+                  className="personal-modal__close"
+                  onClick={() => setVaultModalOpen(false)}
+                  aria-label="Close modal"
+                >
+                  ×
+                </button>
               </div>
-            </div>
 
-            <label className="fin-checkbox-row">
-              <input
-                type="checkbox"
-                checked={vaultIsPrimary}
-                onChange={(e) => setVaultIsPrimary(e.target.checked)}
-              />
-              <span>Set as primary vault</span>
-            </label>
-
-            {vaultError && <p className="fin-field-error">{vaultError}</p>}
-
-            <div className="personal-modal__actions">
-              <button
-                type="button"
-                className="personal-action-btn personal-action-btn--ghost"
-                onClick={() => setVaultModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="personal-action-btn">
-                {editingVault ? 'Save vault' : 'Create vault'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* ── Wishlist Modal ───────────────────────────────────────────── */}
-      {wlModalOpen && (
-        <div
-          className="personal-modal-backdrop dos-backdrop-enter"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setWlModalOpen(false)
-          }}
-        >
-          <form
-            className="personal-modal dos-modal-enter"
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingWl ? 'Edit wishlist item' : 'Add wishlist item'}
-            onSubmit={handleSaveWishlist}
-          >
-            <div className="personal-modal__head">
-              <h3 className="personal-modal__title">
-                {editingWl ? 'Edit Item' : 'Add Wishlist Item'}
-              </h3>
-              <button
-                type="button"
-                className="personal-modal__close"
-                onClick={() => setWlModalOpen(false)}
-                aria-label="Close modal"
-              >
-                ×
-              </button>
-            </div>
-
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Name</span>
-              <input
-                type="text"
-                autoFocus
-                className="personal-modal__input"
-                placeholder="e.g. Mechanical keyboard"
-                value={wlName}
-                onChange={(e) => {
-                  setWlName(e.target.value)
-                  if (wlError) setWlError('')
-                }}
-              />
-            </label>
-
-            <div className="personal-modal__row">
               <label className="personal-modal__field">
-                <span className="personal-modal__label">{`Price (${currency})`}</span>
+                <span className="personal-modal__label">Name</span>
+                <input
+                  type="text"
+                  autoFocus
+                  className="personal-modal__input"
+                  placeholder="e.g. Interrail, New Laptop, Emergency"
+                  value={vaultName}
+                  onChange={(e) => {
+                    setVaultName(e.target.value)
+                    if (vaultError) setVaultError('')
+                  }}
+                />
+              </label>
+
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">{`Target (${currency})`}</span>
                 <input
                   type="text"
                   inputMode="decimal"
                   className="personal-modal__input"
-                  placeholder="Optional"
-                  value={wlPrice}
+                  placeholder="500"
+                  value={vaultTarget}
                   onChange={(e) => {
-                    setWlPrice(e.target.value)
+                    setVaultTarget(e.target.value)
+                    if (vaultError) setVaultError('')
+                  }}
+                />
+              </label>
+
+              <div className="personal-modal__field">
+                <span className="personal-modal__label">Accent color</span>
+                <div className="fin-color-swatches" role="radiogroup" aria-label="Vault accent color">
+                  {VAULT_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      role="radio"
+                      aria-checked={vaultColor === hex}
+                      className={`fin-color-swatch${vaultColor === hex ? ' is-selected' : ''}`}
+                      style={{ background: hex }}
+                      onClick={() => setVaultColor(hex)}
+                      aria-label={hex}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <label className="fin-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={vaultIsPrimary}
+                  onChange={(e) => setVaultIsPrimary(e.target.checked)}
+                />
+                <span>Set as primary vault</span>
+              </label>
+
+              {vaultError && <p className="fin-field-error">{vaultError}</p>}
+
+              <div className="personal-modal__actions">
+                <button
+                  type="button"
+                  className="personal-action-btn personal-action-btn--ghost"
+                  onClick={() => setVaultModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="personal-action-btn">
+                  {editingVault ? 'Save vault' : 'Create vault'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* ── Wishlist Modal ───────────────────────────────────────────── */}
+      {wlModalOpen && (
+        <ModalPortal open={wlModalOpen}>
+          <div
+            className="personal-modal-backdrop dos-backdrop-enter"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setWlModalOpen(false)
+            }}
+          >
+            <form
+              className="personal-modal dos-modal-enter"
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingWl ? 'Edit wishlist item' : 'Add wishlist item'}
+              onSubmit={handleSaveWishlist}
+            >
+              <div className="personal-modal__head">
+                <h3 className="personal-modal__title">
+                  {editingWl ? 'Edit Item' : 'Add Wishlist Item'}
+                </h3>
+                <button
+                  type="button"
+                  className="personal-modal__close"
+                  onClick={() => setWlModalOpen(false)}
+                  aria-label="Close modal"
+                >
+                  ×
+                </button>
+              </div>
+
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Name</span>
+                <input
+                  type="text"
+                  autoFocus
+                  className="personal-modal__input"
+                  placeholder="e.g. Mechanical keyboard"
+                  value={wlName}
+                  onChange={(e) => {
+                    setWlName(e.target.value)
                     if (wlError) setWlError('')
                   }}
                 />
               </label>
+
+              <div className="personal-modal__row">
+                <label className="personal-modal__field">
+                  <span className="personal-modal__label">{`Price (${currency})`}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="personal-modal__input"
+                    placeholder="Optional"
+                    value={wlPrice}
+                    onChange={(e) => {
+                      setWlPrice(e.target.value)
+                      if (wlError) setWlError('')
+                    }}
+                  />
+                </label>
+                <label className="personal-modal__field">
+                  <span className="personal-modal__label">Priority</span>
+                  <select
+                    className="personal-modal__select"
+                    value={wlPriority}
+                    onChange={(e) => setWlPriority(e.target.value as Priority)}
+                  >
+                    <option value="high">High</option>
+                    <option value="mid">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                </label>
+              </div>
+
               <label className="personal-modal__field">
-                <span className="personal-modal__label">Priority</span>
-                <select
-                  className="personal-modal__select"
-                  value={wlPriority}
-                  onChange={(e) => setWlPriority(e.target.value as Priority)}
-                >
-                  <option value="high">High</option>
-                  <option value="mid">Medium</option>
-                  <option value="low">Low</option>
-                </select>
+                <span className="personal-modal__label">URL (optional)</span>
+                <input
+                  type="url"
+                  className="personal-modal__input"
+                  placeholder="https://..."
+                  value={wlUrl}
+                  onChange={(e) => {
+                    setWlUrl(e.target.value)
+                    if (wlError) setWlError('')
+                  }}
+                />
               </label>
-            </div>
 
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">URL (optional)</span>
-              <input
-                type="url"
-                className="personal-modal__input"
-                placeholder="https://..."
-                value={wlUrl}
-                onChange={(e) => {
-                  setWlUrl(e.target.value)
-                  if (wlError) setWlError('')
-                }}
-              />
-            </label>
+              <label className="personal-modal__field">
+                <span className="personal-modal__label">Note (optional)</span>
+                <textarea
+                  className="personal-modal__textarea"
+                  placeholder="Why you want it or specs…"
+                  value={wlNote}
+                  onChange={(e) => setWlNote(e.target.value)}
+                />
+              </label>
 
-            <label className="personal-modal__field">
-              <span className="personal-modal__label">Note (optional)</span>
-              <textarea
-                className="personal-modal__textarea"
-                placeholder="Why you want it or specs…"
-                value={wlNote}
-                onChange={(e) => setWlNote(e.target.value)}
-              />
-            </label>
+              {wlError && <p className="fin-field-error">{wlError}</p>}
 
-            {wlError && <p className="fin-field-error">{wlError}</p>}
-
-            <div className="personal-modal__actions">
-              <button
-                type="button"
-                className="personal-action-btn personal-action-btn--ghost"
-                onClick={() => setWlModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="personal-action-btn">
-                {editingWl ? 'Save item' : 'Add item'}
-              </button>
-            </div>
-          </form>
-        </div>
+              <div className="personal-modal__actions">
+                <button
+                  type="button"
+                  className="personal-action-btn personal-action-btn--ghost"
+                  onClick={() => setWlModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="personal-action-btn">
+                  {editingWl ? 'Save item' : 'Add item'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </ModalPortal>
       )}
 
       {/* ── Mark Bought Confirmation Modal ───────────────────────────── */}
       {buyConfirmItem && (
-        <div
-          className="personal-modal-backdrop dos-backdrop-enter"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setBuyConfirmItem(null)
-          }}
-        >
+        <ModalPortal open={buyConfirmItem !== null}>
           <div
-            className="personal-modal dos-modal-enter"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Confirm purchase"
+            className="personal-modal-backdrop dos-backdrop-enter"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setBuyConfirmItem(null)
+            }}
           >
-            <div className="personal-modal__head">
-              <h3 className="personal-modal__title">Mark as bought</h3>
-              <button
-                type="button"
-                className="personal-modal__close"
-                onClick={() => setBuyConfirmItem(null)}
-                aria-label="Close modal"
-              >
-                ×
-              </button>
-            </div>
-            <p className="fin-confirm-text">
-              {`Mark "${buyConfirmItem.name}" (${formatMoney(buyConfirmItem.price ?? 0, currency)}) as bought. Do you also want to log it as an expense?`}
-            </p>
-            <div className="personal-modal__actions">
-              <button
-                type="button"
-                className="personal-action-btn personal-action-btn--ghost"
-                onClick={() => confirmBuy(false)}
-              >
-                Mark only
-              </button>
-              <button
-                type="button"
-                className="personal-action-btn"
-                onClick={() => confirmBuy(true)}
-              >
-                Mark &amp; log expense
-              </button>
+            <div
+              className="personal-modal dos-modal-enter"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Confirm purchase"
+            >
+              <div className="personal-modal__head">
+                <h3 className="personal-modal__title">Mark as bought</h3>
+                <button
+                  type="button"
+                  className="personal-modal__close"
+                  onClick={() => setBuyConfirmItem(null)}
+                  aria-label="Close modal"
+                >
+                  ×
+                </button>
+              </div>
+              <p className="fin-confirm-text">
+                {`Mark "${buyConfirmItem.name}" (${formatMoney(buyConfirmItem.price ?? 0, currency)}) as bought. Do you also want to log it as an expense?`}
+              </p>
+              <div className="personal-modal__actions">
+                <button
+                  type="button"
+                  className="personal-action-btn personal-action-btn--ghost"
+                  onClick={() => confirmBuy(false)}
+                >
+                  Mark only
+                </button>
+                <button
+                  type="button"
+                  className="personal-action-btn"
+                  onClick={() => confirmBuy(true)}
+                >
+                  Mark &amp; log expense
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   )

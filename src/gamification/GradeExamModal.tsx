@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import {
   GRADE_TRAFFIC_HEX,
   getGradeTrafficTone,
@@ -244,6 +245,7 @@ export function GradeExamModal({
   }
 
   return (
+    <ModalPortal>
     <div
       className="stats-modal-backdrop"
       role="dialog"
@@ -547,5 +549,6 @@ export function GradeExamModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

@@ -6461,7 +6461,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   gap: 5px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .dlab-sidebar {
     display: none;
   }
@@ -6473,7 +6473,7 @@ button.dlab-streak-cell.is-scheduled:hover {
   .dlab-shell--sidebar > .dlab-main {
     margin: 0 auto;
     width: 100%;
-    padding: 24px 16px calc(84px + env(safe-area-inset-bottom, 0px));
+    padding: max(16px, env(safe-area-inset-top)) 16px calc(92px + max(6px, env(safe-area-inset-bottom)));
   }
 
   .dlab-mobile-bar {
@@ -6483,24 +6483,36 @@ button.dlab-streak-cell.is-scheduled:hover {
     bottom: 0;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
-    height: calc(56px + env(safe-area-inset-bottom, 0px));
-    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+    padding: 6px 6px max(6px, env(safe-area-inset-bottom));
     background: var(--bg-surface);
     border-top: 1px solid var(--border-subtle);
   }
 
   .dlab-mobile-bar__item {
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 44px;
+    gap: 3px;
+    height: 48px;
+    padding: 4px 2px;
     border: none;
     border-radius: var(--radius-control);
     background: transparent;
     color: var(--text-secondary);
     transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .dlab-mobile-bar__label {
+    font-family: var(--dlab-sans);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
   }
 
   .dlab-mobile-bar__item:hover {
@@ -6511,17 +6523,6 @@ button.dlab-streak-cell.is-scheduled:hover {
   .dlab-mobile-bar__item.is-active {
     background: var(--accent-soft);
     color: var(--accent);
-  }
-
-  .dlab-mobile-bar__timer {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .dlab-timer-trigger.is-placement-mobile {
-    width: 44px;
-    height: 44px;
   }
 }
 

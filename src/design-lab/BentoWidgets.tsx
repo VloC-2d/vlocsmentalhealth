@@ -14,7 +14,8 @@ import type {
   TaskPriority,
   TaskType,
 } from '../types'
-import { HoldToConfirmButton, useTransientFlag } from '../components/MotionPrimitives'
+import { ModalPortal, useIsMobile } from '../components/ModalPortal'
+import { HoldToConfirmButton, SmoothCollapse, useTransientFlag } from '../components/MotionPrimitives'
 import './personal.css'
 
 const HABIT_DAYS_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
@@ -428,8 +429,10 @@ export function HabitsBentoView({
   onUpdateHabitDays,
   onRenameHabit,
 }: HabitsBentoViewProps) {
+  const isMobile = useIsMobile()
   const [selectedHabitId, setSelectedHabitId] = useState<string>('all')
   const [editMode, setEditMode] = useState(false)
+  const [showFullMonth, setShowFullMonth] = useState(false)
   const [pulsedHabitKey, setPulsedHabitKey] = useState<string | null>(null)
   const [habitPulse, triggerHabitPulse] = useTransientFlag(260)
 
@@ -637,7 +640,17 @@ export function HabitsBentoView({
                   : 'Add a habit to begin 7-day scheduled tracking'}
             </p>
           </div>
-          {habits.length > 0 && (
+          {isMobile && (
+            <button
+              type="button"
+              className="habits-month-toggle"
+              onClick={() => setShowFullMonth((prev) => !prev)}
+              aria-expanded={showFullMonth}
+            >
+              {showFullMonth ? 'Hide full month ▴' : 'Show full month ▾'}
+            </button>
+          )}
+          {!isMobile && habits.length > 0 && (
             <div className="dlab-habit-filters" role="group" aria-label="Habit filter">
               <button
                 type="button"
@@ -660,7 +673,30 @@ export function HabitsBentoView({
           )}
         </div>
 
-        <div className="dlab-streak-grid">
+        <SmoothCollapse open={!isMobile || showFullMonth}>
+          {isMobile && habits.length > 0 && (
+            <div className="dlab-habit-filters habits-month-filters-mobile" role="group" aria-label="Habit filter">
+              <button
+                type="button"
+                className={`dlab-filter-btn${effectiveFilterId === 'all' ? ' is-active' : ''}`}
+                onClick={() => setSelectedHabitId('all')}
+              >
+                All
+              </button>
+              {habits.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  className={`dlab-filter-btn${effectiveFilterId === h.id ? ' is-active' : ''}`}
+                  onClick={() => setSelectedHabitId(h.id)}
+                >
+                  {h.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="dlab-streak-grid">
           {HABIT_DAYS_SHORT.map((wd, idx) => (
             <div key={`${wd}-${idx}`} className="dlab-streak-wd">
               {wd}
@@ -713,7 +749,8 @@ export function HabitsBentoView({
               </button>
             )
           })}
-        </div>
+          </div>
+        </SmoothCollapse>
       </article>
 
       {/* Right Card — Weekly Pulse & Habit Streaks */}
@@ -904,7 +941,9 @@ export function HabitsBentoView({
                                 disabled={!isScheduled}
                                 className={`personal-habit-dot${isChecked ? ' is-checked' : ''}${
                                   isScheduled ? '' : ' is-off'
-                                }${habitPulse && pulsedHabitKey === dotKey ? ' dos-pulse' : ''}`}
+                                }${idx === todayWIdx ? ' is-today' : ''}${
+                                  habitPulse && pulsedHabitKey === dotKey ? ' dos-pulse' : ''
+                                }`}
                                 onClick={() => {
                                   onToggleHabit(h.id, idx)
                                   if (!isChecked) {
@@ -934,7 +973,7 @@ export function HabitsBentoView({
         </div>
       </article>
 
-      {newHabitOpen && (
+      <ModalPortal open={newHabitOpen}>
         <div
           className="personal-modal-backdrop dos-backdrop-enter"
           role="dialog"
@@ -1046,7 +1085,7 @@ export function HabitsBentoView({
             </div>
           </form>
         </div>
-      )}
+      </ModalPortal>
     </div>
   )
 }

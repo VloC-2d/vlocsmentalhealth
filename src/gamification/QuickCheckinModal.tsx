@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import { AnatomicalScannerSvg } from './AnatomicalScannerSvg'
 import { calculateSocialLeakBurn } from './engine'
 import type { BodyState, BodyZone, DailyCheckin, DayActivityType } from './types'
@@ -253,6 +254,7 @@ export function QuickCheckinModal({
   }
 
   return (
+    <ModalPortal>
     <div
       className="stats-modal-backdrop dos-checkin-backdrop"
       role="dialog"
@@ -594,5 +596,6 @@ export function QuickCheckinModal({
         )}
       </div>
     </div>
+    </ModalPortal>
   )
 }

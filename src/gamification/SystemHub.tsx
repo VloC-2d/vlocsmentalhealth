@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ModalPortal, useIsMobile } from '../components/ModalPortal'
 import { useTabGlide } from '../components/MotionPrimitives'
 import type {
   CalendarEvent,
@@ -81,6 +82,8 @@ export interface SystemHubProps {
   onClearQuickView?: () => void
   onOpenPractice?: (tab?: 'typing' | 'zetamac' | 'timed' | 'whiteboard') => void
   onOpenPlanning?: () => void
+  onOpenToday?: () => void
+  openShopNonce?: number
   calendarEvents?: CalendarEvent[]
   learningProgress?: LearningProgressFile
   totalCurriculumLessons?: number
@@ -298,6 +301,8 @@ export function SystemHub({
   onClearQuickView,
   onOpenPractice,
   onOpenPlanning,
+  onOpenToday,
+  openShopNonce = 0,
   calendarEvents,
   learningProgress,
   totalCurriculumLessons = 0,
@@ -362,6 +367,7 @@ export function SystemHub({
     refresh,
   } = gamification
 
+  const isMobile = useIsMobile()
   const [internalTab, setInternalTab] = useState<StatsTab>(activeTab ?? 'hub')
   const currentTab: StatsTab = activeTab ?? internalTab
   const [physicalSubTab, setPhysicalSubTab] = useState<PhysicalSubTab>(() =>
@@ -413,6 +419,12 @@ export function SystemHub({
   const [gemModalOpen, setGemModalOpen] = useState<boolean>(false)
   const [streakInfoOpen, setStreakInfoOpen] = useState<boolean>(false)
   const [eventModal, setEventModal] = useState<EventModalState>(null)
+
+  useEffect(() => {
+    if (openShopNonce > 0) {
+      setShopOpen(true)
+    }
+  }, [openShopNonce])
 
   useEffect(() => {
     if (!socialModalOpen && !gemModalOpen) return
@@ -970,6 +982,15 @@ export function SystemHub({
       <header className="stats-header">
         <div className="stats-header__left">
           <div className="stats-header__title-row">
+            {isMobile && onOpenToday && (
+              <button
+                type="button"
+                className="stats-btn stats-btn--ghost stats-header__back-btn"
+                onClick={onOpenToday}
+              >
+                ← Today
+              </button>
+            )}
             <h1 className="dlab-page-title">Stats</h1>
 
             <div className="stats-streak-wrap">
@@ -1006,20 +1027,24 @@ export function SystemHub({
           >
             Shop
           </button>
-          <button
-            type="button"
-            className="stats-btn"
-            onClick={() => openModal('checkin')}
-          >
-            5s Check-in
-          </button>
-          <button
-            type="button"
-            className="stats-btn"
-            onClick={() => openModal('night')}
-          >
-            Night Close
-          </button>
+          {!isMobile && (
+            <>
+              <button
+                type="button"
+                className="stats-btn"
+                onClick={() => openModal('checkin')}
+              >
+                5s Check-in
+              </button>
+              <button
+                type="button"
+                className="stats-btn"
+                onClick={() => openModal('night')}
+              >
+                Night Close
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="stats-btn stats-btn--ghost"
@@ -1281,6 +1306,12 @@ export function SystemHub({
               <div className="stats-panel__body stats-energy-body">
                 <div className="stats-energy-grid">
                   <div className="stats-energy-ring">
+                    <div className="stats-quota-ring-label">
+                      <span className="stats-label">Weekly Quota</span>
+                      {effectiveQuota.isReduced && (
+                        <span className="stats-pill stats-pill--warn">Vacation</span>
+                      )}
+                    </div>
                     <QuotaRingGauge
                       creditsBalance={profile.creditsBalance}
                       frozenCollateral={frozenCollateral}
@@ -1507,6 +1538,7 @@ export function SystemHub({
 
       {/* ── Social Leak Log Modal (Progressive Disclosure) ─────────────────────────────── */}
       {socialModalOpen && (
+        <ModalPortal>
         <div
           className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
@@ -1574,10 +1606,12 @@ export function SystemHub({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ── Interrail Add Transaction Modal (Progressive Disclosure) ──────────────────── */}
       {gemModalOpen && (
+        <ModalPortal>
         <div
           className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
@@ -1677,6 +1711,7 @@ export function SystemHub({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ── Shop Modal ─────────────────────────────────────────────────────────────────── */}

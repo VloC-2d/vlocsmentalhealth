@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import { ProgressButton } from '../components/MotionPrimitives'
 import type { TypingProgressFile } from '../types'
 import { toLocalIsoDate } from './engine'
@@ -694,6 +695,7 @@ export function MentalAgilityPanel({
 
       {/* ── Configure / Sync Modal ──────────────────────────────────────────────────────── */}
       {configModalOpen && (
+        <ModalPortal>
         <div
           className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
@@ -786,10 +788,12 @@ export function MentalAgilityPanel({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ── Log Chess Training Modal ────────────────────────────────────────────────────── */}
       {logModalOpen && (
+        <ModalPortal>
         <div
           className="stats-modal-backdrop dos-backdrop-enter"
           role="dialog"
@@ -912,6 +916,7 @@ export function MentalAgilityPanel({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   )

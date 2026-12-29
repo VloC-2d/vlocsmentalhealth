@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   normalizeRoutineExercises,
   resolveTodaySplit,
-} from '../design-lab/WorkoutsView'
+} from '../design-lab/workoutsAdapter'
 import type { WorkoutSplit, WorkoutsFile } from '../types'
 import { toLocalIsoDate } from './engine'
 import type {

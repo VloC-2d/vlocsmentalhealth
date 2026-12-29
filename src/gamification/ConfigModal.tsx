@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ModalPortal } from '../components/ModalPortal'
 import { HoldToConfirmButton } from '../components/MotionPrimitives'
 
 export interface ConfigModalProps {
@@ -94,6 +95,7 @@ export function ConfigModal({
   }
 
   return (
+    <ModalPortal>
     <div
       className="stats-modal-backdrop"
       role="dialog"
@@ -260,5 +262,6 @@ export function ConfigModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

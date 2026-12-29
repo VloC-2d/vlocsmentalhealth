@@ -108,6 +108,18 @@ function NavIcon({ id, active }: { id: SidebarSectionId; active: boolean }) {
   }
 }
 
+function GymIcon({ active }: { active: boolean }) {
+  const sw = active ? 1.85 : 1.55
+  return (
+    <svg viewBox="0 0 20 20" className="dlab-sidebar__icon" fill="none" aria-hidden="true">
+      <path d="M5.5 10h9" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" />
+      <rect x="2.8" y="6.2" width="2.7" height="7.6" rx="0.9" stroke="currentColor" strokeWidth={sw} />
+      <rect x="14.5" y="6.2" width="2.7" height="7.6" rx="0.9" stroke="currentColor" strokeWidth={sw} />
+      <path d="M1.4 8.1v3.8M18.6 8.1v3.8" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function SunIcon() {
   return (
     <svg viewBox="0 0 20 20" className="dlab-sidebar__icon" fill="none" aria-hidden="true">
@@ -176,6 +188,8 @@ function SignOutIcon() {
 export interface AppSidebarProps {
   activeSection: SidebarSectionId
   onSelect: (section: SidebarSectionId) => void
+  activePersonalView?: string
+  onSelectGym?: () => void
   isCloudMode?: boolean
   onSignOut?: () => void
   clockStr?: string
@@ -187,6 +201,8 @@ export interface AppSidebarProps {
 export function AppSidebar({
   activeSection,
   onSelect,
+  activePersonalView,
+  onSelectGym,
   isCloudMode = false,
   onSignOut,
   clockStr,
@@ -359,11 +375,21 @@ export function AppSidebar({
       </aside>
 
       <nav className="dlab-mobile-bar" aria-label="Mobile navigation">
-        {NAV_ITEMS.map((item) => {
-          const active = activeSection === item.id
+        {(
+          [
+            { key: 'today', id: 'home' as const, label: 'Today' },
+            { key: 'plan', id: 'planning' as const, label: 'Plan' },
+            { key: 'study', id: 'study' as const, label: 'Study' },
+            { key: 'personal', id: 'personal' as const, label: 'Personal' },
+          ] as const
+        ).map((item) => {
+          const active =
+            item.id === 'personal'
+              ? activeSection === 'personal' && activePersonalView !== 'workouts'
+              : activeSection === item.id
           return (
             <button
-              key={item.id}
+              key={item.key}
               type="button"
               className={`dlab-mobile-bar__item${active ? ' is-active' : ''}`}
               onClick={() => onSelect(item.id)}
@@ -372,29 +398,25 @@ export function AppSidebar({
               aria-current={active ? 'page' : undefined}
             >
               <NavIcon id={item.id} active={active} />
+              <span className="dlab-mobile-bar__label">{item.label}</span>
             </button>
           )
         })}
 
-        <div className="dlab-mobile-bar__timer">
-          <TopbarTimerWidget
-            placement="mobile"
-            compact
-            gamification={gamification}
-            onStatsRouted={onStatsRouted}
-          />
-        </div>
-
         <button
           type="button"
-          className="dlab-mobile-bar__item"
-          onClick={toggleTheme}
-          title={themeLabel}
-          aria-label={`Switch to ${themeLabel.toLowerCase()}`}
+          className={`dlab-mobile-bar__item${
+            activeSection === 'personal' && activePersonalView === 'workouts' ? ' is-active' : ''
+          }`}
+          onClick={() => onSelectGym?.()}
+          title="Gym"
+          aria-label="Gym"
+          aria-current={
+            activeSection === 'personal' && activePersonalView === 'workouts' ? 'page' : undefined
+          }
         >
-          <span key={theme} className="dlab-theme-icon-swap">
-            {theme === 'light' ? <MoonIcon /> : <SunIcon />}
-          </span>
+          <GymIcon active={activeSection === 'personal' && activePersonalView === 'workouts'} />
+          <span className="dlab-mobile-bar__label">Gym</span>
         </button>
       </nav>
     </>

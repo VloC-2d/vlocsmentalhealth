@@ -1,4 +1,5 @@
 import { useMemo, useRef, type ReactNode } from 'react'
+import { DesktopOnlyCard, useIsMobile } from '../components/ModalPortal'
 import { useTabGlide } from '../components/MotionPrimitives'
 import { toLocalIsoDate } from '../gamification/engine'
 import { computeMentalAgilityDailyCap } from '../gamification/mentalAgilityEngine'
@@ -294,6 +295,7 @@ export function PracticeHubView({
   whiteboardFile: whiteboardFileProp,
   children,
 }: PracticeHubViewProps) {
+  const isMobile = useIsMobile()
   const drillsFile = useDiskFile<OlympiadDrillsFile>('olympiad-drills', 'json', EMPTY_DRILLS)
   const whiteboardDiskFile = useDiskFile<WhiteboardFile>('whiteboard', 'json', EMPTY_WHITEBOARD)
   const whiteboardData = whiteboardFileProp ?? whiteboardDiskFile.data
@@ -346,6 +348,11 @@ export function PracticeHubView({
   }, [whiteboardData.boards])
 
   if (activeTool !== 'hub') {
+    const visibleTabs = isMobile
+      ? TOOL_TABS.filter((tab) => tab.id === 'zetamac' || tab.id === 'timed')
+      : TOOL_TABS
+    const isDesktopOnlyTool = isMobile && (activeTool === 'typing' || activeTool === 'whiteboard')
+
     return (
       <section className="practice-subshell">
         <div className="practice-subshell__bar">
@@ -363,7 +370,7 @@ export function PracticeHubView({
             className="practice-subshell__tabs"
             aria-label="Switch practice tool"
           >
-            {TOOL_TABS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const isActive = activeTool === tab.id
               return (
                 <button
@@ -383,14 +390,21 @@ export function PracticeHubView({
               aria-hidden="true"
               style={{
                 transform: `translate3d(${tabGlide.x}px, 0, 0) scaleX(${tabGlide.width})`,
-                opacity: tabGlide.ready ? 1 : 0,
+                opacity: tabGlide.ready && !isDesktopOnlyTool ? 1 : 0,
               }}
             />
           </nav>
         </div>
 
         <div key={activeTool} className="practice-subshell__content dos-view-enter">
-          {children}
+          {isDesktopOnlyTool ? (
+            <DesktopOnlyCard
+              title={activeTool === 'typing' ? 'Typing Lab' : 'Whiteboard Lab'}
+              onBack={() => onSelectTool('hub')}
+            />
+          ) : (
+            children
+          )}
         </div>
       </section>
     )
@@ -429,8 +443,9 @@ export function PracticeHubView({
         </div>
       </header>
 
-      <div className="practice-hub__grid dos-stagger-grid">
-        {/* 1. Typing Lab */}
+      <div className={`practice-hub__grid dos-stagger-grid${isMobile ? ' is-mobile' : ''}`}>
+        {/* 1. Typing Lab (desktop only) */}
+        {!isMobile && (
         <button
           type="button"
           className="practice-card"
@@ -472,6 +487,7 @@ export function PracticeHubView({
             </div>
           </div>
         </button>
+        )}
 
         {/* 2. Zetamac */}
         <button
@@ -565,7 +581,8 @@ export function PracticeHubView({
           </div>
         </button>
 
-        {/* 4. Whiteboard Lab */}
+        {/* 4. Whiteboard Lab (desktop only) */}
+        {!isMobile && (
         <button
           type="button"
           className="practice-card"
@@ -598,7 +615,14 @@ export function PracticeHubView({
             </div>
           </div>
         </button>
+        )}
       </div>
+
+      {isMobile && (
+        <p className="practice-hub__desktop-note">
+          Desktop only: Typing, Whiteboard, Technical Drawing &amp; Physics
+        </p>
+      )}
     </section>
   )
 }

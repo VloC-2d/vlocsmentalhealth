@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DesktopOnlyCard, useIsMobile } from '../components/ModalPortal'
 import { SmoothCollapse, useTabGlide } from '../components/MotionPrimitives'
 import { fetchLessonDetail } from '../lib/api'
 import { todayISO, uid } from '../lib/dates'
@@ -360,17 +361,26 @@ const STUDY_TABS: ReadonlyArray<{ id: StudyView; label: string }> = [
   { id: 'independent', label: 'Independent' },
 ]
 
+const MOBILE_STUDY_TABS: ReadonlyArray<{ id: StudyView; label: string }> = [
+  { id: 'notes', label: 'Notes' },
+  { id: 'class', label: 'Class' },
+  { id: 'ioai', label: 'IOAI' },
+]
+
 function StudyHeader({
   activeView,
   subtitle,
+  isMobile = false,
   onSelectView,
 }: {
   activeView: StudyView
   subtitle: string
+  isMobile?: boolean
   onSelectView: (next: StudyView) => void
 }) {
   const tabsRef = useRef<HTMLElement>(null)
-  const tabGlide = useTabGlide(tabsRef, activeView)
+  const visibleTabs = isMobile ? MOBILE_STUDY_TABS : STUDY_TABS
+  const tabGlide = useTabGlide(tabsRef, `${isMobile ? 'm' : 'd'}:${activeView}`)
 
   return (
     <header className="study-hub__header">
@@ -386,7 +396,7 @@ function StudyHeader({
         role="tablist"
         aria-label="Study sections"
       >
-        {STUDY_TABS.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -823,6 +833,7 @@ function ClassSubjectDetail({
   onOpenWhiteboard?: () => void
   initialSubTab?: 'lab' | 'pau' | 'notes'
 }) {
+  const isMobile = useIsMobile()
   const subjectKey = resolvePauSubjectKey(subject.name)
   const academicSlug = subjectKey ? pauSubjectToAcademicSlug(subjectKey) : ''
   const showLabTab = Boolean(subjectKey && hasLabTab(subjectKey))
@@ -838,7 +849,7 @@ function ClassSubjectDetail({
   } | null>(null)
   const presetNonceRef = useRef(0)
   const subTabsRef = useRef<HTMLDivElement>(null)
-  const subTabGlide = useTabGlide(subTabsRef, `${subject.name}:${showLabTab}:${subTab}`)
+  const subTabGlide = useTabGlide(subTabsRef, `${subject.name}:${showLabTab && !isMobile}:${subTab}`)
 
   useEffect(() => {
     setSubTab(initialSubTab === 'lab' && !showLabTab ? 'pau' : initialSubTab)
@@ -900,7 +911,7 @@ function ClassSubjectDetail({
         role="tablist"
         aria-label={`${subject.name} workspace tabs`}
       >
-        {showLabTab && (
+        {showLabTab && !isMobile && (
           <button
             type="button"
             role="tab"
@@ -942,14 +953,21 @@ function ClassSubjectDetail({
         />
       </div>
 
-      {subTab === 'lab' && showLabTab && subjectKey === 'physics' && (
+      {subTab === 'lab' && showLabTab && isMobile && (
+        <DesktopOnlyCard
+          title={subjectKey === 'drawing' ? 'Dihedral Studio (Lab 3D)' : 'Physics Lab'}
+          onBack={() => setSubTab('pau')}
+        />
+      )}
+
+      {subTab === 'lab' && showLabTab && !isMobile && subjectKey === 'physics' && (
         <PhysicsLabView
           presetRequest={labPresetRequest}
           onClearPresetBanner={() => setLabPresetRequest(null)}
         />
       )}
 
-      {subTab === 'lab' && showLabTab && subjectKey === 'drawing' && (
+      {subTab === 'lab' && showLabTab && !isMobile && subjectKey === 'drawing' && (
         <DihedralLabView
           presetRequest={labPresetRequest}
           onClearPresetBanner={() => setLabPresetRequest(null)}
@@ -965,7 +983,7 @@ function ClassSubjectDetail({
             pauFile={pauFile}
             upcomingExams={upcomingExams}
             gamification={gamification}
-            onOpenInLab={showLabTab ? handleOpenInLab : undefined}
+            onOpenInLab={showLabTab && !isMobile ? handleOpenInLab : undefined}
             onStatsRouted={onStatsRouted}
           />
         ) : subjectKey ? (
@@ -1157,7 +1175,12 @@ export function StudyHubViews({
   onUpdateElectronicsCourse,
   resetNonce,
 }: StudyHubViewsProps) {
-  const [view, setView] = useState<StudyView>(() => (initialLessonId ? 'ioai' : initialView))
+  const isMobile = useIsMobile()
+  const [view, setView] = useState<StudyView>(() => {
+    if (initialLessonId) return 'ioai'
+    if (initialView && initialView !== 'root') return initialView
+    return isMobile ? 'notes' : 'root'
+  })
   const [openLessonId, setOpenLessonId] = useState<string | null>(initialLessonId)
   const [ioaiViewMode, setIoaiViewMode] = useState<IoaiViewMode>('order')
   const [selectedTrack, setSelectedTrack] = useState<'ALL' | TrackId>('ALL')
@@ -1193,13 +1216,19 @@ export function StudyHubViews({
       setView('ioai')
       setOpenLessonId(initialLessonId)
     } else if (initialView && initialView !== 'root') {
-      setView(initialView)
+      setView(isMobile && initialView === 'independent' ? 'notes' : initialView)
       setOpenLessonId(null)
     } else {
-      setView('root')
+      setView(isMobile ? 'notes' : 'root')
       setOpenLessonId(null)
     }
-  }, [initialLessonId, initialView])
+  }, [initialLessonId, initialView, isMobile])
+
+  useEffect(() => {
+    if (isMobile && !openLessonId && !initialLessonId && (view === 'root' || view === 'independent')) {
+      setView('notes')
+    }
+  }, [isMobile, openLessonId, initialLessonId, view])
 
   useEffect(() => {
     if (resetNonce === prevResetNonceRef.current) return
@@ -1209,11 +1238,11 @@ export function StudyHubViews({
       onLessonChange?.(null)
       setSelectedClassSubject(null)
       setSelectedIndependentSpace(null)
-      setView('root')
+      setView(isMobile ? 'notes' : 'root')
       setNotesResetNonce((n) => n + 1)
       setOlympiadsResetNonce((n) => n + 1)
     }
-  }, [resetNonce, onLessonChange])
+  }, [resetNonce, onLessonChange, isMobile])
 
   useEffect(() => {
     if (errorFormOpen) {
@@ -1529,6 +1558,7 @@ export function StudyHubViews({
         <StudyHeader
           activeView="ioai"
           subtitle={studyHeaderSubtitle}
+          isMobile={isMobile}
           onSelectView={handleSelectStudyTab}
         />
         <OlympiadsView
@@ -1557,6 +1587,7 @@ export function StudyHubViews({
         <StudyHeader
           activeView="notes"
           subtitle={studyHeaderSubtitle}
+          isMobile={isMobile}
           onSelectView={handleSelectStudyTab}
         />
         <StudyNotesView
@@ -1580,6 +1611,7 @@ export function StudyHubViews({
         <StudyHeader
           activeView="ioai"
           subtitle={studyHeaderSubtitle}
+          isMobile={isMobile}
           onSelectView={handleSelectStudyTab}
         />
 
@@ -1998,6 +2030,7 @@ export function StudyHubViews({
           <StudyHeader
             activeView="class"
             subtitle={studyHeaderSubtitle}
+            isMobile={isMobile}
             onSelectView={handleSelectStudyTab}
           />
           <div className="dlab-study-drill">
@@ -2056,6 +2089,7 @@ export function StudyHubViews({
         <StudyHeader
           activeView="class"
           subtitle={studyHeaderSubtitle}
+          isMobile={isMobile}
           onSelectView={handleSelectStudyTab}
         />
 
@@ -2137,7 +2171,7 @@ export function StudyHubViews({
                 </button>
 
                 <div className="study-class-card__chips">
-                  {hasLab && (
+                  {hasLab && !isMobile && (
                     <button
                       type="button"
                       className="study-jump-chip"
@@ -2188,6 +2222,7 @@ export function StudyHubViews({
         <StudyHeader
           activeView="independent"
           subtitle={studyHeaderSubtitle}
+          isMobile={isMobile}
           onSelectView={(nextView) => {
             setSelectedIndependentSpace(null)
             handleSelectStudyTab(nextView)
@@ -2218,6 +2253,7 @@ export function StudyHubViews({
       <StudyHeader
         activeView="root"
         subtitle={studyHeaderSubtitle}
+        isMobile={isMobile}
         onSelectView={handleSelectStudyTab}
       />
 
