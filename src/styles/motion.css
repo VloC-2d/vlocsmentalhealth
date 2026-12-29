@@ -27,8 +27,8 @@
   }
   to {
     opacity: 1;
-    filter: blur(0);
-    transform: scale(1);
+    filter: none;
+    transform: none;
   }
 }
 
@@ -36,7 +36,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  animation: dosThemeIconSwap 150ms ease-out both;
+  animation: dosThemeIconSwap 150ms ease-out backwards;
 }
 
 /* Asymmetric Modal & Popover Enter / Exit */
@@ -47,7 +47,7 @@
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
 
@@ -78,12 +78,12 @@
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
 
 .dos-modal-enter {
-  animation: dosModalEnter var(--motion-enter) both;
+  animation: dosModalEnter var(--motion-enter) backwards;
 }
 
 .dos-modal-exit {
@@ -91,11 +91,11 @@
 }
 
 .dos-backdrop-enter {
-  animation: dosBackdropEnter 180ms ease-out both;
+  animation: dosBackdropEnter 180ms ease-out backwards;
 }
 
 .dos-popover-enter {
-  animation: dosPopoverEnter var(--motion-enter) both;
+  animation: dosPopoverEnter var(--motion-enter) backwards;
 }
 
 /* View Entrance (top-level section & Study tab switches) */
@@ -106,12 +106,12 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .dos-view-enter {
-  animation: dosViewEnter var(--motion-enter) both;
+  animation: dosViewEnter var(--motion-enter) backwards;
 }
 
 /* Press Feedback */
@@ -185,12 +185,12 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
 .dos-stagger-grid > * {
-  animation: dosCardRise var(--motion-enter) both;
+  animation: dosCardRise var(--motion-enter) backwards;
 }
 
 .dos-stagger-grid > *:nth-child(1) {

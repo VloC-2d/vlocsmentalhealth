@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 let activePortalCount = 0
 let previousBodyOverflow = ''
+let previousHtmlOverflow = ''
 
 export function ModalPortal({
   open = true,
@@ -16,7 +17,9 @@ export function ModalPortal({
 
     if (activePortalCount === 0) {
       previousBodyOverflow = document.body.style.overflow
+      previousHtmlOverflow = document.documentElement.style.overflow
       document.body.style.overflow = 'hidden'
+      document.documentElement.style.overflow = 'hidden'
     }
     activePortalCount += 1
 
@@ -24,7 +27,9 @@ export function ModalPortal({
       activePortalCount = Math.max(0, activePortalCount - 1)
       if (activePortalCount === 0) {
         document.body.style.overflow = previousBodyOverflow
+        document.documentElement.style.overflow = previousHtmlOverflow
         previousBodyOverflow = ''
+        previousHtmlOverflow = ''
       }
     }
   }, [open])
