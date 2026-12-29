@@ -72,6 +72,7 @@ export interface PlanningViewProps {
   vacations?: VacationPeriod[]
   onAddVacation?: (draft: Omit<VacationPeriod, 'id'>) => void
   onDeleteVacation?: (id: string) => void
+  resetNonce?: number
 }
 
 const CAL_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -231,6 +232,7 @@ type ModalTaskType = 'personal' | 'class' | 'exam'
 interface ModalState {
   tab: ModalTab
   defaultDate: string
+  defaultTime?: string
   editingTask?: Task
   editingEvent?: CalendarEvent
 }
@@ -267,6 +269,7 @@ export function PlanningView({
   vacations = [],
   onAddVacation,
   onDeleteVacation,
+  resetNonce,
 }: PlanningViewProps) {
   const [viewMode, setViewMode] = useState<PlanningViewMode>('week')
   const [taskFilter, setTaskFilter] = useState<PlanningTaskFilter>('today')
@@ -290,6 +293,18 @@ export function PlanningView({
   })
   const [modal, setModal] = useState<ModalState | null>(null)
   const [vacationsModalOpen, setVacationsModalOpen] = useState(false)
+  const prevResetNonceRef = useRef(resetNonce)
+
+  useEffect(() => {
+    if (resetNonce === prevResetNonceRef.current) return
+    prevResetNonceRef.current = resetNonce
+    if (resetNonce && resetNonce > 0) {
+      setModal(null)
+      setVacationsModalOpen(false)
+      const d = fromISODate(today)
+      setCalCursor({ year: d.getFullYear(), month: d.getMonth() })
+    }
+  }, [resetNonce, today])
 
   const sortedVacations = useMemo(
     () =>
@@ -410,6 +425,11 @@ export function PlanningView({
 
   const openNewModal = (tab: ModalTab = 'task', defaultDate: string = today): void => {
     setModal({ tab, defaultDate })
+  }
+
+  const openNewTaskModal = (isoDate: string, defaultTime?: string): void => {
+    onSelectDay(isoDate)
+    setModal({ tab: 'task', defaultDate: isoDate, defaultTime })
   }
 
   const openEditTaskModal = (task: Task): void => {
@@ -949,6 +969,7 @@ export function PlanningView({
                 subjectsBySlug={subjectsBySlug}
                 selectedDay={selectedDay}
                 onSelectDay={onSelectDay}
+                onQuickCreateTask={openNewTaskModal}
                 onGradeExam={onGradeExam}
                 onAddTask={onAddTask}
                 onUpdateTask={onUpdateTask}
@@ -1014,6 +1035,7 @@ export function PlanningView({
                       key={cell.iso}
                       type="button"
                       onClick={() => onSelectDay(cell.iso)}
+                      onDoubleClick={() => openNewTaskModal(cell.iso)}
                       title={cellVacation ? `Vacation · ${cellVacation.name}` : undefined}
                       className={`pl-month-cell${cell.inMonth ? '' : ' is-out'}${
                         cellVacation ? ' is-vacation' : ''
@@ -1493,7 +1515,7 @@ function PlanningModal({
   )
   const [endDate, setEndDate] = useState(state.editingEvent?.endDate ?? '')
   const [time, setTime] = useState(
-    state.editingTask?.time ?? state.editingEvent?.time ?? '',
+    state.editingTask?.time ?? state.editingEvent?.time ?? state.defaultTime ?? '',
   )
   const [endTime, setEndTime] = useState(state.editingTask?.endTime ?? '')
   const [taskType, setTaskType] = useState<ModalTaskType>(

@@ -67,6 +67,7 @@ export function WeeklyTimeline({
   subjectsBySlug,
   selectedDay,
   onSelectDay,
+  onQuickCreateTask,
   onGradeExam,
   onAddTask,
   onUpdateTask,
@@ -80,6 +81,7 @@ export function WeeklyTimeline({
   subjectsBySlug?: Map<string, AcademicSubject>
   selectedDay?: string
   onSelectDay?: (iso: string) => void
+  onQuickCreateTask?: (date: string, time?: string) => void
   onGradeExam?: (ev: CalendarEvent) => void
   onAddTask: (draft: TaskDraft) => void
   onUpdateTask: (id: string, patch: Partial<Omit<Task, 'id'>>) => void
@@ -270,6 +272,7 @@ export function WeeklyTimeline({
               key={iso}
               type="button"
               onClick={() => onSelectDay?.(iso)}
+              onDoubleClick={() => onQuickCreateTask?.(iso)}
               className={`dlab-week__daycell${iso === today ? ' is-today' : ''}${
                 isSelected ? ' is-selected' : ''
               }`}
@@ -378,7 +381,13 @@ export function WeeklyTimeline({
           <div className="dlab-week__allday-grid">
             <div className="dlab-week__allday-gutter">ALL-DAY</div>
             {dayIsos.map((iso) => (
-              <div key={iso} className="dlab-week__allday-cell">
+              <div
+                key={iso}
+                className="dlab-week__allday-cell"
+                onDoubleClick={(e) => {
+                  if (e.target === e.currentTarget) onQuickCreateTask?.(iso)
+                }}
+              >
                 {untimedByDay(iso).map((t) => (
                   <span
                     key={t.id}
@@ -445,7 +454,15 @@ export function WeeklyTimeline({
                     style={{ height: ROW_H }}
                     onClick={() => {
                       if (performance.now() - lastDragEndRef.current < 300) return
-                      beginQuick(iso, h)
+                      if (onQuickCreateTask) {
+                        onSelectDay?.(iso)
+                      } else {
+                        beginQuick(iso, h)
+                      }
+                    }}
+                    onDoubleClick={() => {
+                      if (performance.now() - lastDragEndRef.current < 300) return
+                      onQuickCreateTask?.(iso, time)
                     }}
                     aria-label={`Add task on ${iso} at ${time}`}
                   />

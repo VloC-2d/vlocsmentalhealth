@@ -85,6 +85,7 @@ interface StudyHubViewsProps {
   classSubjectsList?: string[]
   electronicsCourseFile?: ElectronicsCourseFile
   onUpdateElectronicsCourse?: (updater: (prev: ElectronicsCourseFile) => ElectronicsCourseFile) => void
+  resetNonce?: number
 }
 
 interface IoaiPhaseDef {
@@ -1154,6 +1155,7 @@ export function StudyHubViews({
   classSubjectsList,
   electronicsCourseFile,
   onUpdateElectronicsCourse,
+  resetNonce,
 }: StudyHubViewsProps) {
   const [view, setView] = useState<StudyView>(() => (initialLessonId ? 'ioai' : initialView))
   const [openLessonId, setOpenLessonId] = useState<string | null>(initialLessonId)
@@ -1164,6 +1166,9 @@ export function StudyHubViews({
   const [selectedClassSubTab, setSelectedClassSubTab] = useState<'lab' | 'pau' | 'notes'>('pau')
   const [selectedIndependentSpace, setSelectedIndependentSpace] =
     useState<IndependentSpaceId | null>(null)
+  const [notesResetNonce, setNotesResetNonce] = useState(0)
+  const [olympiadsResetNonce, setOlympiadsResetNonce] = useState(0)
+  const prevResetNonceRef = useRef<number | undefined>(resetNonce)
 
   // Per-subject notes (dual local file / cloud document).
   const subjectNotesFile = useDiskFile<SubjectNotesFile>('subject-notes', 'json', { notes: {} })
@@ -1195,6 +1200,20 @@ export function StudyHubViews({
       setOpenLessonId(null)
     }
   }, [initialLessonId, initialView])
+
+  useEffect(() => {
+    if (resetNonce === prevResetNonceRef.current) return
+    prevResetNonceRef.current = resetNonce
+    if (resetNonce && resetNonce > 0) {
+      setOpenLessonId(null)
+      onLessonChange?.(null)
+      setSelectedClassSubject(null)
+      setSelectedIndependentSpace(null)
+      setView('root')
+      setNotesResetNonce((n) => n + 1)
+      setOlympiadsResetNonce((n) => n + 1)
+    }
+  }, [resetNonce, onLessonChange])
 
   useEffect(() => {
     if (errorFormOpen) {
@@ -1478,11 +1497,15 @@ export function StudyHubViews({
   }
 
   const handleSelectStudyTab = (next: StudyView): void => {
-    if (next !== 'class') {
-      setSelectedClassSubject(null)
+    setOpenLessonId(null)
+    onLessonChange?.(null)
+    setSelectedClassSubject(null)
+    setSelectedIndependentSpace(null)
+    if (next === 'notes') {
+      setNotesResetNonce((n) => n + 1)
     }
-    if (next !== 'independent') {
-      setSelectedIndependentSpace(null)
+    if (next === 'ioai') {
+      setOlympiadsResetNonce((n) => n + 1)
     }
     setView(next)
   }
@@ -1518,6 +1541,7 @@ export function StudyHubViews({
           onUpdateProgress={onUpdateProgress}
           customOlympiadsFile={customOlympiadsFile}
           onUpdateCustomOlympiads={onUpdateCustomOlympiads}
+          resetNonce={olympiadsResetNonce}
         />
       </section>
     )
@@ -1539,6 +1563,7 @@ export function StudyHubViews({
           notesFile={activeNotes}
           onUpdateNotes={handleNotesUpdate}
           subjects={resolvedClassSubjectsList}
+          resetNonce={notesResetNonce}
         />
       </section>
     )

@@ -25,6 +25,7 @@ export interface OlympiadsViewProps {
   onUpdateCustomOlympiads: (
     updater: (prev: CustomOlympiadsFile) => CustomOlympiadsFile,
   ) => void
+  resetNonce?: number
 }
 
 type IoaiSubView = 'route' | 'track' | 'review' | 'errors'
@@ -228,8 +229,10 @@ export function OlympiadsView({
   onUpdateProgress,
   customOlympiadsFile,
   onUpdateCustomOlympiads,
+  resetNonce,
 }: OlympiadsViewProps) {
   const today = todayISO()
+  const prevResetNonceRef = useRef<number | undefined>(resetNonce)
 
   // Active olympiad selector: 'ioai' or a custom olympiad id
   const [activeOlympiadId, setActiveOlympiadId] = useState<string>('ioai')
@@ -295,6 +298,18 @@ export function OlympiadsView({
         : customOlympiads.find((o) => o.id === activeOlympiadId) ?? null,
     [activeOlympiadId, customOlympiads],
   )
+
+  useEffect(() => {
+    if (resetNonce === prevResetNonceRef.current) return
+    prevResetNonceRef.current = resetNonce
+    if (resetNonce && resetNonce > 0) {
+      setExpandedLessonId(null)
+      setSearchOpen(false)
+      setSearchQuery('')
+      setIoaiTab('route')
+      setCustomTab('route')
+    }
+  }, [resetNonce])
 
   useEffect(() => {
     if (activeOlympiadId !== 'ioai' && !activeCustom) {

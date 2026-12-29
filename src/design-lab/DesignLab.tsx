@@ -327,6 +327,8 @@ function DesignLabInner({
   const [studyInSubview, setStudyInSubview] = useState<boolean>(
     Boolean(initialLessonId) || initialStudyView !== 'root',
   )
+  const [studyResetNonce, setStudyResetNonce] = useState(0)
+  const [planningResetNonce, setPlanningResetNonce] = useState(0)
   const [statsTab, setStatsTab] = useState<StatsTab>(
     initialStatsView === 'physical' ||
       initialStatsView === 'gym' ||
@@ -471,8 +473,20 @@ function DesignLabInner({
   }, [initialStatsView])
 
   const openSection = (next: SectionId, targetPracticeTool: PracticeToolId = 'hub'): void => {
+    if (next === 'home' && section === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
     if (next === 'personal') setPersonalView('root')
-    if (next === 'study') setActiveReaderLessonId(null)
+    if (next === 'study') {
+      setActiveReaderLessonId(null)
+      setStudyInitialView('root')
+      setStudyInSubview(false)
+      setStudyResetNonce((n) => n + 1)
+    }
+    if (next === 'planning') {
+      setSelectedDay(todayISO())
+      setPlanningResetNonce((n) => n + 1)
+    }
     if (next === 'practice') setPracticeTab(targetPracticeTool)
     if (next === 'stats') {
       setStatsTab('hub')
@@ -1901,6 +1915,7 @@ function DesignLabInner({
           classSubjectsList={scheduleSubjectOptions}
           electronicsCourseFile={electronicsCourseFile.data}
           onUpdateElectronicsCourse={electronicsCourseFile.update}
+          resetNonce={studyResetNonce}
         />
       )
     }
@@ -1939,6 +1954,7 @@ function DesignLabInner({
           vacations={calendarFile.data.vacations ?? []}
           onAddVacation={handleAddVacation}
           onDeleteVacation={handleDeleteVacation}
+          resetNonce={planningResetNonce}
         />
       )
     }

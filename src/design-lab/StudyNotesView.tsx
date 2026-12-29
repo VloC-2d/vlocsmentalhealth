@@ -16,6 +16,7 @@ export interface StudyNotesViewProps {
   onUpdateNotes: (updater: (prev: StudyNotesFile) => StudyNotesFile) => void
   subjects: string[]
   initialNoteId?: string | null
+  resetNonce?: number
 }
 
 export interface SubjectClassNotesPanelProps {
@@ -696,9 +697,11 @@ export function StudyNotesView({
   onUpdateNotes,
   subjects,
   initialNoteId = null,
+  resetNonce,
 }: StudyNotesViewProps) {
   const [lifecycle, setLifecycle] = useState<StudyNoteStatus>('pending')
   const [activeNoteId, setActiveNoteId] = useState<string | null>(initialNoteId)
+  const prevResetNonceRef = useRef<number | undefined>(resetNonce)
   const [pendingScope, setPendingScope] = useState<PendingScope>('all')
   const [completedView, setCompletedView] = useState<CompletedViewMode>('table')
   const [outputFilter, setOutputFilter] = useState<StudyNoteOutputType | 'all'>('all')
@@ -713,6 +716,15 @@ export function StudyNotesView({
   const [resUrl, setResUrl] = useState('')
   const [resSubject, setResSubject] = useState('')
   const [resStatus, setResStatus] = useState<'pending' | 'completed'>('completed')
+
+  useEffect(() => {
+    if (resetNonce === prevResetNonceRef.current) return
+    prevResetNonceRef.current = resetNonce
+    if (resetNonce && resetNonce > 0) {
+      setActiveNoteId(null)
+      setModalKind(null)
+    }
+  }, [resetNonce])
 
   useEffect(() => {
     if (initialNoteId) {
