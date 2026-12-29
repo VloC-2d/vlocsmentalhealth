@@ -18,6 +18,7 @@ import type {
   CalendarFile,
   CurriculumLessonRow,
   CurriculumResponse,
+  CustomOlympiadsFile,
   EventKind,
   FinancesFile,
   HabitsFile,
@@ -25,6 +26,8 @@ import type {
   Priority,
   ProjectsFile,
   ScheduleFile,
+  StudyNote,
+  StudyNotesFile,
   Task,
   TaskDraft,
   TasksFile,
@@ -69,6 +72,7 @@ import { useGamification } from '../gamification/useGamification'
 import { SystemHub, type StatsTab } from '../gamification/SystemHub'
 import type { StatsSubView } from '../routes'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
+import type { ElectronicsCourseFile } from './electronics/types'
 import { TypingPractice } from './typing/TypingPractice'
 import { ZetamacPractice } from './ZetamacPractice'
 import { TimedPracticeView } from './TimedPracticeView'
@@ -104,6 +108,16 @@ const EMPTY_WHITEBOARD: WhiteboardFile = {
       updatedAt: new Date().toISOString(),
     },
   ],
+}
+const EMPTY_ELECTRONICS_COURSE: ElectronicsCourseFile = {
+  completedLessonIds: [],
+  completedBenchIds: [],
+  streak: { count: 0, lastDate: null },
+  ownedItemIds: [],
+  customBoxItems: [],
+  journalEntries: [],
+  importedUnits: [],
+  safetyCheckedByBench: {},
 }
 const EMPTY_TYPING: TypingProgressFile = {
   keyStats: {},
@@ -308,6 +322,7 @@ function DesignLabInner({
   const [section, setSection] = useState<SectionId>(initialSection)
   const [practiceTab, setPracticeTab] = useState<PracticeToolId>('hub')
   const [personalView, setPersonalView] = useState<PersonalView>('root')
+  const [studyInitialView, setStudyInitialView] = useState<StudyView>(initialStudyView)
   const [activeReaderLessonId, setActiveReaderLessonId] = useState<string | null>(initialLessonId)
   const [studyInSubview, setStudyInSubview] = useState<boolean>(
     Boolean(initialLessonId) || initialStudyView !== 'root',
@@ -358,6 +373,15 @@ function DesignLabInner({
   const projectsFile = useDiskFile<ProjectsFile>('projects', 'json', EMPTY_PROJECTS)
   const whiteboardFile = useDiskFile<WhiteboardFile>('whiteboard', 'json', EMPTY_WHITEBOARD)
   const typingFile = useDiskFile<TypingProgressFile>('typing', 'json', EMPTY_TYPING)
+  const studyNotesFile = useDiskFile<StudyNotesFile>('study-notes', 'json', { notes: [] })
+  const customOlympiadsFile = useDiskFile<CustomOlympiadsFile>('custom-olympiads', 'json', {
+    olympiads: [],
+  })
+  const electronicsCourseFile = useDiskFile<ElectronicsCourseFile>(
+    'electronics-course',
+    'json',
+    EMPTY_ELECTRONICS_COURSE,
+  )
   const [sessionTypingUpdates, setSessionTypingUpdates] = useState<TypingSessionRecord[]>([])
   const liveTypingProgress = useMemo<TypingProgressFile>(() => {
     if (sessionTypingUpdates.length === 0) return typingFile.data
@@ -954,6 +978,36 @@ function DesignLabInner({
     () => new Map(gamification.state.subjects.map((sub) => [sub.slug, sub])),
     [gamification.state.subjects],
   )
+
+  const handleOpenStudyNotes = (): void => {
+    setActiveReaderLessonId(null)
+    setStudyInitialView('notes')
+    setStudyInSubview(true)
+    setSection('study')
+  }
+
+  const handleCreateFastStudyNote = (title: string, body: string): void => {
+    const stamp = new Date().toISOString()
+    const newNote: StudyNote = {
+      id: `sn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      title: title.trim() || 'Quick Note',
+      status: 'pending',
+      outputType: 'content',
+      ideaType: null,
+      subject: null,
+      folder: null,
+      resourceUrl: null,
+      markdown: body.trim(),
+      sketchStrokes: [],
+      createdAt: stamp,
+      updatedAt: stamp,
+    }
+    studyNotesFile.update((prev) => ({
+      ...prev,
+      notes: [newNote, ...prev.notes],
+    }))
+    showSyncToast('Saved to Study → Notes (Pending)', 'Open Notes →', handleOpenStudyNotes)
+  }
 
   // Mutations backed by useDiskFile
   const handleAddTask = (draft: TaskDraft): void => {
@@ -1828,7 +1882,7 @@ function DesignLabInner({
           calendarEvents={calendarFile.data.events}
           progress={learningProgress.data}
           onUpdateProgress={learningProgress.update}
-          initialView={initialLessonId ? 'ioai' : initialStudyView}
+          initialView={initialLessonId ? 'ioai' : studyInitialView}
           initialLessonId={activeReaderLessonId}
           onLessonChange={handleLessonChange}
           onStudyDepthChange={setStudyInSubview}
@@ -1840,6 +1894,13 @@ function DesignLabInner({
           onOpenWhiteboard={() => {
             openSection('practice', 'whiteboard')
           }}
+          studyNotesFile={studyNotesFile.data}
+          onUpdateStudyNotes={studyNotesFile.update}
+          customOlympiadsFile={customOlympiadsFile.data}
+          onUpdateCustomOlympiads={customOlympiadsFile.update}
+          classSubjectsList={scheduleSubjectOptions}
+          electronicsCourseFile={electronicsCourseFile.data}
+          onUpdateElectronicsCourse={electronicsCourseFile.update}
         />
       )
     }
@@ -2062,17 +2123,22 @@ function DesignLabInner({
             <div className="dlab-personal-layout">
               <article className="dlab-surface-card dlab-personal-notes">
                 <div className="dlab-surface-card__head">
-                  <h2 className="dlab-surface-card__title">Quick Notes</h2>
+                  <h2 className="dlab-surface-card__title">Study Notes</h2>
                   <span className="dlab-mono-label">
-                    {quickNotes.data.trim() ? `${quickNotes.data.length} chars` : 'Synced to disk'}
+                    {studyNotesFile.data.notes.length} notes
                   </span>
                 </div>
-                <textarea
-                  className="dlab-notes-area dlab-notes-area--tall"
-                  placeholder="Write freely — thoughts, reminders, rough fragments. Everything persists directly to quick-notes.md…"
-                  value={quickNotes.data}
-                  onChange={(e) => quickNotes.update(e.target.value)}
-                />
+                <p className="dlab-muted-line" style={{ marginBottom: 14 }}>
+                  All notes now live in Study → Notes with Pending inbox, subject sync, Markdown
+                  math, and sketches.
+                </p>
+                <button
+                  type="button"
+                  className="dlab-btn-inline"
+                  onClick={handleOpenStudyNotes}
+                >
+                  Study Notes →
+                </button>
               </article>
 
               <div className="dlab-personal-side">
@@ -2415,6 +2481,7 @@ function DesignLabInner({
               onAddFinance={handleAddFinance}
               onAddSession={handleAddSession}
               onToggleHabit={handleToggleHabit}
+              onCreateFastStudyNote={handleCreateFastStudyNote}
               showSyncToast={showSyncToast}
             />
           ) : (

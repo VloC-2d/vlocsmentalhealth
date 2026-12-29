@@ -88,6 +88,7 @@ export interface DashboardViewProps {
   onAddFinance: (label: string, amount: number, type: TransactionType, date?: string) => void
   onAddSession: (draft: Omit<WorkoutSession, 'id'>) => void
   onToggleHabit: (habitId: string, dayIdx: number) => void
+  onCreateFastStudyNote?: (title: string, body: string) => void
   showSyncToast: (message: string, actionLabel?: string, onAction?: () => void) => void
 }
 
@@ -211,6 +212,7 @@ export function DashboardView({
   onAddFinance,
   onAddSession,
   onToggleHabit,
+  onCreateFastStudyNote,
   showSyncToast,
 }: DashboardViewProps) {
   const { sessionTimer } = useGlobalTimer()
@@ -707,12 +709,21 @@ export function DashboardView({
         triggerModalShake()
         return
       }
-      const timeTag = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-      quickNotes.update((prev) =>
-        prev.trim().length > 0 ? `${prev.trimEnd()}\n[${timeTag}] ${trimmed}` : `[${timeTag}] ${trimmed}`,
-      )
-      showSyncToast('Note appended')
+      if (onCreateFastStudyNote) {
+        const lines = trimmed.split('\n')
+        const firstLine = (lines[0] ?? '').trim()
+        const cleanTitle = firstLine.slice(0, 64) || 'Quick Note'
+        const cleanBody = lines.length > 1 ? lines.slice(1).join('\n').trim() : trimmed
+        onCreateFastStudyNote(cleanTitle, cleanBody)
+      } else {
+        const timeTag = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+        quickNotes.update((prev) =>
+          prev.trim().length > 0 ? `${prev.trimEnd()}\n[${timeTag}] ${trimmed}` : `[${timeTag}] ${trimmed}`,
+        )
+        showSyncToast('Note appended')
+      }
     }
+    setNoteDraft('')
     setModalKind(null)
   }
 

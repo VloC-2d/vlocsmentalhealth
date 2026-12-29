@@ -40,7 +40,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Clean Underline Tabs (Overview | Class | IOAI | Independent) ───────────────────────── */
+/* ── Clean Underline Tabs (Overview | Class | Olympiads | Notes | Independent) ──────────── */
 
 .study-hub__tabs {
   display: flex;
@@ -170,6 +170,44 @@
 
 .study-primary-btn:hover {
   opacity: 0.92;
+}
+
+.study-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 15px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.study-secondary-btn:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.study-notes-strip__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .study-overview-grid {
@@ -1294,6 +1332,12 @@
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   box-shadow: var(--shadow-card);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.study-independent-card--clickable:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
 .study-independent-card__head {
@@ -1392,7 +1436,8 @@
     padding: 16px;
   }
 
-  .study-primary-btn {
+  .study-primary-btn,
+  .study-secondary-btn {
     width: 100%;
   }
 }

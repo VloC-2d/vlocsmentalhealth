@@ -23,6 +23,9 @@ export type FileKey =
   | 'gamification'
   | 'pau-exercises'
   | 'dihedral-scenes'
+  | 'study-notes'
+  | 'custom-olympiads'
+  | 'electronics-course'
 
 export type FileKind = 'json' | 'text'
 
