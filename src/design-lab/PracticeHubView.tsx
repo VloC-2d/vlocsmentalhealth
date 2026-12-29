@@ -12,6 +12,10 @@ import type {
   WhiteboardFile,
   WhiteboardStroke,
 } from '../types'
+import practiceTimedImg from './assets/practice-timed.jpg'
+import practiceTypingImg from './assets/practice-typing.jpg'
+import practiceWhiteboardImg from './assets/practice-whiteboard.jpg'
+import practiceZetamacImg from './assets/practice-zetamac.jpg'
 import './practice.css'
 
 export type PracticeToolId = 'hub' | 'typing' | 'zetamac' | 'timed' | 'whiteboard'
@@ -36,140 +40,39 @@ const TOOL_TABS: ReadonlyArray<{ id: Exclude<PracticeToolId, 'hub'>; label: stri
 const EMPTY_DRILLS: OlympiadDrillsFile = getInitialDocument<OlympiadDrillsFile>('olympiad-drills')
 const EMPTY_WHITEBOARD: WhiteboardFile = getInitialDocument<WhiteboardFile>('whiteboard')
 
-function TypingPreviewArtwork() {
+function TypingBadgeIcon() {
   return (
-    <div className="practice-card__art practice-art--typing" aria-hidden="true">
-      <svg
-        className="practice-art__keyboard"
-        viewBox="0 0 320 120"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <g stroke="currentColor" strokeWidth="1" opacity="0.28">
-          {/* Row 1 */}
-          {Array.from({ length: 11 }).map((_, i) => (
-            <rect key={`r1-${i}`} x={14 + i * 27} y="16" width="21" height="20" rx="4" />
-          ))}
-          {/* Row 2 */}
-          {Array.from({ length: 10 }).map((_, i) => (
-            <rect key={`r2-${i}`} x={26 + i * 27} y="42" width="21" height="20" rx="4" />
-          ))}
-          {/* Row 3 */}
-          {Array.from({ length: 9 }).map((_, i) => (
-            <rect key={`r3-${i}`} x={39 + i * 27} y="68" width="21" height="20" rx="4" />
-          ))}
-          {/* Spacebar row */}
-          <rect x="30" y="94" width="38" height="16" rx="4" />
-          <rect x="76" y="94" width="168" height="16" rx="4" />
-          <rect x="252" y="94" width="38" height="16" rx="4" />
-        </g>
-      </svg>
-
-      <div className="practice-art__typing-line">
-        <span className="practice-art__typing-typed">the quick </span>
-        <span className="practice-art__caret" />
-        <span className="practice-art__typing-rest">signal…</span>
-      </div>
-    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+    </svg>
   )
 }
 
-function ZetamacPreviewArtwork() {
+function ZetamacBadgeIcon() {
   return (
-    <div className="practice-card__art practice-art--zetamac" aria-hidden="true">
-      <div className="practice-art__timer-bar">
-        <div className="practice-art__timer-fill" />
-      </div>
-
-      <span className="practice-art__math-glyph is-a">+</span>
-      <span className="practice-art__math-glyph is-b">−</span>
-      <span className="practice-art__math-glyph is-c">×</span>
-      <span className="practice-art__math-glyph is-d">÷</span>
-
-      <div className="practice-art__zetamac-center">
-        <span className="practice-art__equation">18 × 7</span>
-        <span className="practice-art__answer-box">
-          <span className="practice-art__answer-ghost">126</span>
-          <span className="practice-art__answer-caret" />
-        </span>
-      </div>
-    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z" />
+    </svg>
   )
 }
 
-function TimedPreviewArtwork() {
-  const cx = 80
-  const cy = 80
-  const radius = 58
-  const circumference = 2 * Math.PI * radius
-  const progress = 0.68
-  const dashOffset = circumference * (1 - progress)
-
-  const ticks = Array.from({ length: 24 }, (_, idx) => {
-    const angle = (idx / 24) * Math.PI * 2 - Math.PI / 2
-    const isMajor = idx % 6 === 0
-    const inner = isMajor ? radius - 11 : radius - 7
-    const outer = radius - 2
-    return {
-      idx,
-      isMajor,
-      x1: cx + Math.cos(angle) * inner,
-      y1: cy + Math.sin(angle) * inner,
-      x2: cx + Math.cos(angle) * outer,
-      y2: cy + Math.sin(angle) * outer,
-    }
-  })
-
+function TimedBadgeIcon() {
   return (
-    <div className="practice-card__art practice-art--timed" aria-hidden="true">
-      <svg
-        className="practice-art__dial"
-        viewBox="0 0 160 160"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <circle
-          cx={cx}
-          cy={cy}
-          r={radius}
-          stroke="currentColor"
-          strokeWidth="2.5"
-          opacity="0.14"
-        />
-        {ticks.map((tick) => (
-          <line
-            key={tick.idx}
-            x1={tick.x1}
-            y1={tick.y1}
-            x2={tick.x2}
-            y2={tick.y2}
-            stroke="currentColor"
-            strokeWidth={tick.isMajor ? 1.8 : 1}
-            strokeLinecap="round"
-            opacity={tick.isMajor ? 0.42 : 0.18}
-          />
-        ))}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={radius}
-          className="practice-art__dial-arc"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          transform={`rotate(-90 ${cx} ${cy})`}
-        />
-        <text
-          x={cx}
-          y={cy + 5}
-          textAnchor="middle"
-          className="practice-art__dial-text"
-        >
-          25:00
-        </text>
-      </svg>
-    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2.5 2.5" />
+      <path d="M9 2h6" />
+    </svg>
+  )
+}
+
+function WhiteboardBadgeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
   )
 }
 
@@ -348,9 +251,9 @@ function WhiteboardPreviewArtwork({ activeBoard }: { activeBoard: WhiteboardBoar
     return buildNormalizedBoardView(activeBoard.strokes)
   }, [activeBoard])
 
-  return (
-    <div className="practice-card__art practice-art--whiteboard" aria-hidden="true">
-      {normalized ? (
+  if (normalized) {
+    return (
+      <div className="practice-card__art practice-art--whiteboard" aria-hidden="true">
         <svg
           className="practice-art__wb-svg"
           viewBox={`0 0 ${normalized.viewBoxW} ${normalized.viewBoxH}`}
@@ -366,58 +269,18 @@ function WhiteboardPreviewArtwork({ activeBoard }: { activeBoard: WhiteboardBoar
             />
           ))}
         </svg>
-      ) : (
-        <svg
-          className="practice-art__wb-svg"
-          viewBox="0 0 320 160"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {/* Minimalist geometric sample sketch */}
-          <line x1="72" y1="126" x2="256" y2="126" stroke="currentColor" strokeWidth="1.2" opacity="0.28" />
-          <line x1="94" y1="140" x2="94" y2="28" stroke="currentColor" strokeWidth="1.2" opacity="0.28" />
-          <line
-            x1="94"
-            y1="126"
-            x2="210"
-            y2="54"
-            className="practice-art__wb-accent"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <polygon points="216,50 203,51 209,61" className="practice-art__wb-accent-fill" />
-          <line
-            x1="212"
-            y1="52"
-            x2="212"
-            y2="126"
-            stroke="currentColor"
-            strokeWidth="1"
-            strokeDasharray="3 4"
-            opacity="0.26"
-          />
-          <line
-            x1="94"
-            y1="52"
-            x2="212"
-            y2="52"
-            stroke="currentColor"
-            strokeWidth="1"
-            strokeDasharray="3 4"
-            opacity="0.26"
-          />
-          <circle
-            cx="154"
-            cy="88"
-            r="28"
-            stroke="currentColor"
-            strokeWidth="1.1"
-            opacity="0.16"
-          />
-          <circle cx="94" cy="126" r="2.8" className="practice-art__wb-accent-fill" />
-        </svg>
-      )}
-    </div>
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={practiceWhiteboardImg}
+      alt=""
+      className="practice-card__media"
+      loading="lazy"
+      decoding="async"
+    />
   )
 }
 
@@ -556,16 +419,26 @@ export function PracticeHubView({
           onClick={() => onSelectTool('typing')}
         >
           <div className="practice-card__stage">
-            <TypingPreviewArtwork />
+            <img
+              src={practiceTypingImg}
+              alt=""
+              className="practice-card__media"
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="practice-card__scrim" aria-hidden="true" />
             <div className="practice-card__fade" aria-hidden="true" />
+            <span className="practice-card__icon-badge" aria-hidden="true">
+              <TypingBadgeIcon />
+            </span>
+            <span className={`practice-card__status-pill${dailyCap.typingClaimed ? ' is-earned' : ''}`}>
+              {dailyCap.typingClaimed ? '✓ +5 cr' : '0 / 5 cr'}
+            </span>
           </div>
 
           <div className="practice-card__content">
             <div className="practice-card__head-row">
               <h2 className="practice-card__title">Typing Lab</h2>
-              <span className={`practice-card__credit${dailyCap.typingClaimed ? ' is-earned' : ''}`}>
-                {dailyCap.typingClaimed ? '✓ +5 cr' : 'Pending · +5 cr'}
-              </span>
             </div>
             <p className="practice-card__desc">
               Touch-typing drills scored at 96%+ accuracy.
@@ -589,16 +462,26 @@ export function PracticeHubView({
           onClick={() => onSelectTool('zetamac')}
         >
           <div className="practice-card__stage">
-            <ZetamacPreviewArtwork />
+            <img
+              src={practiceZetamacImg}
+              alt=""
+              className="practice-card__media"
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="practice-card__scrim" aria-hidden="true" />
             <div className="practice-card__fade" aria-hidden="true" />
+            <span className="practice-card__icon-badge" aria-hidden="true">
+              <ZetamacBadgeIcon />
+            </span>
+            <span className={`practice-card__status-pill${dailyCap.zetamacClaimed ? ' is-earned' : ''}`}>
+              {dailyCap.zetamacClaimed ? '✓ +5 cr' : '0 / 5 cr'}
+            </span>
           </div>
 
           <div className="practice-card__content">
             <div className="practice-card__head-row">
               <h2 className="practice-card__title">Zetamac</h2>
-              <span className={`practice-card__credit${dailyCap.zetamacClaimed ? ' is-earned' : ''}`}>
-                {dailyCap.zetamacClaimed ? '✓ +5 cr' : 'Pending · +5 cr'}
-              </span>
             </div>
             <p className="practice-card__desc">
               Rapid arithmetic sprints with instant auto-advance.
@@ -624,16 +507,26 @@ export function PracticeHubView({
           onClick={() => onSelectTool('timed')}
         >
           <div className="practice-card__stage">
-            <TimedPreviewArtwork />
+            <img
+              src={practiceTimedImg}
+              alt=""
+              className="practice-card__media"
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="practice-card__scrim" aria-hidden="true" />
             <div className="practice-card__fade" aria-hidden="true" />
+            <span className="practice-card__icon-badge" aria-hidden="true">
+              <TimedBadgeIcon />
+            </span>
+            <span className="practice-card__status-pill">
+              IOAI · Academic
+            </span>
           </div>
 
           <div className="practice-card__content">
             <div className="practice-card__head-row">
               <h2 className="practice-card__title">Timed Practice</h2>
-              <span className="practice-card__credit">
-                IOAI · Academic
-              </span>
             </div>
             <p className="practice-card__desc">
               Focused study blocks linked to upcoming exams and drills.
@@ -662,25 +555,26 @@ export function PracticeHubView({
         >
           <div className="practice-card__stage">
             <WhiteboardPreviewArtwork activeBoard={activeBoard} />
+            <div className="practice-card__scrim" aria-hidden="true" />
             <div className="practice-card__fade" aria-hidden="true" />
+            <span className="practice-card__icon-badge" aria-hidden="true">
+              <WhiteboardBadgeIcon />
+            </span>
+            <span className="practice-card__status-pill">
+              {boardSummary.strokes} {boardSummary.strokes === 1 ? 'stroke' : 'strokes'}
+            </span>
           </div>
 
           <div className="practice-card__content">
             <div className="practice-card__head-row">
               <h2 className="practice-card__title">Whiteboard Lab</h2>
-              <span className="practice-card__credit">
-                Scratchpad
-              </span>
             </div>
             <p className="practice-card__desc">
               Vector sketches, Cartesian axes, and dihedral plates.
             </p>
             <div className="practice-card__footer">
               <span className="practice-card__metric">
-                {boardSummary.count} {boardSummary.count === 1 ? 'board' : 'boards'}{' '}
-                <span className="practice-card__metric-sub">
-                  · {boardSummary.strokes} {boardSummary.strokes === 1 ? 'stroke' : 'strokes'}
-                </span>
+                {boardSummary.count} {boardSummary.count === 1 ? 'board' : 'boards'}
               </span>
               <span className="practice-card__arrow" aria-hidden="true">→</span>
             </div>

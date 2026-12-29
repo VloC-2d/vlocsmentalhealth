@@ -25,6 +25,9 @@ import { PauExercisesPanel } from './pau/PauExercisesPanel'
 import { hasLabTab, pauSubjectToAcademicSlug, resolvePauSubjectKey } from './pau/pauHelpers'
 import { DihedralLabView } from './dihedral/DihedralLabView'
 import { PhysicsLabView } from './physics-lab/PhysicsLabView'
+import studyIoaiImg from './assets/study-ioai.jpg'
+import studyClassImg from './assets/study-class.jpg'
+import studyIndependentImg from './assets/study-independent.jpg'
 import './study-hub.css'
 
 const EMPTY_PAU_EXERCISES: PauExercisesFile = { exercises: [] }
@@ -440,167 +443,34 @@ function stripBackticks(text: string): string {
   return text.replace(/`/g, '')
 }
 
-/* ── Minimalist Atmospheric SVG Artwork for Study Pillar Cards ─────────────────────────── */
+/* ── Compact UI Icons for Study Overview Pillar Badges ──────────────────────────────────── */
 
-function IoaiPillarArt() {
+function IoaiBadgeIcon() {
   return (
-    <svg
-      className="study-pillar-card__art"
-      viewBox="0 0 360 180"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <radialGradient id="ioaiGlow" cx="62%" cy="46%" r="48%">
-          <stop offset="0%" stopColor="var(--pillar-art-accent)" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="var(--pillar-art-accent)" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="360" height="180" fill="url(#ioaiGlow)" />
-      <path
-        d="M -10 132 C 55 128, 92 62, 168 78 C 232 92, 268 38, 370 46"
-        fill="none"
-        stroke="var(--pillar-art-accent)"
-        strokeWidth="1.6"
-        strokeOpacity="0.55"
-      />
-      <path
-        d="M -10 108 C 68 88, 128 124, 198 86 C 254 56, 304 90, 372 72"
-        fill="none"
-        stroke="var(--pillar-art-ink-soft)"
-        strokeWidth="1.1"
-      />
-      <g stroke="var(--pillar-art-ink-soft)" strokeWidth="1" fill="none">
-        <line x1="78" y1="48" x2="152" y2="38" />
-        <line x1="78" y1="48" x2="152" y2="82" />
-        <line x1="78" y1="108" x2="152" y2="82" />
-        <line x1="78" y1="108" x2="152" y2="128" />
-        <line x1="152" y1="38" x2="228" y2="62" />
-        <line x1="152" y1="82" x2="228" y2="62" />
-        <line x1="152" y1="82" x2="228" y2="108" />
-        <line x1="152" y1="128" x2="228" y2="108" />
-        <line x1="228" y1="62" x2="294" y2="76" />
-        <line x1="228" y1="108" x2="294" y2="76" />
-      </g>
-      <g stroke="var(--pillar-art-accent)" strokeOpacity="0.5" strokeWidth="1.2">
-        <line x1="152" y1="82" x2="228" y2="62" />
-        <line x1="228" y1="62" x2="294" y2="76" />
-      </g>
-      <g>
-        <circle cx="78" cy="48" r="4" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.45" strokeWidth="1.2" />
-        <circle cx="78" cy="108" r="4" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.45" strokeWidth="1.2" />
-        <circle cx="152" cy="38" r="3.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.4" strokeWidth="1.2" />
-        <circle cx="152" cy="82" r="5" fill="var(--pillar-art-accent)" fillOpacity="0.85" />
-        <circle cx="152" cy="82" r="10" fill="none" stroke="var(--pillar-art-accent)" strokeOpacity="0.28" strokeWidth="1" />
-        <circle cx="152" cy="128" r="3.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.4" strokeWidth="1.2" />
-        <circle cx="228" cy="62" r="4.5" fill="var(--pillar-art-accent)" fillOpacity="0.65" />
-        <circle cx="228" cy="108" r="3.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.45" strokeWidth="1.2" />
-        <circle cx="294" cy="76" r="4.5" fill="var(--pillar-art-bg)" stroke="var(--pillar-art-accent)" strokeOpacity="0.7" strokeWidth="1.4" />
-      </g>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="6" cy="12" r="2.2" />
+      <circle cx="18" cy="6" r="2.2" />
+      <circle cx="18" cy="18" r="2.2" />
+      <line x1="8" y1="11" x2="16" y2="7" />
+      <line x1="8" y1="13" x2="16" y2="17" />
     </svg>
   )
 }
 
-function ClassPillarArt() {
+function ClassBadgeIcon() {
   return (
-    <svg
-      className="study-pillar-card__art"
-      viewBox="0 0 360 180"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <radialGradient id="classGlow" cx="52%" cy="48%" r="48%">
-          <stop offset="0%" stopColor="var(--pillar-art-accent)" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="var(--pillar-art-accent)" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="360" height="180" fill="url(#classGlow)" />
-      {/* Minimalist bookshelf / library backdrop */}
-      <g stroke="var(--pillar-art-ink-soft)" strokeWidth="1.1" fill="none">
-        <line x1="48" y1="62" x2="312" y2="62" />
-        <line x1="48" y1="108" x2="312" y2="108" />
-        <rect x="64" y="28" width="12" height="34" rx="1.5" />
-        <rect x="80" y="34" width="10" height="28" rx="1.5" />
-        <rect x="94" y="26" width="14" height="36" rx="1.5" />
-        <path d="M 114 32 L 124 30 L 130 62 L 120 62 Z" />
-        <rect x="236" y="30" width="11" height="32" rx="1.5" />
-        <rect x="251" y="24" width="14" height="38" rx="1.5" />
-        <rect x="269" y="34" width="10" height="28" rx="1.5" />
-        <rect x="283" y="28" width="13" height="34" rx="1.5" />
-        <rect x="72" y="76" width="13" height="32" rx="1.5" />
-        <rect x="89" y="72" width="11" height="36" rx="1.5" />
-        <rect x="254" y="74" width="12" height="34" rx="1.5" />
-        <rect x="270" y="80" width="14" height="28" rx="1.5" />
-      </g>
-      {/* Calm editorial open book centered in foreground */}
-      <g fill="var(--pillar-art-bg)" stroke="var(--pillar-art-ink)" strokeOpacity="0.48" strokeWidth="1.3">
-        <path d="M 180 128 C 160 118, 134 118, 108 124 L 108 72 C 134 66, 160 66, 180 78 Z" />
-        <path d="M 180 128 C 200 118, 226 118, 252 124 L 252 72 C 226 66, 200 66, 180 78 Z" />
-      </g>
-      {/* Spine + crisp reading lines */}
-      <line x1="180" y1="78" x2="180" y2="132" stroke="var(--pillar-art-accent)" strokeOpacity="0.7" strokeWidth="1.4" />
-      <g stroke="var(--pillar-art-ink)" strokeOpacity="0.28" strokeWidth="1" strokeLinecap="round">
-        <line x1="122" y1="86" x2="166" y2="83" />
-        <line x1="122" y1="95" x2="166" y2="92" />
-        <line x1="122" y1="104" x2="156" y2="102" />
-        <line x1="194" y1="83" x2="238" y2="86" />
-        <line x1="194" y1="92" x2="238" y2="95" />
-        <line x1="194" y1="101" x2="226" y2="103" />
-      </g>
-      {/* Subtle bookmark ribbon */}
-      <path d="M 206 72 L 206 90 L 210 86 L 214 90 L 214 73" fill="var(--pillar-art-accent)" fillOpacity="0.65" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
     </svg>
   )
 }
 
-function IndependentPillarArt() {
+function IndependentBadgeIcon() {
   return (
-    <svg
-      className="study-pillar-card__art"
-      viewBox="0 0 360 180"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <radialGradient id="indepGlow" cx="46%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="var(--pillar-art-accent)" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="var(--pillar-art-accent)" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="360" height="180" fill="url(#indepGlow)" />
-      {/* Subtle notebook ruled lines */}
-      <g stroke="var(--pillar-art-ink-soft)" strokeWidth="0.9" strokeOpacity="0.6">
-        <line x1="36" y1="42" x2="324" y2="42" />
-        <line x1="36" y1="68" x2="324" y2="68" />
-        <line x1="36" y1="94" x2="324" y2="94" />
-        <line x1="36" y1="120" x2="324" y2="120" />
-      </g>
-      {/* Minimalist circuit traces */}
-      <g fill="none" stroke="var(--pillar-art-accent)" strokeOpacity="0.52" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M 48 94 L 96 94 L 114 68 L 154 68" />
-        <path d="M 192 68 L 228 68 L 246 94 L 310 94" />
-        <path d="M 134 120 L 204 120 L 220 94" />
-      </g>
-      {/* Subtle chip/component outline */}
-      <rect
-        x="154"
-        y="50"
-        width="38"
-        height="36"
-        rx="5"
-        fill="var(--pillar-art-bg)"
-        stroke="var(--pillar-art-ink)"
-        strokeOpacity="0.45"
-        strokeWidth="1.2"
-      />
-      <rect x="164" y="60" width="18" height="16" rx="2" fill="var(--pillar-art-accent)" fillOpacity="0.22" stroke="var(--pillar-art-accent)" strokeOpacity="0.6" strokeWidth="1" />
-      <g fill="var(--pillar-art-bg)" stroke="var(--pillar-art-accent)" strokeOpacity="0.72" strokeWidth="1.25">
-        <circle cx="96" cy="94" r="3.5" />
-        <circle cx="246" cy="94" r="3.5" />
-        <circle cx="134" cy="120" r="3" />
-      </g>
-      <circle cx="220" cy="94" r="3.5" fill="var(--pillar-art-accent)" fillOpacity="0.85" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
     </svg>
   )
 }
@@ -2183,21 +2053,35 @@ export function StudyHubViews({
           onClick={() => setView('ioai')}
         >
           <div className="study-pillar-card__preview">
-            <IoaiPillarArt />
+            <img
+              className="study-pillar-card__img"
+              src={studyIoaiImg}
+              alt=""
+              loading="lazy"
+            />
+            <div className="study-pillar-card__scrim" aria-hidden="true" />
             <div className="study-pillar-card__fade" aria-hidden="true" />
-          </div>
-          <div className="study-pillar-card__body">
-            <div className="study-pillar-card__head">
-              <h2 className="study-pillar-card__title">IOAI</h2>
+            <div className="study-pillar-card__overlay-top">
+              <span className="study-pillar-card__icon-badge" aria-hidden="true">
+                <IoaiBadgeIcon />
+              </span>
               {readyCount > 0 && (
-                <span className="study-pillar-card__badge">{readyCount} ready</span>
+                <span className="study-pillar-card__status-pill">{readyCount} ready</span>
               )}
             </div>
+          </div>
+          <div className="study-pillar-card__body">
+            <h2 className="study-pillar-card__title">IOAI</h2>
             <p className="study-pillar-card__meta">
               {completedCount} / {totalLessons} lessons completed ({ioaiPct}%)
             </p>
-            <div className="study-progress-track" aria-hidden="true">
-              <div className="study-progress-fill" style={{ width: `${ioaiPct}%` }} />
+            <div className="study-pillar-card__footer">
+              <div className="study-progress-track" aria-hidden="true">
+                <div className="study-progress-fill" style={{ width: `${ioaiPct}%` }} />
+              </div>
+              <span className="study-pillar-card__arrow" aria-hidden="true">
+                →
+              </span>
             </div>
           </div>
         </button>
@@ -2211,22 +2095,38 @@ export function StudyHubViews({
           }}
         >
           <div className="study-pillar-card__preview">
-            <ClassPillarArt />
+            <img
+              className="study-pillar-card__img"
+              src={studyClassImg}
+              alt=""
+              loading="lazy"
+            />
+            <div className="study-pillar-card__scrim" aria-hidden="true" />
             <div className="study-pillar-card__fade" aria-hidden="true" />
+            <div className="study-pillar-card__overlay-top">
+              <span className="study-pillar-card__icon-badge" aria-hidden="true">
+                <ClassBadgeIcon />
+              </span>
+              <span className="study-pillar-card__status-pill">
+                {classSubjects.length} {classSubjects.length === 1 ? 'subject' : 'subjects'}
+              </span>
+            </div>
           </div>
           <div className="study-pillar-card__body">
-            <div className="study-pillar-card__head">
-              <h2 className="study-pillar-card__title">Class</h2>
-              <span className="study-pillar-card__badge">{classSubjects.length} subjects</span>
-            </div>
+            <h2 className="study-pillar-card__title">Class</h2>
             <p className="study-pillar-card__meta">
               Grades, PAU banks, labs, and notes
             </p>
-            <div className="study-progress-track" aria-hidden="true">
-              <div
-                className="study-progress-fill"
-                style={{ width: classSubjects.length > 0 ? '100%' : '0%' }}
-              />
+            <div className="study-pillar-card__footer">
+              <div className="study-progress-track" aria-hidden="true">
+                <div
+                  className="study-progress-fill"
+                  style={{ width: classSubjects.length > 0 ? '100%' : '0%' }}
+                />
+              </div>
+              <span className="study-pillar-card__arrow" aria-hidden="true">
+                →
+              </span>
             </div>
           </div>
         </button>
@@ -2237,19 +2137,35 @@ export function StudyHubViews({
           onClick={() => setView('independent')}
         >
           <div className="study-pillar-card__preview">
-            <IndependentPillarArt />
+            <img
+              className="study-pillar-card__img"
+              src={studyIndependentImg}
+              alt=""
+              loading="lazy"
+            />
+            <div className="study-pillar-card__scrim" aria-hidden="true" />
             <div className="study-pillar-card__fade" aria-hidden="true" />
+            <div className="study-pillar-card__overlay-top">
+              <span className="study-pillar-card__icon-badge" aria-hidden="true">
+                <IndependentBadgeIcon />
+              </span>
+              <span className="study-pillar-card__status-pill">
+                {INDEPENDENT_SPACES.length} spaces
+              </span>
+            </div>
           </div>
           <div className="study-pillar-card__body">
-            <div className="study-pillar-card__head">
-              <h2 className="study-pillar-card__title">Independent</h2>
-              <span className="study-pillar-card__badge">3 spaces</span>
-            </div>
+            <h2 className="study-pillar-card__title">Independent</h2>
             <p className="study-pillar-card__meta">
               Reading, languages &amp; custom tracks
             </p>
-            <div className="study-progress-track" aria-hidden="true">
-              <div className="study-progress-fill" style={{ width: '0%' }} />
+            <div className="study-pillar-card__footer">
+              <div className="study-progress-track" aria-hidden="true">
+                <div className="study-progress-fill" style={{ width: '0%' }} />
+              </div>
+              <span className="study-pillar-card__arrow" aria-hidden="true">
+                →
+              </span>
             </div>
           </div>
         </button>

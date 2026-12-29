@@ -179,11 +179,6 @@
 }
 
 .study-pillar-card {
-  --pillar-art-bg: #F0EEE8;
-  --pillar-art-ink: #57544D;
-  --pillar-art-ink-soft: rgba(28, 27, 25, 0.14);
-  --pillar-art-accent: #7C5CFC;
-
   appearance: none;
   display: flex;
   flex-direction: column;
@@ -195,47 +190,109 @@
   box-shadow: var(--shadow-card);
   text-align: left;
   cursor: pointer;
-  transition: border-color 180ms ease, transform 180ms ease;
-  min-height: 300px;
-}
-
-:root[data-theme="dark"] .study-pillar-card {
-  --pillar-art-bg: #181816;
-  --pillar-art-ink: #C9C5BC;
-  --pillar-art-ink-soft: rgba(242, 240, 235, 0.14);
-  --pillar-art-accent: #A78BFA;
+  transition: border-color 180ms ease;
+  min-height: 312px;
 }
 
 .study-pillar-card:hover {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
 }
 
 .study-pillar-card__preview {
   position: relative;
-  flex: 0 0 55%;
-  min-height: 168px;
-  background: var(--pillar-art-bg);
+  width: 100%;
+  height: 184px;
+  flex: 0 0 184px;
+  background: var(--bg-subtle);
   overflow: hidden;
 }
 
-.study-pillar-card__art {
+.study-pillar-card__img {
   width: 100%;
   height: 100%;
   display: block;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1);
+  transition: transform 300ms ease-out;
 }
 
-.study-pillar-card:hover .study-pillar-card__art {
-  transform: scale(1.02);
+.study-pillar-card:hover .study-pillar-card__img {
+  transform: scale(1.03);
+}
+
+.study-pillar-card__scrim {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .study-pillar-card__scrim {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .study-pillar-card__fade {
   position: absolute;
-  inset: auto 0 0 0;
-  height: 56%;
-  background: linear-gradient(to bottom, transparent, var(--bg-surface));
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 25%, var(--bg-surface) 92%);
   pointer-events: none;
+}
+
+.study-pillar-card__overlay-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.study-pillar-card__icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(29, 29, 27, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-primary);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+:root[data-theme="light"] .study-pillar-card__icon-badge {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(28, 27, 25, 0.1);
+  color: var(--text-primary);
+}
+
+.study-pillar-card__status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(29, 29, 27, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--accent);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+:root[data-theme="light"] .study-pillar-card__status-pill {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(28, 27, 25, 0.1);
+  color: var(--accent);
 }
 
 .study-pillar-card__body {
@@ -244,14 +301,7 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 8px;
-  padding: 6px 22px 22px;
-}
-
-.study-pillar-card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  padding: 4px 22px 20px;
 }
 
 .study-pillar-card__title {
@@ -289,10 +339,17 @@
   text-overflow: ellipsis;
 }
 
+.study-pillar-card__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
 .study-progress-track {
+  flex: 1 1 auto;
   width: 100%;
   height: 4px;
-  margin-top: 6px;
   background: var(--bg-subtle);
   border-radius: 999px;
   overflow: hidden;
@@ -303,6 +360,32 @@
   background: var(--accent);
   border-radius: 999px;
   transition: width 240ms ease;
+}
+
+.study-pillar-card__arrow {
+  flex-shrink: 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-secondary);
+  transition: color 180ms ease, transform 200ms ease-out;
+}
+
+.study-pillar-card:hover .study-pillar-card__arrow {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-pillar-card__img,
+  .study-pillar-card__arrow {
+    transition: none;
+  }
+
+  .study-pillar-card:hover .study-pillar-card__img,
+  .study-pillar-card:hover .study-pillar-card__arrow {
+    transform: none;
+  }
 }
 
 /* ── Study → IOAI Discreet Top Bar, Hero Next Up & Collapsible Accordions ──────────────── */
