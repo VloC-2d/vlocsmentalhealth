@@ -1502,7 +1502,7 @@ export function StudyHubViews({
 
   if (view === 'ioai' && customOlympiadsFile && onUpdateCustomOlympiads) {
     return (
-      <section className="dlab-module-page study-hub">
+      <section className="dlab-module-page study-hub dos-view-enter" key={view}>
         <StudyHeader
           activeView="ioai"
           subtitle={studyHeaderSubtitle}
@@ -1529,7 +1529,7 @@ export function StudyHubViews({
     const activeNotes = studyNotesFile ?? EMPTY_STUDY_NOTES
     const handleNotesUpdate = onUpdateStudyNotes ?? (() => {})
     return (
-      <section className="dlab-module-page study-hub">
+      <section className="dlab-module-page study-hub dos-view-enter" key={view}>
         <StudyHeader
           activeView="notes"
           subtitle={studyHeaderSubtitle}
@@ -1551,7 +1551,7 @@ export function StudyHubViews({
     const heroLesson = nextLesson ?? readyLessons[0] ?? sortedByStudyOrder[0] ?? null
 
     return (
-      <section className="dlab-module-page study-hub">
+      <section className="dlab-module-page study-hub dos-view-enter" key={view}>
         <StudyHeader
           activeView="ioai"
           subtitle={studyHeaderSubtitle}
@@ -1969,7 +1969,7 @@ export function StudyHubViews({
           : null
 
       return (
-        <section className="dlab-module-page study-hub">
+        <section className="dlab-module-page study-hub dos-view-enter" key={view}>
           <StudyHeader
             activeView="class"
             subtitle={studyHeaderSubtitle}
@@ -2027,7 +2027,7 @@ export function StudyHubViews({
     }
 
     return (
-      <section className="dlab-module-page study-hub">
+      <section className="dlab-module-page study-hub dos-view-enter" key={view}>
         <StudyHeader
           activeView="class"
           subtitle={studyHeaderSubtitle}
@@ -2149,7 +2149,7 @@ export function StudyHubViews({
   if (view === 'independent') {
     if (selectedIndependentSpace === 'electronics') {
       return (
-        <section className="dlab-module-page study-hub">
+        <section className="dlab-module-page study-hub dos-view-enter" key={view}>
           <ElectronicsCourseView
             courseFile={electronicsCourseFile ?? EMPTY_ELECTRONICS_COURSE}
             onUpdateCourse={onUpdateElectronicsCourse ?? (() => {})}
@@ -2159,7 +2159,7 @@ export function StudyHubViews({
       )
     }
     return (
-      <section className="dlab-module-page study-hub">
+      <section className="dlab-module-page study-hub dos-view-enter" key={view}>
         <StudyHeader
           activeView="independent"
           subtitle={studyHeaderSubtitle}
@@ -2189,7 +2189,7 @@ export function StudyHubViews({
   const pendingNotesCount = allNotes.filter((n) => n.status === 'pending').length
 
   return (
-    <section className="dlab-module-page study-hub">
+    <section className="dlab-module-page study-hub dos-view-enter" key={view}>
       <StudyHeader
         activeView="root"
         subtitle={studyHeaderSubtitle}
@@ -2219,7 +2219,7 @@ export function StudyHubViews({
         </button>
       </div>
 
-      <div className="study-overview-grid">
+      <div className="study-overview-grid dos-stagger-grid">
         <button
           type="button"
           className="study-pillar-card"

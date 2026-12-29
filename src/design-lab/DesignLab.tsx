@@ -71,6 +71,7 @@ import type { ExamRecord } from '../gamification/types'
 import { useGamification } from '../gamification/useGamification'
 import { SystemHub, type StatsTab } from '../gamification/SystemHub'
 import type { StatsSubView } from '../routes'
+import './design-lab.css'
 import { StudyHubViews, type StudyView } from './StudyHubViews'
 import type { ElectronicsCourseFile } from './electronics/types'
 import { TypingPractice } from './typing/TypingPractice'
@@ -82,7 +83,6 @@ import { WhiteboardLab } from './WhiteboardLab'
 import { PracticeHubView, type PracticeToolId } from './PracticeHubView'
 import { PlanningView } from './PlanningView'
 import { DashboardView } from './DashboardView'
-import './design-lab.css'
 import './personal.css'
 
 export type SectionId = 'home' | 'study' | 'planning' | 'personal' | 'practice' | 'stats'
@@ -2488,7 +2488,8 @@ function DesignLabInner({
             <div className="dlab-module-shell">
               {!(
                 (section === 'study' && (studyInSubview || Boolean(activeReaderLessonId))) ||
-                (section === 'personal' && personalView !== 'root')
+                (section === 'personal' && personalView !== 'root') ||
+                (section === 'practice' && practiceTab !== 'hub')
               ) && (
                 <button
                   type="button"
@@ -2498,7 +2499,9 @@ function DesignLabInner({
                   ← Back
                 </button>
               )}
-              {renderModuleContent()}
+              <div key={section} className="dos-view-enter">
+                {renderModuleContent()}
+              </div>
             </div>
           )}
         </main>

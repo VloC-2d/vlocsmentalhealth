@@ -98,6 +98,22 @@
   animation: dosPopoverEnter var(--motion-enter) both;
 }
 
+/* View Entrance (top-level section & Study tab switches) */
+@keyframes dosViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dos-view-enter {
+  animation: dosViewEnter var(--motion-enter) both;
+}
+
 /* Press Feedback */
 .dash-capture-pill,
 .dash-btn-primary,
@@ -107,13 +123,19 @@
 .dash-habit-tile,
 .personal-card,
 .study-class-card,
+.study-pillar-card,
+.study-primary-btn,
+.study-secondary-btn,
 .practice-card,
+.practice-subshell__back,
+.dlab-zetamac-btn,
+.dlab-drills-btn,
 .stats-btn,
 .plan-btn-primary,
 .dlab-sidebar__item,
 .dos-hold-btn,
 .dos-progress-btn {
-  transition: transform var(--motion-press);
+  transition: transform var(--motion-press), border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
 .dash-capture-pill:active:not(:disabled),
@@ -124,7 +146,13 @@
 .dash-habit-tile:active:not(:disabled),
 .personal-card:active:not(:disabled),
 .study-class-card:active:not(:disabled),
+.study-pillar-card:active:not(:disabled),
+.study-primary-btn:active:not(:disabled),
+.study-secondary-btn:active:not(:disabled),
 .practice-card:active:not(:disabled),
+.practice-subshell__back:active:not(:disabled),
+.dlab-zetamac-btn:active:not(:disabled),
+.dlab-drills-btn:active:not(:disabled),
 .stats-btn:active:not(:disabled),
 .plan-btn-primary:active:not(:disabled),
 .dlab-sidebar__item:active:not(:disabled),

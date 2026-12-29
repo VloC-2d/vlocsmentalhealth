@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
+import { useTabGlide } from '../components/MotionPrimitives'
 import { toLocalIsoDate } from '../gamification/engine'
 import { computeMentalAgilityDailyCap } from '../gamification/mentalAgilityEngine'
 import type { UseGamificationReturn } from '../gamification/useGamification'
@@ -296,6 +297,8 @@ export function PracticeHubView({
   const drillsFile = useDiskFile<OlympiadDrillsFile>('olympiad-drills', 'json', EMPTY_DRILLS)
   const whiteboardDiskFile = useDiskFile<WhiteboardFile>('whiteboard', 'json', EMPTY_WHITEBOARD)
   const whiteboardData = whiteboardFileProp ?? whiteboardDiskFile.data
+  const tabsRef = useRef<HTMLElement>(null)
+  const tabGlide = useTabGlide(tabsRef, activeTool)
 
   const todayIso = toLocalIsoDate()
 
@@ -355,7 +358,11 @@ export function PracticeHubView({
             <span>Practice</span>
           </button>
 
-          <nav className="practice-subshell__tabs" aria-label="Switch practice tool">
+          <nav
+            ref={tabsRef}
+            className="practice-subshell__tabs"
+            aria-label="Switch practice tool"
+          >
             {TOOL_TABS.map((tab) => {
               const isActive = activeTool === tab.id
               return (
@@ -363,6 +370,7 @@ export function PracticeHubView({
                   key={tab.id}
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
+                  data-tab-active={isActive ? 'true' : undefined}
                   className={`practice-subshell__tab${isActive ? ' is-active' : ''}`}
                   onClick={() => onSelectTool(tab.id)}
                 >
@@ -370,10 +378,20 @@ export function PracticeHubView({
                 </button>
               )
             })}
+            <span
+              className="dos-tab-indicator dos-tab-indicator--underline"
+              aria-hidden="true"
+              style={{
+                transform: `translate3d(${tabGlide.x}px, 0, 0) scaleX(${tabGlide.width})`,
+                opacity: tabGlide.ready ? 1 : 0,
+              }}
+            />
           </nav>
         </div>
 
-        <div className="practice-subshell__content">{children}</div>
+        <div key={activeTool} className="practice-subshell__content dos-view-enter">
+          {children}
+        </div>
       </section>
     )
   }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SmoothCollapse } from '../components/MotionPrimitives'
 import type { ExamRecord } from '../gamification/types'
 import type { UseGamificationReturn } from '../gamification/useGamification'
 import { todayISO, uid } from '../lib/dates'
@@ -108,6 +109,7 @@ export function TimedPracticeView({ gamification, onStatsRouted }: TimedPractice
 
   // Filter & composer state
   const [filter, setFilter] = useState<DrillFilter>('all')
+  const [composerOpen, setComposerOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [area, setArea] = useState<OlympiadDrillArea>('ioai')
   const [selectedExamId, setSelectedExamId] = useState<string>('')
@@ -126,6 +128,7 @@ export function TimedPracticeView({ gamification, onStatsRouted }: TimedPractice
   const timerElapsedMinutes = sessionTimer.elapsedMinutes
 
   const drills = drillsFile.data.drills
+  const isFormOpen = drills.length === 0 || composerOpen
 
   const composerUpcomingExams = useMemo(
     () => getOpenUpcomingExamsForArea(exams, area),
@@ -375,7 +378,6 @@ export function TimedPracticeView({ gamification, onStatsRouted }: TimedPractice
       <article className="dlab-drills-panel">
         <div className="dlab-drills-panel__head">
           <div className="dlab-drills-panel__title-wrap">
-            <span className="dlab-drills-glyph" aria-hidden="true" />
             <h2 className="dlab-drills-panel__title">Session Timer</h2>
           </div>
           <span
@@ -504,12 +506,23 @@ export function TimedPracticeView({ gamification, onStatsRouted }: TimedPractice
       <article className="dlab-drills-panel">
         <div className="dlab-drills-panel__head">
           <div className="dlab-drills-panel__title-wrap">
-            <span className="dlab-drills-glyph" aria-hidden="true" />
             <h2 className="dlab-drills-panel__title">Timed Practice</h2>
           </div>
-          <span className="dlab-drills-badge is-sage">
-            {stats.solved} / {stats.total} solved · {stats.totalMins}m logged
-          </span>
+          <div className="dlab-drills-head-right">
+            <span className="dlab-drills-badge is-sage">
+              {stats.solved} / {stats.total} solved · {stats.totalMins}m logged
+            </span>
+            {drills.length > 0 && (
+              <button
+                type="button"
+                className={`dlab-drills-btn${composerOpen ? ' is-ghost' : ' is-sage-solid'}`}
+                aria-expanded={composerOpen}
+                onClick={() => setComposerOpen((prev) => !prev)}
+              >
+                {composerOpen ? 'Hide Form' : '+ Add Session'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="dlab-drills-filterbar">
@@ -528,78 +541,80 @@ export function TimedPracticeView({ gamification, onStatsRouted }: TimedPractice
           </div>
         </div>
 
-        <form className="dlab-drills-form" onSubmit={handleAddDrill}>
-          <input
-            ref={titleInputRef}
-            type="text"
-            className="dlab-drills-input dlab-drills-input--title"
-            placeholder="Practice title (e.g. Backprop derivation, Gauss-Jordan set)…"
-            aria-label="Practice title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <select
-            className="dlab-drills-select"
-            aria-label="Practice category"
-            value={area}
-            onChange={(e) => setArea(e.target.value as OlympiadDrillArea)}
-          >
-            <optgroup label="IOAI / Comp">
-              {IOAI_COMP_AREAS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="2nd Bach Subjects">
-              {SUBJECT_AREAS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-
-          {!isIoaiCompArea(area) && (
+        <SmoothCollapse open={isFormOpen}>
+          <form className="dlab-drills-form" onSubmit={handleAddDrill}>
+            <input
+              ref={titleInputRef}
+              type="text"
+              className="dlab-drills-input dlab-drills-input--title"
+              placeholder="Practice title (e.g. Backprop derivation, Gauss-Jordan set)…"
+              aria-label="Practice title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
             <select
-              className="dlab-drills-select dlab-drills-select--exam"
-              aria-label="Target upcoming exam"
-              value={selectedExamId}
-              onChange={(e) => setSelectedExamId(e.target.value)}
+              className="dlab-drills-select"
+              aria-label="Practice category"
+              value={area}
+              onChange={(e) => setArea(e.target.value as OlympiadDrillArea)}
             >
-              <option value="">No linked exam (log time only)</option>
-              {composerUpcomingExams.map((exam) => (
-                <option key={exam.id} value={exam.id}>
-                  {exam.title} ({exam.examDate})
+              <optgroup label="IOAI / Comp">
+                {IOAI_COMP_AREAS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="2nd Bach Subjects">
+                {SUBJECT_AREAS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+
+            {!isIoaiCompArea(area) && (
+              <select
+                className="dlab-drills-select dlab-drills-select--exam"
+                aria-label="Target upcoming exam"
+                value={selectedExamId}
+                onChange={(e) => setSelectedExamId(e.target.value)}
+              >
+                <option value="">No linked exam (log time only)</option>
+                {composerUpcomingExams.map((exam) => (
+                  <option key={exam.id} value={exam.id}>
+                    {exam.title} ({exam.examDate})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              className="dlab-drills-select"
+              aria-label="Practice difficulty"
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value as OlympiadDrillItem['difficulty'])}
+            >
+              {DIFFICULTY_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
                 </option>
               ))}
             </select>
-          )}
-
-          <select
-            className="dlab-drills-select"
-            aria-label="Practice difficulty"
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value as OlympiadDrillItem['difficulty'])}
-          >
-            {DIFFICULTY_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            className="dlab-drills-input dlab-drills-input--notes"
-            placeholder="Notes (optional)…"
-            aria-label="Practice notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-          <button type="submit" className="dlab-drills-btn is-sage-solid" disabled={!isReady}>
-            Add Session
-          </button>
-        </form>
+            <input
+              type="text"
+              className="dlab-drills-input dlab-drills-input--notes"
+              placeholder="Notes (optional)…"
+              aria-label="Practice notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <button type="submit" className="dlab-drills-btn is-sage-solid" disabled={!isReady}>
+              Add Session
+            </button>
+          </form>
+        </SmoothCollapse>
 
         <div className="dlab-drills-list">
           {drillsFile.status === 'loading' ? (
