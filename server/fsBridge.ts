@@ -72,6 +72,9 @@ const FILES: Record<string, { rel: string; kind: FileKind }> = {
   'quick-notes': { rel: 'dashboard/quick-notes.md', kind: 'text' },
   'learning-progress': { rel: 'learning/progress.json', kind: 'json' },
   workouts: { rel: 'personal/workouts.json', kind: 'json' },
+  'gym-catalog': { rel: 'personal/gym-catalog.json', kind: 'json' },
+  'gym-state': { rel: 'personal/gym-state.json', kind: 'json' },
+  'gym-sessions': { rel: 'personal/gym-sessions.json', kind: 'json' },
   'subject-notes': { rel: 'personal/subject-notes.json', kind: 'json' },
   projects: { rel: 'personal/projects.json', kind: 'json' },
   typing: { rel: 'practice/typing.json', kind: 'json' },
@@ -86,6 +89,21 @@ const FILES: Record<string, { rel: string; kind: FileKind }> = {
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024
+const MAX_GYM_MEDIA_BYTES = 5 * 1024 * 1024
+const GYM_EXERCISE_SLUG_RE = /^[a-z0-9-]+$/
+const GYM_MEDIA_FILENAME_RE = /^[a-z0-9-]+-\d+\.(jpg|png|webp|avif)$/
+const GYM_MEDIA_MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+}
+const GYM_MEDIA_EXT_TO_MIME: Record<string, string> = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+}
 const BANNER_RE = /^banner\.(png|jpe?g|gif|webp|avif|svg)$/i
 const LESSON_ID_RE = /^[A-J][0-9]+$/
 const TRACK_HEADING_RE = /^##\s+Track\s+([A-J])\s+[—–-]\s+(.+?)\s*\((\d+)\)\s*$/
@@ -224,6 +242,87 @@ async function handleBanner(res: ServerResponse): Promise<void> {
   res.statusCode = 200
   res.setHeader('Content-Type', IMAGE_TYPES[ext] ?? 'application/octet-stream')
   res.setHeader('Cache-Control', 'no-cache')
+  res.end(data)
+}
+
+function readBinaryBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > maxBytes) {
+        reject(Object.assign(new Error('Image exceeds 5 MB limit'), { statusCode: 413 }))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', reject)
+  })
+}
+
+async function handleGymMediaUpload(
+  req: IncomingMessage,
+  res: ServerResponse,
+  exerciseId: string,
+): Promise<void> {
+  if (!GYM_EXERCISE_SLUG_RE.test(exerciseId)) {
+    return sendJson(res, 400, { error: 'Invalid exercise slug' })
+  }
+  const rawContentType = req.headers['content-type'] ?? ''
+  const mime = rawContentType.split(';')[0]?.trim().toLowerCase() ?? ''
+  const ext = GYM_MEDIA_MIME_TO_EXT[mime]
+  if (!ext) {
+    return sendJson(res, 415, {
+      error: 'Unsupported Content-Type. Use image/jpeg, image/png, image/webp, or image/avif.',
+    })
+  }
+
+  let buffer: Buffer
+  try {
+    buffer = await readBinaryBody(req, MAX_GYM_MEDIA_BYTES)
+  } catch (err) {
+    const status =
+      err && typeof err === 'object' && 'statusCode' in err ? Number(err.statusCode) : 400
+    const message = err instanceof Error ? err.message : 'Failed to read upload body'
+    return sendJson(res, status, { error: message })
+  }
+
+  if (buffer.length === 0) {
+    return sendJson(res, 400, { error: 'Empty image payload' })
+  }
+
+  const mediaDir = path.join(DATA_DIR, 'personal', 'gym-media')
+  await fs.mkdir(mediaDir, { recursive: true })
+  const filename = `${exerciseId}-${Date.now()}.${ext}`
+  const target = safeResolveWithin(mediaDir, filename)
+  if (!target) {
+    return sendJson(res, 400, { error: 'Invalid target filename' })
+  }
+
+  const tmp = `${target}.tmp-${process.pid}-${Date.now()}`
+  await fs.writeFile(tmp, buffer)
+  await fs.rename(tmp, target)
+
+  return sendJson(res, 201, { url: `/api/gym-media/${filename}` })
+}
+
+async function handleGymMediaRead(res: ServerResponse, filename: string): Promise<void> {
+  if (!GYM_MEDIA_FILENAME_RE.test(filename)) {
+    return sendJson(res, 400, { error: 'Invalid media filename' })
+  }
+  const mediaDir = path.join(DATA_DIR, 'personal', 'gym-media')
+  const target = safeResolveWithin(mediaDir, filename)
+  if (!target || !(await exists(target))) {
+    return sendJson(res, 404, { error: 'Media file not found' })
+  }
+  const ext = filename.split('.').pop()?.toLowerCase() ?? ''
+  const data = await fs.readFile(target)
+  res.statusCode = 200
+  res.setHeader('Content-Type', GYM_MEDIA_EXT_TO_MIME[ext] ?? 'application/octet-stream')
+  res.setHeader('Cache-Control', 'public, max-age=86400')
   res.end(data)
 }
 
@@ -968,6 +1067,22 @@ function createMiddleware(): Connect.NextHandleFunction {
       }
       if (url.pathname === '/api/banner' && req.method === 'GET') {
         return handleBanner(res)
+      }
+      const gymMediaMatch = /^\/api\/gym-media\/([^/]+)$/.exec(url.pathname)
+      if (gymMediaMatch?.[1]) {
+        let decodedSegment: string
+        try {
+          decodedSegment = decodeURIComponent(gymMediaMatch[1])
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid media path encoding' })
+        }
+        if (req.method === 'POST') {
+          return handleGymMediaUpload(req, res, decodedSegment)
+        }
+        if (req.method === 'GET') {
+          return handleGymMediaRead(res, decodedSegment)
+        }
+        return sendJson(res, 405, { error: 'Method not allowed' })
       }
       if (url.pathname === '/api/gamification/social-leak') {
         if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })

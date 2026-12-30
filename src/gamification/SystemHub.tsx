@@ -10,6 +10,8 @@ import type {
   WorkoutsFile,
   WorkoutSplit,
 } from '../types'
+import type { SesionRutina } from '../design-lab/gymV3Engine'
+import type { UseGymV3Result } from '../lib/useGymV3'
 import { isoWeekKey } from '../lib/dates'
 import { computeEffectiveWeeklyQuota } from './planningBridge'
 import { AcademicPanel } from './AcademicPanel'
@@ -94,6 +96,8 @@ export interface SystemHubProps {
   onExamDeleted?: (examId: string) => void
   onGemLogged?: (tx: GemTransaction) => void
   vacations?: VacationPeriod[]
+  gymV3?: UseGymV3Result
+  onCompleteGymV3Session?: (sesion: SesionRutina, dateIso: string) => void | Promise<void>
   workoutsFile?: WorkoutsFile
   onCompleteWorkoutRoutine?: (split: WorkoutSplit, splitIdx: number) => void | Promise<void>
   onSwitchWorkoutSplit?: (nextIdx: number) => void
@@ -313,6 +317,8 @@ export function SystemHub({
   onExamDeleted,
   onGemLogged,
   vacations = [],
+  gymV3,
+  onCompleteGymV3Session,
   workoutsFile,
   onCompleteWorkoutRoutine,
   onSwitchWorkoutSplit,
@@ -1151,6 +1157,8 @@ export function SystemHub({
               gymSessionsThisWeek={gymSessionsThisWeek}
               saveGymSession={saveGymSession}
               addCustomGymExercise={addCustomGymExercise}
+              gymV3={gymV3}
+              onCompleteGymV3Session={onCompleteGymV3Session}
               workoutsFile={workoutsFile}
               onCompleteWorkoutRoutine={onCompleteWorkoutRoutine}
               onSwitchWorkoutSplit={onSwitchWorkoutSplit}

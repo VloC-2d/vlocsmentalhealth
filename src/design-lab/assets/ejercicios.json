@@ -1,0 +1,919 @@
+{
+  "schema_version": "3.0",
+  "tipo_archivo": "catalogo_ejercicios",
+  "ejercicios": {
+    "movilidad-munecas-suelo": {
+      "id": "movilidad-munecas-suelo",
+      "nombre": "Movilidad de muñecas en suelo",
+      "categoria": "calentamiento_muneca",
+      "equipamiento": [
+        "suelo",
+        "esterilla"
+      ],
+      "patron_movimiento": "movilidad_articular",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "En cuadrupedia, cargas suaves con dedos hacia delante, lados y atrás; añadir levantamientos de palma con codos bloqueados.",
+      "imagen_url": null,
+      "imagen_alt": "Movilidad y carga de muñecas en cuadrupedia"
+    },
+    "scapular-push-ups": {
+      "id": "scapular-push-ups",
+      "nombre": "Scapular push-ups",
+      "categoria": "calentamiento_escapula",
+      "equipamiento": [
+        "suelo",
+        "esterilla"
+      ],
+      "patron_movimiento": "protraccion_retraccion_escapular",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "En plancha alta con codos 100% bloqueados y abdomen en hollow, juntar y separar escápulas empujando el suelo al máximo.",
+      "imagen_url": null,
+      "imagen_alt": "Scapular push-ups en colchoneta con brazos rectos"
+    },
+    "scapular-pull-ups": {
+      "id": "scapular-pull-ups",
+      "nombre": "Scapular pull-ups",
+      "categoria": "calentamiento_escapula",
+      "equipamiento": [
+        "barra_dominadas"
+      ],
+      "patron_movimiento": "depresion_escapular",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Colgado en barra con codos bloqueados, elevar y deprimir escápulas sin flexionar los brazos.",
+      "imagen_url": null,
+      "imagen_alt": "Scapular pull-ups colgado en barra"
+    },
+    "rotaciones-externas-polea": {
+      "id": "rotaciones-externas-polea",
+      "nombre": "Rotaciones externas de hombro en polea",
+      "categoria": "calentamiento_hombro",
+      "equipamiento": [
+        "polea"
+      ],
+      "patron_movimiento": "rotacion_externa_hombro",
+      "unilateral_por_defecto": true,
+      "tecnica_base": "Carga muy ligera, codo pegado al costado o a 90°, rotar el antebrazo hacia fuera con control.",
+      "imagen_url": null,
+      "imagen_alt": "Rotación externa de hombro en polea"
+    },
+    "dislocaciones-banda-pica": {
+      "id": "dislocaciones-banda-pica",
+      "nombre": "Dislocaciones de hombro con banda o pica",
+      "categoria": "calentamiento_hombro",
+      "equipamiento": [
+        "banda_elastica",
+        "pica"
+      ],
+      "patron_movimiento": "movilidad_hombro",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Agarre ancho con codos bloqueados, pasar por encima de la cabeza sin arquear la lumbar.",
+      "imagen_url": null,
+      "imagen_alt": "Dislocaciones de hombro con pica o banda elástica"
+    },
+    "movilidad-cadera-dinamica": {
+      "id": "movilidad-cadera-dinamica",
+      "nombre": "Movilidad dinámica de cadera",
+      "categoria": "calentamiento_general",
+      "equipamiento": [
+        "suelo",
+        "esterilla"
+      ],
+      "patron_movimiento": "movilidad_cadera",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Rotaciones de cadera, zancadas suaves y balanceos controlados para preparar bisagra y apertura.",
+      "imagen_url": null,
+      "imagen_alt": "Movilidad dinámica de cadera"
+    },
+    "pino-pared-calentamiento": {
+      "id": "pino-pared-calentamiento",
+      "nombre": "Pino de cara a la pared (activación)",
+      "categoria": "colocacion_pino",
+      "equipamiento": [
+        "pared",
+        "esterilla"
+      ],
+      "patron_movimiento": "empuje_vertical_isometrico",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Empujar hombros hacia las orejas, costillas recogidas (hollow), glúteos apretados y alineación recta.",
+      "imagen_url": null,
+      "imagen_alt": "Mantenimiento de pino pecho a pared"
+    },
+    "aproximacion-primer-ejercicio": {
+      "id": "aproximacion-primer-ejercicio",
+      "nombre": "Series de aproximación del primer ejercicio",
+      "categoria": "calentamiento_general",
+      "equipamiento": [
+        "variable"
+      ],
+      "patron_movimiento": "activacion_neural",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "2–3 series piramidales cortas (ej. 5, 3, 2 reps) subiendo intensidad y acelerando sin acumular fatiga.",
+      "imagen_url": null,
+      "imagen_alt": "Series de aproximación progresivas"
+    },
+    "press-banca-barra": {
+      "id": "press-banca-barra",
+      "nombre": "Press banca plano con barra",
+      "categoria": "fuerza_bas",
+      "equipamiento": [
+        "barra_olimpica",
+        "banco_plano",
+        "rack"
+      ],
+      "patron_movimiento": "empuje_horizontal",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Pies firmes, espalda compacta, glúteos apretados sin despegar del banco, bajada controlada y empuje con intención de máxima velocidad.",
+      "imagen_url": null,
+      "imagen_alt": "Press banca plano con barra olímpica"
+    },
+    "flexiones-pliometricas": {
+      "id": "flexiones-pliometricas",
+      "nombre": "Flexiones pliométricas",
+      "categoria": "potencia_pape",
+      "equipamiento": [
+        "suelo",
+        "esterilla"
+      ],
+      "patron_movimiento": "empuje_horizontal_pliometrico",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Cuerpo en bloque (hollow), bajada rápida y empuje violento despegando manos del suelo. Recepción firme con codos semiflexionados y rebote inmediato.",
+      "imagen_url": null,
+      "imagen_alt": "Flexiones pliométricas explosivas despegando las manos"
+    },
+    "flexiones-pliometricas-banco": {
+      "id": "flexiones-pliometricas-banco",
+      "nombre": "Flexiones pliométricas en banco plano",
+      "categoria": "potencia_pape",
+      "equipamiento": [
+        "banco_plano"
+      ],
+      "patron_movimiento": "empuje_horizontal_pliometrico",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Misma técnica de hollow y rebote explosivo que en suelo, pero con manos elevadas en banco para priorizar velocidad y vuelo.",
+      "imagen_url": null,
+      "imagen_alt": "Flexiones pliométricas inclinadas con manos en banco"
+    },
+    "press-zanetti-banco": {
+      "id": "press-zanetti-banco",
+      "nombre": "Press Zanetti en banco",
+      "categoria": "brazo_recto_sas",
+      "equipamiento": [
+        "banco_plano",
+        "mancuernas"
+      ],
+      "patron_movimiento": "flexion_hombro_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Tumbado supino con mancuernas ligeras y palmas hacia arriba. Codos 100% bloqueados. Elevar desde la cadera en arco hasta vertical con protracción escapular y bajar en 2–3 s.",
+      "imagen_url": null,
+      "imagen_alt": "Press Zanetti con mancuernas en banco plano"
+    },
+    "planche-leans": {
+      "id": "planche-leans",
+      "nombre": "Planche Leans",
+      "categoria": "brazo_recto_sas",
+      "equipamiento": [
+        "suelo",
+        "paralelas_bajas"
+      ],
+      "patron_movimiento": "empuje_isometrico_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Codos 100% bloqueados, dedos rotados ~45° hacia fuera, protracción escapular máxima y retroversión pélvica inclinando hombros por delante de muñecas.",
+      "imagen_url": null,
+      "imagen_alt": "Planche Leans en suelo o paralelas bajas"
+    },
+    "press-militar-estricto-barra": {
+      "id": "press-militar-estricto-barra",
+      "nombre": "Press militar estricto de pie",
+      "categoria": "empuje_vertical_pino",
+      "equipamiento": [
+        "barra_olimpica",
+        "rack"
+      ],
+      "patron_movimiento": "empuje_vertical",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sin impulso de piernas. Glúteos y abdomen en hollow (no arquear lumbar). Al bloquear arriba, empujar hombros hacia las orejas como en el pino.",
+      "imagen_url": null,
+      "imagen_alt": "Press militar estricto de pie con barra"
+    },
+    "fondos-paralelas-lastrados": {
+      "id": "fondos-paralelas-lastrados",
+      "nombre": "Fondos en paralelas lastrados",
+      "categoria": "fuerza_bas",
+      "equipamiento": [
+        "estacion_fondos",
+        "cinturon_lastre"
+      ],
+      "patron_movimiento": "empuje_vertical_inferior",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Bajada profunda controlada, subida explosiva y pausa de 1 s arriba con codos bloqueados y hombros deprimidos (lejos de orejas).",
+      "imagen_url": null,
+      "imagen_alt": "Fondos en paralelas con cinturón de lastre"
+    },
+    "fondos-explosivos-paralelas": {
+      "id": "fondos-explosivos-paralelas",
+      "nombre": "Fondos explosivos en paralelas",
+      "categoria": "potencia_empuje",
+      "equipamiento": [
+        "estacion_fondos"
+      ],
+      "patron_movimiento": "empuje_vertical_explosivo",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sin lastre, bajar con tensión y empujar a máxima velocidad manteniendo el torso compacto en hollow.",
+      "imagen_url": null,
+      "imagen_alt": "Fondos explosivos en estación de paralelas"
+    },
+    "fondos-anillas-estrictos": {
+      "id": "fondos-anillas-estrictos",
+      "nombre": "Fondos en anillas estrictos",
+      "categoria": "empuje_anillas_bas",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "empuje_vertical_anillas",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Bajada controlada hasta rozar anillas con hombros, subida explosiva y bloqueo arriba girando anillas hacia fuera (RTO).",
+      "imagen_url": null,
+      "imagen_alt": "Fondos estrictos en anillas con bloqueo RTO"
+    },
+    "triceps-overhead-polea-cuerda": {
+      "id": "triceps-overhead-polea-cuerda",
+      "nombre": "Tríceps overhead en polea con cuerda",
+      "categoria": "bloqueo_brazos",
+      "equipamiento": [
+        "polea",
+        "cuerda"
+      ],
+      "patron_movimiento": "extension_codo_overhead",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "De espaldas a la polea, codos estables sobre la cabeza. Estirar completo abajo y bloquear firme arriba sin tirar de lumbar.",
+      "imagen_url": null,
+      "imagen_alt": "Extensión de tríceps sobre la cabeza en polea con cuerda"
+    },
+    "elevaciones-y-banco-inclinado": {
+      "id": "elevaciones-y-banco-inclinado",
+      "nombre": "Elevaciones en Y en banco inclinado",
+      "categoria": "apertura_pino",
+      "equipamiento": [
+        "banco_inclinado",
+        "mancuernas"
+      ],
+      "patron_movimiento": "flexion_abduccion_escapular",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Pecho apoyado en banco a 30–45°, mancuernas muy ligeras, brazos rectos formando una Y con pausa de 2 s arriba activando trapecio inferior.",
+      "imagen_url": null,
+      "imagen_alt": "Elevaciones en Y boca abajo en banco inclinado"
+    },
+    "practica-pino-pecho-pared": {
+      "id": "practica-pino-pecho-pared",
+      "nombre": "Práctica de pino (pecho a pared)",
+      "categoria": "colocacion_pino",
+      "equipamiento": [
+        "pared",
+        "esterilla"
+      ],
+      "patron_movimiento": "equilibrio_empuje_vertical",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Alineación recta, hombros empujados al máximo, abdomen en hollow y pequeños despegues controlando con los dedos.",
+      "imagen_url": null,
+      "imagen_alt": "Práctica técnica de pino pecho a pared"
+    },
+    "entradas-excentricos-pino-fuerza": {
+      "id": "entradas-excentricos-pino-fuerza",
+      "nombre": "Entradas / Excéntricos de pino a fuerza",
+      "categoria": "pino_a_fuerza",
+      "equipamiento": [
+        "espaldera",
+        "paralelas_bajas",
+        "suelo"
+      ],
+      "patron_movimiento": "compresion_empuje_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Codos 100% bloqueados. Subir desde pica o straddle inclinando hombros sobre manos; si no sale concéntrico, descenso excéntrico de 4–5 s desde pino.",
+      "imagen_url": null,
+      "imagen_alt": "Entradas y excéntricos lentos de pino a fuerza"
+    },
+    "pike-push-ups-elevados-cajon": {
+      "id": "pike-push-ups-elevados-cajon",
+      "nombre": "Pike push-ups elevados en cajón",
+      "categoria": "empuje_vertical_pino",
+      "equipamiento": [
+        "cajon_pliometrico"
+      ],
+      "patron_movimiento": "empuje_vertical",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Pies sobre cajón formando pica a ~90°. Bajar cabeza delante de manos (trípode) y empujar arriba y atrás abriendo hombros.",
+      "imagen_url": null,
+      "imagen_alt": "Flexiones en pica con pies elevados en cajón"
+    },
+    "hspu-asistido": {
+      "id": "hspu-asistido",
+      "nombre": "HSPU asistido en pared",
+      "categoria": "empuje_vertical_pino",
+      "equipamiento": [
+        "pared",
+        "esterilla"
+      ],
+      "patron_movimiento": "empuje_vertical",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Flexiones de pino asistidas en pared manteniendo hollow, bajando con control y bloqueando hombros arriba.",
+      "imagen_url": null,
+      "imagen_alt": "Flexión de pino asistida en pared"
+    },
+    "soporte-anillas-rto": {
+      "id": "soporte-anillas-rto",
+      "nombre": "Soporte en anillas RTO (Rings Turned Out)",
+      "categoria": "anillas_sas",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "soporte_isometrico_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Arriba en anillas, girar palmas hacia fuera (rotación externa), codos 100% bloqueados, hombros deprimidos y cuerpo en hollow.",
+      "imagen_url": null,
+      "imagen_alt": "Soporte isométrico en anillas RTO"
+    },
+    "lanzamientos-balon-medicinal-block": {
+      "id": "lanzamientos-balon-medicinal-block",
+      "nombre": "Lanzamientos explosivos de balón medicinal (block)",
+      "categoria": "reactividad_block",
+      "equipamiento": [
+        "balon_medicinal",
+        "pared"
+      ],
+      "patron_movimiento": "empuje_reactivo_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Lanzamiento violento con brazos bloqueados simulando el rechazo (block) de suelo y salto a máxima velocidad.",
+      "imagen_url": null,
+      "imagen_alt": "Lanzamiento explosivo de balón medicinal con brazos bloqueados"
+    },
+    "dominadas-estrictas-lastradas": {
+      "id": "dominadas-estrictas-lastradas",
+      "nombre": "Dominadas estrictas lastradas",
+      "categoria": "traccion_bas",
+      "equipamiento": [
+        "barra_dominadas",
+        "cinturon_lastre"
+      ],
+      "patron_movimiento": "traccion_vertical",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Arrancar desde colgado completo con brazos estirados, subir explosivo con pecho/barbilla hacia barra y bajar en 2 s controlados.",
+      "imagen_url": null,
+      "imagen_alt": "Dominadas estrictas lastradas en barra"
+    },
+    "dominadas-explosivas-pecho": {
+      "id": "dominadas-explosivas-pecho",
+      "nombre": "Dominadas explosivas al pecho",
+      "categoria": "potencia_traccion",
+      "equipamiento": [
+        "barra_dominadas"
+      ],
+      "patron_movimiento": "traccion_vertical_explosiva",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sin lastre, tirón a máxima aceleración buscando tocar la barra con el pecho o la cintura. Cortar si baja velocidad.",
+      "imagen_url": null,
+      "imagen_alt": "Dominadas explosivas al pecho sin lastre"
+    },
+    "slams-balon-medicinal": {
+      "id": "slams-balon-medicinal",
+      "nombre": "Slams explosivos con balón medicinal",
+      "categoria": "potencia_pape",
+      "equipamiento": [
+        "balon_medicinal"
+      ],
+      "patron_movimiento": "traccion_cierre_explosivo",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Elevar balón sobre cabeza y lanzarlo violentamente al suelo con brazos largos y máxima velocidad de cierre de dorsal y core.",
+      "imagen_url": null,
+      "imagen_alt": "Slams explosivos con balón medicinal contra el suelo"
+    },
+    "skin-the-cat-lever-anillas": {
+      "id": "skin-the-cat-lever-anillas",
+      "nombre": "Skin the Cat / Progresión Front-Back Lever",
+      "categoria": "anillas_sas",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "traccion_extension_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Codos 100% bloqueados. Pasar de colgado a inversión y bajar excéntrico controlado hacia atrás dentro de rango cómodo de hombro; volver sin tirones.",
+      "imagen_url": null,
+      "imagen_alt": "Skin the Cat y progresión de lever en anillas"
+    },
+    "isometrico-lever-anillas": {
+      "id": "isometrico-lever-anillas",
+      "nombre": "Isométrico Front-Back Lever en anillas",
+      "categoria": "anillas_sas",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "isometrico_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Mantener palanca (tuck/advanced tuck) con codos bloqueados y hombros deprimidos, sin perder línea.",
+      "imagen_url": null,
+      "imagen_alt": "Isométrico de lever en anillas"
+    },
+    "remo-horizontal-anillas": {
+      "id": "remo-horizontal-anillas",
+      "nombre": "Remo horizontal en anillas",
+      "categoria": "traccion_bas",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "traccion_horizontal",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Cuerpo rígido en hollow sin doblar cadera. Tirar anillas al pecho rotando palmas hacia ti arriba y apretar escápulas 1 s.",
+      "imagen_url": null,
+      "imagen_alt": "Remo horizontal en anillas con cuerpo en hollow"
+    },
+    "remo-explosivo-anillas": {
+      "id": "remo-explosivo-anillas",
+      "nombre": "Remo explosivo en anillas",
+      "categoria": "potencia_traccion",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "traccion_horizontal_explosiva",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Tirón rápido al pecho manteniendo el cuerpo compacto en bloque.",
+      "imagen_url": null,
+      "imagen_alt": "Remo explosivo en anillas"
+    },
+    "pullover-polea-alta-brazos-rectos": {
+      "id": "pullover-polea-alta-brazos-rectos",
+      "nombre": "Pullover en polea alta con brazos bloqueados",
+      "categoria": "brazo_recto_dorsal",
+      "equipamiento": [
+        "polea",
+        "barra_recta_o_cuerda"
+      ],
+      "patron_movimiento": "extension_hombro_brazo_recto",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Codos completamente bloqueados todo el recorrido. Cerrar brazos hacia muslos/cadera simulando cierre de dorsal en barra fija y anillas.",
+      "imagen_url": null,
+      "imagen_alt": "Pullover en polea alta con brazos rectos"
+    },
+    "pogos-reactivos-dos-piernas": {
+      "id": "pogos-reactivos-dos-piernas",
+      "nombre": "Pogos reactivos cortos (dos piernas)",
+      "categoria": "rebote_reactivo",
+      "equipamiento": [
+        "suelo"
+      ],
+      "patron_movimiento": "pliometria_tobillo",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Cuerpo en bloque (hollow vertical), rodillas casi rectas, punteras activas. Rebotar solo desde tobillo/Aquiles buscando contacto <200 ms.",
+      "imagen_url": null,
+      "imagen_alt": "Pogos reactivos verticales con tobillo rígido"
+    },
+    "pogos-una-pierna-suaves": {
+      "id": "pogos-una-pierna-suaves",
+      "nombre": "Pogos a una pierna suaves",
+      "categoria": "rebote_reactivo",
+      "equipamiento": [
+        "suelo"
+      ],
+      "patron_movimiento": "pliometria_tobillo_unilateral",
+      "unilateral_por_defecto": true,
+      "tecnica_base": "Botes cortos reactivos a una pierna buscando estabilidad de tobillo y mínimo tiempo de contacto.",
+      "imagen_url": null,
+      "imagen_alt": "Pogos reactivos a una pierna"
+    },
+    "drop-jumps-cajon-bajo": {
+      "id": "drop-jumps-cajon-bajo",
+      "nombre": "Drop Jumps desde cajón bajo (20–30 cm)",
+      "categoria": "rebote_reactivo",
+      "equipamiento": [
+        "cajon_pliometrico"
+      ],
+      "patron_movimiento": "cea_rapido",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Dejarse caer del cajón sin saltar hacia fuera y rebotar instantáneamente hacia arriba. Contacto mínimo (<180 ms), piernas rígidas.",
+      "imagen_url": null,
+      "imagen_alt": "Drop Jumps desde cajón pliométrico bajo"
+    },
+    "peso-muerto-barra-hexagonal": {
+      "id": "peso-muerto-barra-hexagonal",
+      "nombre": "Peso muerto con barra hexagonal",
+      "categoria": "fuerza_pierna",
+      "equipamiento": [
+        "barra_hexagonal"
+      ],
+      "patron_movimiento": "bisagra_empuje_pierna",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Agarre neutro, espalda neutra y empuje explosivo contra el suelo acelerando la barra al máximo en la subida.",
+      "imagen_url": null,
+      "imagen_alt": "Peso muerto con barra hexagonal (Trap Bar)"
+    },
+    "saltos-cajon-parado": {
+      "id": "saltos-cajon-parado",
+      "nombre": "Saltos al cajón desde parado",
+      "categoria": "potencia_pape",
+      "equipamiento": [
+        "cajon_pliometrico"
+      ],
+      "patron_movimiento": "potencia_vertical_pierna",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Buscar máxima altura vertical desde el suelo y amortiguar la caída con control sobre el cajón. Bajar andando, nunca de un salto brusco.",
+      "imagen_url": null,
+      "imagen_alt": "Saltos al cajón pliométrico desde parado"
+    },
+    "saltos-barra-hexagonal-ligera": {
+      "id": "saltos-barra-hexagonal-ligera",
+      "nombre": "Saltos con barra hexagonal ligera",
+      "categoria": "potencia_pierna",
+      "equipamiento": [
+        "barra_hexagonal"
+      ],
+      "patron_movimiento": "potencia_media_pierna",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Carga ligera (~25–30% 1RM), salto vertical a máximo despegue aterrizando suave y parando antes de la siguiente repetición.",
+      "imagen_url": null,
+      "imagen_alt": "Saltos explosivos con barra hexagonal ligera"
+    },
+    "broad-jumps": {
+      "id": "broad-jumps",
+      "nombre": "Broad Jumps (salto horizontal desde parado)",
+      "categoria": "potencia_pierna",
+      "equipamiento": [
+        "suelo"
+      ],
+      "patron_movimiento": "potencia_horizontal_pierna",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Impulso violento de cadera y brazos hacia delante buscando máxima distancia con aterrizaje estable.",
+      "imagen_url": null,
+      "imagen_alt": "Salto horizontal explosivo desde parado"
+    },
+    "sentadilla-bulgara-explosiva": {
+      "id": "sentadilla-bulgara-explosiva",
+      "nombre": "Sentadilla búlgara explosiva",
+      "categoria": "potencia_pierna",
+      "equipamiento": [
+        "banco_plano",
+        "mancuernas"
+      ],
+      "patron_movimiento": "empuje_pierna_unilateral",
+      "unilateral_por_defecto": true,
+      "tecnica_base": "Empeine trasero sobre banco, bajada controlada y subida concéntrica rápida con control pélvico.",
+      "imagen_url": null,
+      "imagen_alt": "Sentadilla búlgara explosiva con mancuernas"
+    },
+    "curl-nordico-excentrico": {
+      "id": "curl-nordico-excentrico",
+      "nombre": "Curl nórdico excéntrico",
+      "categoria": "armadura_recepciones",
+      "equipamiento": [
+        "esterilla",
+        "soporte_tobillos"
+      ],
+      "patron_movimiento": "excentrico_isquiotibial",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Tobillos fijados, cadera extendida (línea recta de rodillas a hombros) y bajar lo más lento posible frenando con los isquios.",
+      "imagen_url": null,
+      "imagen_alt": "Curl nórdico excéntrico para isquiotibiales"
+    },
+    "soleo-escalon-carga": {
+      "id": "soleo-escalon-carga",
+      "nombre": "Sóleo en escalón con carga",
+      "categoria": "tobillo_rigidez",
+      "equipamiento": [
+        "escalon_cajon",
+        "mancuerna"
+      ],
+      "patron_movimiento": "flexion_plantar",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Pausa de 1 s abajo estirando el tendón de Aquiles y subida explosiva a máxima altura de talón.",
+      "imagen_url": null,
+      "imagen_alt": "Elevación de talón en escalón con mancuerna"
+    },
+    "soleo-isometrico-punta-pie": {
+      "id": "soleo-isometrico-punta-pie",
+      "nombre": "Sóleo isométrico pesado en punta de pie",
+      "categoria": "tobillo_rigidez",
+      "equipamiento": [
+        "escalon_cajon",
+        "mancuerna"
+      ],
+      "patron_movimiento": "isometrico_tobillo",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sostener elevación en punta de pie con carga pesada (rodilla ligeramente flexionada para focalizar sóleo y rigidez tendinosa).",
+      "imagen_url": null,
+      "imagen_alt": "Isométrico pesado de sóleo en punta de pie"
+    },
+    "tibial-pared-punteras": {
+      "id": "tibial-pared-punteras",
+      "nombre": "Elevación de punteras en pared (tibial anterior)",
+      "categoria": "tobillo_rigidez",
+      "equipamiento": [
+        "pared"
+      ],
+      "patron_movimiento": "dorsiflexion_tobillo",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Espalda apoyada en pared con talones adelantados, elevar punteras al máximo con rodillas rectas y bajar con control.",
+      "imagen_url": null,
+      "imagen_alt": "Elevación de punteras en pared para tibial anterior"
+    },
+    "elevacion-piernas-espaldera": {
+      "id": "elevacion-piernas-espaldera",
+      "nombre": "Elevación de piernas estrictas en espaldera",
+      "categoria": "compresion_core",
+      "equipamiento": [
+        "espaldera"
+      ],
+      "patron_movimiento": "compresion_pica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Espalda y lumbar completamente pegadas a la espaldera para evitar balanceo. Subir piernas juntas 100% estiradas y bajar en 2 s.",
+      "imagen_url": null,
+      "imagen_alt": "Elevación de piernas rectas en espaldera"
+    },
+    "compresion-espaldera-lsit-pica": {
+      "id": "compresion-espaldera-lsit-pica",
+      "nombre": "Compresión en espaldera (L-sit a pica estricta)",
+      "categoria": "compresion_core",
+      "equipamiento": [
+        "espaldera"
+      ],
+      "patron_movimiento": "compresion_pica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Colgado pegado a la espaldera, subir desde L-sit hasta cerrar pica máxima con rodillas bloqueadas y bajar controlado hasta L-sit.",
+      "imagen_url": null,
+      "imagen_alt": "Compresión estricta de L-sit a pica en espaldera"
+    },
+    "seated-pike-lifts": {
+      "id": "seated-pike-lifts",
+      "nombre": "Seated Pike Lifts",
+      "categoria": "compresion_core",
+      "equipamiento": [
+        "suelo",
+        "esterilla"
+      ],
+      "patron_movimiento": "compresion_pica_activa",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sentado en pica con espalda alta y manos apoyadas delante (a la altura de rodillas/muslos), elevar ambas piernas rectas sin echarse atrás.",
+      "imagen_url": null,
+      "imagen_alt": "Seated Pike Lifts en colchoneta"
+    },
+    "seated-straddle-lifts": {
+      "id": "seated-straddle-lifts",
+      "nombre": "Seated Straddle Lifts",
+      "categoria": "compresion_core",
+      "equipamiento": [
+        "suelo",
+        "esterilla",
+        "mancuernas"
+      ],
+      "patron_movimiento": "compresion_straddle_activa",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sentado con piernas abiertas y manos entre muslos, elevar piernas rectas juntas o por encima de un obstáculo bajo sin redondear atrás.",
+      "imagen_url": null,
+      "imagen_alt": "Seated Straddle Lifts sobre mancuerna"
+    },
+    "hollow-body-lastrado": {
+      "id": "hollow-body-lastrado",
+      "nombre": "Hollow Body lastrado",
+      "categoria": "tension_corporal",
+      "equipamiento": [
+        "suelo",
+        "esterilla",
+        "disco"
+      ],
+      "patron_movimiento": "antiextension_isometrica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Lumbar totalmente aplastada contra el suelo, disco ligero en manos sobre la cabeza, piernas rectas y elevadas a ~15 cm sin arquear.",
+      "imagen_url": null,
+      "imagen_alt": "Hollow Body isométrico con disco"
+    },
+    "arch-body": {
+      "id": "arch-body",
+      "nombre": "Arch Body (superman gimnástico)",
+      "categoria": "tension_corporal",
+      "equipamiento": [
+        "suelo",
+        "esterilla"
+      ],
+      "patron_movimiento": "extension_posterior_isometrica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Tumbado boca abajo, pies y rodillas juntas, brazos estirados al frente apretando glúteos, lumbar y dorsal en línea tensa.",
+      "imagen_url": null,
+      "imagen_alt": "Isométrico Arch Body boca abajo"
+    },
+    "dragon-flags-espaldera": {
+      "id": "dragon-flags-espaldera",
+      "nombre": "Dragon Flags en espaldera",
+      "categoria": "tension_corporal",
+      "equipamiento": [
+        "espaldera",
+        "banco_plano"
+      ],
+      "patron_movimiento": "antiextension_excentrica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sujetando el primer peldaño o borde de banco, bajar el cuerpo como una tabla recta desde escápulas sin doblar cadera.",
+      "imagen_url": null,
+      "imagen_alt": "Dragon Flags en espaldera o banco"
+    },
+    "face-pulls-polea": {
+      "id": "face-pulls-polea",
+      "nombre": "Face pulls en polea alta",
+      "categoria": "prehab",
+      "equipamiento": [
+        "polea",
+        "cuerda"
+      ],
+      "patron_movimiento": "traccion_rotacion_externa",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Tirar la cuerda hacia la frente acabando con rotación externa escapular (pulgares atrás) y control total.",
+      "imagen_url": null,
+      "imagen_alt": "Face pulls en polea alta con cuerda"
+    },
+    "curl-biceps-excentrico": {
+      "id": "curl-biceps-excentrico",
+      "nombre": "Curl de bíceps excéntrico",
+      "categoria": "prehab_tendon",
+      "equipamiento": [
+        "mancuernas",
+        "barra"
+      ],
+      "patron_movimiento": "flexion_codo_excentrica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Subida fluida y descenso muy lento (4 s) hasta extensión completa del codo para reforzar el tendón distal del bíceps.",
+      "imagen_url": null,
+      "imagen_alt": "Curl de bíceps con bajada excéntrica lenta"
+    },
+    "curl-inclinado-mancuernas-excentrico": {
+      "id": "curl-inclinado-mancuernas-excentrico",
+      "nombre": "Curl inclinado con mancuernas (excéntrica 4 s)",
+      "categoria": "prehab_tendon",
+      "equipamiento": [
+        "banco_inclinado",
+        "mancuernas"
+      ],
+      "patron_movimiento": "flexion_codo_excentrica",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Banco a ~45°, bajar durante 4 s hasta bloquear completamente el codo abajo sin soltar tensión tendinosa.",
+      "imagen_url": null,
+      "imagen_alt": "Curl inclinado de bíceps en banco a 45 grados"
+    },
+    "curl-martillo-mancuernas": {
+      "id": "curl-martillo-mancuernas",
+      "nombre": "Curl martillo con mancuernas",
+      "categoria": "biceps_braquiorradial",
+      "equipamiento": [
+        "mancuernas"
+      ],
+      "patron_movimiento": "flexion_codo_neutra",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Agarre neutro firme sin balancear el torso; fortalece braquiorradial y estabilización de codo.",
+      "imagen_url": null,
+      "imagen_alt": "Curl martillo con mancuernas"
+    },
+    "scapular-push-ups-anillas": {
+      "id": "scapular-push-ups-anillas",
+      "nombre": "Scapular push-ups en anillas",
+      "categoria": "prehab",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "protraccion_retraccion_escapular",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Cuerpo en hollow y codos 100% bloqueados; protracción y retracción lenta sobre anillas inestables.",
+      "imagen_url": null,
+      "imagen_alt": "Scapular push-ups en anillas"
+    },
+    "suspension-false-grip-anillas": {
+      "id": "suspension-false-grip-anillas",
+      "nombre": "Suspensión en False Grip en anillas",
+      "categoria": "agarre_anillas",
+      "equipamiento": [
+        "anillas"
+      ],
+      "patron_movimiento": "agarre_isometrico_anillas",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Apoyar el pliegue de la muñeca encima de la anilla abrazándola con la base de la palma. Descargar ligeramente con puntas al suelo si hace falta.",
+      "imagen_url": null,
+      "imagen_alt": "Suspensión en agarre falso (False Grip) en anillas"
+    },
+    "flexo-extension-muneca-mancuerna": {
+      "id": "flexo-extension-muneca-mancuerna",
+      "nombre": "Flexo-extensión de muñeca con mancuerna",
+      "categoria": "agarre_munecas",
+      "equipamiento": [
+        "banco_plano",
+        "mancuernas"
+      ],
+      "patron_movimiento": "flexion_extension_muneca",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Antebrazo apoyado plano en banco con mano fuera; completar repeticiones en flexión (palma arriba) y luego en extensión (palma abajo, menos peso).",
+      "imagen_url": null,
+      "imagen_alt": "Flexión y extensión de muñeca con mancuerna sobre banco"
+    },
+    "suspension-barra": {
+      "id": "suspension-barra",
+      "nombre": "Suspensión en barra fija",
+      "categoria": "agarre",
+      "equipamiento": [
+        "barra_dominadas"
+      ],
+      "patron_movimiento": "agarre_isometrico",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Colgado activo/pasivo en barra para resistencia de dedos y antebrazos.",
+      "imagen_url": null,
+      "imagen_alt": "Suspensión colgado en barra fija"
+    },
+    "suspension-barra-toalla": {
+      "id": "suspension-barra-toalla",
+      "nombre": "Suspensión en barra con toalla",
+      "categoria": "agarre",
+      "equipamiento": [
+        "barra_dominadas",
+        "toalla"
+      ],
+      "patron_movimiento": "agarre_isometrico_pinza",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Pasar toallas por la barra y colgarse apretando fuerte con agarre vertical de dedos y pulgar.",
+      "imagen_url": null,
+      "imagen_alt": "Suspensión en barra sujetando toallas"
+    },
+    "jefferson-curls": {
+      "id": "jefferson-curls",
+      "nombre": "Jefferson Curls",
+      "categoria": "flexibilidad_cargada",
+      "equipamiento": [
+        "cajon_escalon",
+        "mancuerna"
+      ],
+      "patron_movimiento": "flexibilidad_pica_cargada",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "De pie en elevación con rodillas 100% bloqueadas y peso ligero. Enrollar columna vértebra a vértebra hacia abajo buscando elongación profunda en pica y volver igual.",
+      "imagen_url": null,
+      "imagen_alt": "Jefferson Curls en escalón con mancuerna ligera"
+    },
+    "pancake-cargado-disco": {
+      "id": "pancake-cargado-disco",
+      "nombre": "Pancake cargado con disco",
+      "categoria": "flexibilidad_cargada",
+      "equipamiento": [
+        "suelo",
+        "disco"
+      ],
+      "patron_movimiento": "flexibilidad_straddle_cargada",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Sentado con piernas abiertas al máximo, sostener disco ligero y plegarse desde la cadera con espalda lo más neutra posible.",
+      "imagen_url": null,
+      "imagen_alt": "Estiramiento Pancake cargado con disco"
+    },
+    "apertura-hombros-espaldera": {
+      "id": "apertura-hombros-espaldera",
+      "nombre": "Apertura de hombros en espaldera",
+      "categoria": "flexibilidad_cargada",
+      "equipamiento": [
+        "espaldera"
+      ],
+      "patron_movimiento": "flexibilidad_hombro",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Manos en espaldera a anchura de hombros, dejar caer el pecho hacia el suelo manteniendo espalda neutra para abrir ángulo de hombro.",
+      "imagen_url": null,
+      "imagen_alt": "Apertura de hombros en espaldera"
+    },
+    "apertura-hombros-banco-pica": {
+      "id": "apertura-hombros-banco-pica",
+      "nombre": "Apertura de hombros en banco con pica/disco",
+      "categoria": "flexibilidad_cargada",
+      "equipamiento": [
+        "banco_plano",
+        "pica",
+        "disco"
+      ],
+      "patron_movimiento": "flexibilidad_hombro_cargada",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Codos apoyados en banco sosteniendo pica o disco ligero tras la cabeza, dejando abrir axilas con costillas recogidas.",
+      "imagen_url": null,
+      "imagen_alt": "Apertura cargada de hombros en banco con pica"
+    },
+    "colgado-pasivo-barra": {
+      "id": "colgado-pasivo-barra",
+      "nombre": "Colgado pasivo en barra",
+      "categoria": "flexibilidad_cargada",
+      "equipamiento": [
+        "barra_dominadas"
+      ],
+      "patron_movimiento": "descompresion_dorsal_hombro",
+      "unilateral_por_defecto": false,
+      "tecnica_base": "Soltar hombros hacia orejas para descomprimir columna y estirar dorsal y cápsula escapular.",
+      "imagen_url": null,
+      "imagen_alt": "Colgado pasivo en barra fija"
+    },
+    "estiramiento-tobillo-disco-rodilla": {
+      "id": "estiramiento-tobillo-disco-rodilla",
+      "nombre": "Estiramiento de tobillo cargado con disco sobre rodilla",
+      "categoria": "flexibilidad_cargada",
+      "equipamiento": [
+        "disco",
+        "suelo"
+      ],
+      "patron_movimiento": "movilidad_dorsiflexion_tobillo",
+      "unilateral_por_defecto": true,
+      "tecnica_base": "En posición de caballero con disco apoyado sobre rodilla adelantada, llevar rodilla más allá de la punta del pie sin levantar el talón.",
+      "imagen_url": null,
+      "imagen_alt": "Estiramiento cargado de dorsiflexión de tobillo"
+    }
+  }
+}

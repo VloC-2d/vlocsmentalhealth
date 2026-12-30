@@ -96,6 +96,16 @@ export interface DashboardViewProps {
   onOpenGym?: () => void
   onOpenNightClose?: () => void
   onOpenShop?: () => void
+  gymV3Summary?: {
+    routineTitle: string
+    statusKind: 'session' | 'rest' | 'gymnastics'
+    activeLabel: string | null
+    activeTitle: string | null
+    nextLabel: string | null
+    nextTitle: string | null
+    isDeload: boolean
+    doneToday: boolean
+  } | null
   showSyncToast: (message: string, actionLabel?: string, onAction?: () => void) => void
 }
 
@@ -224,6 +234,7 @@ export function DashboardView({
   onOpenGym,
   onOpenNightClose,
   onOpenShop,
+  gymV3Summary = null,
   showSyncToast,
 }: DashboardViewProps) {
   const { sessionTimer } = useGlobalTimer()
@@ -709,11 +720,12 @@ export function DashboardView({
   )
   const workoutDoneToday = useMemo(() => {
     return (
+      Boolean(gymV3Summary?.doneToday) ||
       workoutsFile.data.sessions.some((s) => s.date === today) ||
       gymSessions.some((s) => s.date === todayIsoLocal) ||
       clubSessions.some((s) => s.date === todayIsoLocal)
     )
-  }, [workoutsFile.data.sessions, gymSessions, clubSessions, today, todayIsoLocal])
+  }, [gymV3Summary?.doneToday, workoutsFile.data.sessions, gymSessions, clubSessions, today, todayIsoLocal])
   const checkinDoneToday =
     todayCheckin.sleepHours !== null && todayCheckin.bodyState !== null
 
@@ -1403,7 +1415,44 @@ export function DashboardView({
         )}
 
         {/* Contextual Hero Card */}
-        {todayWorkoutSplit ? (
+        {gymV3Summary ? (
+          <button
+            type="button"
+            className="dash-mobile__hero"
+            onClick={() => (onOpenGym ? onOpenGym() : onOpenPersonalSubView('workouts'))}
+          >
+            <div className="dash-mobile__hero-meta">
+              <div className="dash-now__kicker-row">
+                <span className="dash-now__kicker">
+                  {gymV3Summary.statusKind === 'session' ? 'Next up' : 'Training'}
+                </span>
+                {gymV3Summary.isDeload && (
+                  <span className="gv3-pill gv3-pill--amber">Deload</span>
+                )}
+                {activeVacation && (
+                  <span className="dash-now__vac-pill">{`Vacation · ${activeVacation.name}`}</span>
+                )}
+              </div>
+              <p className="dash-mobile__hero-title">
+                {gymV3Summary.statusKind === 'session' && gymV3Summary.activeLabel
+                  ? `Today's Workout · ${gymV3Summary.activeLabel}`
+                  : gymV3Summary.statusKind === 'rest'
+                    ? 'Rest Day'
+                    : 'Club Gymnastics'}
+              </p>
+              <p className="dash-mobile__hero-sub">
+                {gymV3Summary.statusKind === 'session' && gymV3Summary.activeLabel
+                  ? gymV3Summary.doneToday
+                    ? 'Session logged today'
+                    : (gymV3Summary.activeTitle ?? gymV3Summary.routineTitle)
+                  : `Next: ${gymV3Summary.nextLabel ?? 'Session'}${
+                      gymV3Summary.nextTitle ? ` · ${gymV3Summary.nextTitle}` : ''
+                    }`}
+              </p>
+            </div>
+            <span className="dash-mobile__hero-arrow" aria-hidden="true">→</span>
+          </button>
+        ) : todayWorkoutSplit ? (
           <button
             type="button"
             className="dash-mobile__hero"

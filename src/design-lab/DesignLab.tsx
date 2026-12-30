@@ -48,6 +48,8 @@ import {
   normalizeHabitDays,
 } from './BentoWidgets'
 import { WorkoutsView } from './WorkoutsView'
+import type { SesionRutina } from './gymV3Engine'
+import { useGymV3 } from '../lib/useGymV3'
 import { FinancesView } from './FinancesView'
 import personalHabitsImg from './assets/personal-habits.jpg'
 import personalFinancesImg from './assets/personal-finances.jpg'
@@ -279,6 +281,7 @@ function DesignLabInner({
     EMPTY_PROGRESS,
   )
   const gamification = useGamification()
+  const gymV3 = useGymV3()
 
   const [syncToast, setSyncToast] = useState<{
     message: string
@@ -816,10 +819,35 @@ function DesignLabInner({
   }, [habitsFile.data, weekKey])
 
   const currentMonthKey = monthKey(now)
-  const workoutsThisMonthCount = useMemo(
-    () => workoutsFile.data.sessions.filter((s) => s.date.startsWith(currentMonthKey)).length,
-    [workoutsFile.data.sessions, currentMonthKey],
-  )
+  const workoutsThisMonthCount = useMemo(() => {
+    const v3Count = gymV3.sessions.filter((s) => s.fecha.startsWith(currentMonthKey)).length
+    if (v3Count > 0 || gymV3.sessions.length > 0) return v3Count
+    return workoutsFile.data.sessions.filter((s) => s.date.startsWith(currentMonthKey)).length
+  }, [gymV3.sessions, workoutsFile.data.sessions, currentMonthKey])
+
+  const gymV3Summary = useMemo(() => {
+    if (!gymV3.resolved) return null
+    const { rutina, statusKind, activeSession, nextSession, periodizationInfo } = gymV3.resolved
+    const doneToday = Boolean(
+      activeSession &&
+        gymV3.sessions.some(
+          (s) =>
+            s.fecha === today &&
+            s.rutina_id === rutina.id &&
+            s.sesion_id === activeSession.id,
+        ),
+    )
+    return {
+      routineTitle: rutina.titulo,
+      statusKind,
+      activeLabel: activeSession?.etiqueta_dia ?? null,
+      activeTitle: activeSession?.titulo ?? null,
+      nextLabel: nextSession?.etiqueta_dia ?? null,
+      nextTitle: nextSession?.titulo ?? null,
+      isDeload: Boolean(periodizationInfo?.isDeload),
+      doneToday,
+    }
+  }, [gymV3.resolved, gymV3.sessions, today])
 
   const projectsSummary = useMemo(() => {
     let active = 0
@@ -1821,6 +1849,19 @@ function DesignLabInner({
     }))
   }
 
+  const handleCompleteGymV3Session = useCallback(
+    async (sesion: SesionRutina, dateIso: string): Promise<void> => {
+      await gymV3.completeSession(sesion, dateIso)
+      void gamification.logSimpleGymSession({
+        date: dateIso,
+        splitName: `${sesion.etiqueta_dia} · ${sesion.titulo}`,
+        splitId: sesion.id,
+      })
+      showSyncToast(`Workout logged · ${sesion.etiqueta_dia}`)
+    },
+    [gymV3, gamification, showSyncToast],
+  )
+
   const handleCompleteWorkoutRoutine = useCallback(
     (split: WorkoutSplit, splitIdx: number): void => {
       const dateIso = todayISO()
@@ -1940,6 +1981,8 @@ function DesignLabInner({
           onExamDeleted={handleExamDeletedFromStats}
           onGemLogged={handleGemLoggedFromStats}
           vacations={calendarFile.data.vacations ?? []}
+          gymV3={gymV3}
+          onCompleteGymV3Session={handleCompleteGymV3Session}
           workoutsFile={workoutsFile.data}
           onCompleteWorkoutRoutine={handleCompleteWorkoutRoutine}
           onSwitchWorkoutSplit={handleSwitchWorkoutSplit}
@@ -2253,6 +2296,8 @@ function DesignLabInner({
 
           {personalView === 'workouts' && (
             <WorkoutsView
+              gymV3={gymV3}
+              onCompleteGymV3Session={handleCompleteGymV3Session}
               workoutsFile={workoutsFile.data}
               onUpdateWorkouts={workoutsFile.update}
               onCompleteRoutine={handleCompleteWorkoutRoutine}
@@ -2452,6 +2497,7 @@ function DesignLabInner({
                 setOpenStatsShopNonce((n) => n + 1)
                 openStatsSubView('hub')
               }}
+              gymV3Summary={gymV3Summary}
               onOpenPractice={handleOpenPractice}
               onOpenCheckin={handleOpenManualCheckin}
               onAddTask={handleAddTask}

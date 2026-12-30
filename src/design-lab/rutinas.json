@@ -1,0 +1,2299 @@
+{
+  "schema_version": "3.0",
+  "tipo_archivo": "catalogo_rutinas",
+  "rutinas": {
+    "navidad-provisional-2026": {
+      "id": "navidad-provisional-2026",
+      "titulo": "Bloque de Choque Navideño (Sin Gimnasia)",
+      "enfoque_principal": "fuerza_potencia",
+      "enfoques_secundarios": [
+        "potencia_reactividad",
+        "tecnica_especifica",
+        "movilidad_flexibilidad"
+      ],
+      "enfoque_descripcion": "Fuerza máxima neural, potencia/reactividad rápida (RFD y rebote), brazo recto (SAS) y flexibilidad cargada para aprovechar el parón sin club.",
+      "contexto_deportivo": "gimnasia_artistica_masculina",
+      "slot_reemplazable": "bloque_gimnasio_general",
+      "es_provisional": true,
+      "disponibilidad": {
+        "dias_semana": 5,
+        "modo": "rotativo",
+        "secuencia": [
+          "D1",
+          "D2",
+          "D3",
+          "DESCANSO",
+          "D4",
+          "D5",
+          "DESCANSO"
+        ],
+        "adaptable_a_dias": [
+          3,
+          4,
+          5
+        ],
+        "prioridad_si_menos_dias": {
+          "3": [
+            "D1",
+            "D2",
+            "D3"
+          ],
+          "4": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ],
+          "5": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5"
+          ]
+        },
+        "regla_adaptacion": "Si solo hay 3 o 4 días disponibles esa semana, usar las sesiones de prioridad_si_menos_dias. Si un festivo cierra el gimnasio, cuenta como descanso y se retoma por donde iba."
+      },
+      "usa_tracker_externo_pesos": true,
+      "tracker_pesos": "Symmetry",
+      "periodizacion": null,
+      "notas_generales": [
+        "Los pesos se registran externamente en Symmetry.",
+        "No saltarse el bloque de flexibilidad cargada al final de cada sesión (5 días/semana aceleran pica, pancake y hombros).",
+        "Evitar hacer D2 (pierna pesada) la víspera del primer día de vuelta al club; cuadrar D4 o descanso antes de retomar suelo."
+      ],
+      "calentamientos_reutilizables": {
+        "base": {
+          "duracion_min": "10",
+          "ejercicios": [
+            {
+              "ejercicio_id": "movilidad-munecas-suelo",
+              "series": null,
+              "cantidad": "2–3",
+              "unidad": "minutos",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "scapular-push-ups",
+              "series": 1,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": "Alternar con pull-ups según sesión"
+            },
+            {
+              "ejercicio_id": "scapular-pull-ups",
+              "series": 1,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "rotaciones-externas-polea",
+              "series": 2,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": true,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "aproximacion-primer-ejercicio",
+              "series": null,
+              "cantidad": "Progresivo",
+              "unidad": "progresivo",
+              "unilateral": false,
+              "notas_sesion": null
+            }
+          ]
+        }
+      },
+      "sesiones": [
+        {
+          "id": "D1",
+          "etiqueta_dia": "Día 1",
+          "prioridad": 1,
+          "titulo": "Empuje, Brazo Recto (SAS) y Bloqueo de Pino",
+          "enfoque_sesion": "fuerza_potencia",
+          "descripcion": "Fuerza máxima de empuje, transferencia a planche/anillas y bloqueo sobre la cabeza.",
+          "calentamiento_ref": "base",
+          "ejercicios": [
+            {
+              "ejercicio_id": "press-banca-barra",
+              "orden": "1A",
+              "grupo": "1",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "~85%",
+              "notas_sesion": "Pausa 0,5 s abajo",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "1B",
+                "transicion": "3–4 min"
+              }
+            },
+            {
+              "ejercicio_id": "flexiones-pliometricas",
+              "orden": "1B",
+              "grupo": "1",
+              "modalidad": "cluster",
+              "series": 4,
+              "cantidad": "(2+2+2)",
+              "unidad": "cluster",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Máximo vuelo",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "flexiones-pliometricas-banco",
+                "series": 4,
+                "cantidad": "(2+2+2)",
+                "unidad": "cluster"
+              },
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": "15 s",
+                "siguiente_orden": "1A",
+                "transicion": "3 min"
+              }
+            },
+            {
+              "ejercicio_id": "press-zanetti-banco",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "6–8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2–3",
+              "intensidad": "Codos 100%",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "planche-leans",
+                "series": 4,
+                "cantidad": "12",
+                "unidad": "segundos"
+              },
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "press-militar-estricto-barra",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "4–5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Empuje de hombros arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "fondos-paralelas-lastrados",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Bloqueo + hombros abajo",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "triceps-overhead-polea-cuerda",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "elevaciones-y-banco-inclinado",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "10–12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Control total",
+              "notas_sesion": "Pausa 2 s arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "elevacion-piernas-espaldera",
+              "orden": "7",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Sin balanceo",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "face-pulls-polea",
+              "orden": "8A",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Ligero-moderado",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8B",
+                "transicion": "Tras 8A"
+              }
+            },
+            {
+              "ejercicio_id": "curl-biceps-excentrico",
+              "orden": "8B",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 2,
+              "cantidad": "8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Ligero-moderado",
+              "notas_sesion": "Bajada lenta 4 s",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "15–20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "6–8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "apertura-hombros-espaldera",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "D2",
+          "etiqueta_dia": "Día 2",
+          "prioridad": 2,
+          "titulo": "Pierna Potencia, Rebote Reactivo y Compresión",
+          "enfoque_sesion": "potencia_reactividad",
+          "descripcion": "Construir el muelle de tobillo y potencia de piernas sin fatiga previa de suelo.",
+          "calentamiento_ref": "base",
+          "ejercicios": [
+            {
+              "ejercicio_id": "pogos-reactivos-dos-piernas",
+              "orden": "1",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "20",
+              "unidad": "botes",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Contacto <200 ms",
+              "notas_sesion": "Tobillo rígido",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "pogos-una-pierna-suaves",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 2,
+              "cantidad": "10",
+              "unidad": "botes",
+              "unilateral": true,
+              "rir": null,
+              "intensidad": "Contacto rápido",
+              "notas_sesion": "Estabilidad y rigidez",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "peso-muerto-barra-hexagonal",
+              "orden": "3A",
+              "grupo": "3",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "~85%",
+              "notas_sesion": "Aceleración máxima",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "3B",
+                "transicion": "3–4 min"
+              }
+            },
+            {
+              "ejercicio_id": "saltos-cajon-parado",
+              "orden": "3B",
+              "grupo": "3",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Altura máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "3A",
+                "transicion": "3 min"
+              }
+            },
+            {
+              "ejercicio_id": "sentadilla-bulgara-explosiva",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": true,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Subida rápida",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "curl-nordico-excentrico",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Bajada lo más lenta posible",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "soleo-escalon-carga",
+              "orden": "6A",
+              "grupo": "6",
+              "modalidad": "combinado",
+              "series": 4,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Pausa abajo",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "6B",
+                "transicion": "Tras 6A"
+              }
+            },
+            {
+              "ejercicio_id": "tibial-pared-punteras",
+              "orden": "6B",
+              "grupo": "6",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "15",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "seated-pike-lifts",
+              "orden": "7A",
+              "grupo": "7",
+              "modalidad": "superserie",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Piernas rectas",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "7B",
+                "transicion": "0 s"
+              }
+            },
+            {
+              "ejercicio_id": "seated-straddle-lifts",
+              "orden": "7B",
+              "grupo": "7",
+              "modalidad": "superserie",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Piernas rectas",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "7A",
+                "transicion": "90 s"
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "pancake-cargado-disco",
+                "series": 4,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "6–8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "estiramiento-tobillo-disco-rodilla",
+                "series": 2,
+                "cantidad": "45",
+                "unidad": "segundos",
+                "unilateral": true,
+                "notas_sesion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "D3",
+          "etiqueta_dia": "Día 3",
+          "prioridad": 3,
+          "titulo": "Tracción, Anillas (SAS), Bíceps Tendinoso y Agarre",
+          "enfoque_sesion": "fuerza_potencia",
+          "descripcion": "Blindar dorsal, codos y agarre falso.",
+          "calentamiento_ref": "base",
+          "ejercicios": [
+            {
+              "ejercicio_id": "dominadas-estrictas-lastradas",
+              "orden": "1A",
+              "grupo": "1",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "~85%",
+              "notas_sesion": "Rango completo",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "1B",
+                "transicion": "3–4 min"
+              }
+            },
+            {
+              "ejercicio_id": "slams-balon-medicinal",
+              "orden": "1B",
+              "grupo": "1",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Máxima velocidad",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "dominadas-explosivas-pecho",
+                "series": 4,
+                "cantidad": "(2+2)",
+                "unidad": "cluster"
+              },
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "1A",
+                "transicion": "3 min"
+              }
+            },
+            {
+              "ejercicio_id": "skin-the-cat-lever-anillas",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "3–5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2–3",
+              "intensidad": "Codos 100%",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "isometrico-lever-anillas",
+                "series": 4,
+                "cantidad": "8–10",
+                "unidad": "segundos"
+              },
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "remo-horizontal-anillas",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "6–8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Cuerpo en hollow, pausa 1 s arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "pullover-polea-alta-brazos-rectos",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "curl-inclinado-mancuernas-excentrico",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "6–8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1–2",
+              "intensidad": null,
+              "notas_sesion": "Banco 45°, bajada lenta 4 s",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "curl-martillo-mancuernas",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "suspension-false-grip-anillas",
+              "orden": "7",
+              "grupo": null,
+              "modalidad": "isometrico",
+              "series": 4,
+              "cantidad": "15–20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "flexo-extension-muneca-mancuerna",
+              "orden": "8A",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "12–15",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": "12–15 flexión y 12–15 extensión",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8B",
+                "transicion": "Tras 8A"
+              }
+            },
+            {
+              "ejercicio_id": "suspension-barra",
+              "orden": "8B",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "25",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "15–20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "apertura-hombros-espaldera",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "colgado-pasivo-barra",
+                "series": 2,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "6–8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "D4",
+          "etiqueta_dia": "Día 4",
+          "prioridad": 4,
+          "titulo": "Simulador de Gimnasia: Pino, Colocación y Anillas Soporte",
+          "enfoque_sesion": "tecnica_especifica",
+          "descripcion": "Evitar oxidarse sin club: máxima técnica, línea y fuerza específica de aparatos.",
+          "calentamiento_ref": "base",
+          "ejercicios": [
+            {
+              "ejercicio_id": "practica-pino-pecho-pared",
+              "orden": "1",
+              "grupo": null,
+              "modalidad": "practica_tecnica",
+              "series": null,
+              "cantidad": "12–15",
+              "unidad": "minutos",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Calidad técnica, sin fatiga",
+              "notas_sesion": "Despegues de dedos",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "Libre",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "entradas-excentricos-pino-fuerza",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 5,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "Codos rectos",
+              "notas_sesion": "Espaldera o paralelas",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "soporte-anillas-rto",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "isometrico",
+              "series": 4,
+              "cantidad": "20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Hombros abajo",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "fondos-anillas-estrictos",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Bloqueo RTO arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2–3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "pike-push-ups-elevados-cajon",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "hspu-asistido",
+                "series": 4,
+                "cantidad": "5–6",
+                "unidad": "reps"
+              },
+              "descanso": {
+                "entre_series": "2–3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "planche-leans",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "isometrico",
+              "series": 4,
+              "cantidad": "10–12",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "2–3",
+              "intensidad": null,
+              "notas_sesion": "Protracción máxima",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "compresion-espaldera-lsit-pica",
+              "orden": "7",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "6–8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Control total",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "hollow-body-lastrado",
+              "orden": "8A",
+              "grupo": "8",
+              "modalidad": "superserie",
+              "series": 3,
+              "cantidad": "30",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Rigidez máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "8B",
+                "transicion": "0 s"
+              }
+            },
+            {
+              "ejercicio_id": "arch-body",
+              "orden": "8B",
+              "grupo": "8",
+              "modalidad": "superserie",
+              "series": 3,
+              "cantidad": "30",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Rigidez máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8A",
+                "transicion": "60–90 s"
+              }
+            },
+            {
+              "ejercicio_id": "scapular-push-ups-anillas",
+              "orden": "9A",
+              "grupo": "9",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Controlado",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": "9B",
+                "transicion": "Tras 9A"
+              }
+            },
+            {
+              "ejercicio_id": "rotaciones-externas-polea",
+              "orden": "9B",
+              "grupo": "9",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": true,
+              "rir": null,
+              "intensidad": "Controlado",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "pancake-cargado-disco",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "apertura-hombros-banco-pica",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "D5",
+          "etiqueta_dia": "Día 5",
+          "prioridad": 5,
+          "titulo": "Rebote Ultrarrápido (Drop Jumps), Explosividad Global y Armadura",
+          "enfoque_sesion": "potencia_reactividad",
+          "descripcion": "Sesión rápida y eléctrica para transferir la fuerza acumulada a velocidad pura.",
+          "calentamiento_ref": "base",
+          "ejercicios": [
+            {
+              "ejercicio_id": "drop-jumps-cajon-bajo",
+              "orden": "1",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Contacto <180 ms",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2–3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "lanzamientos-balon-medicinal-block",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Velocidad máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "saltos-barra-hexagonal-ligera",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "cluster",
+              "series": 4,
+              "cantidad": "(2+2)",
+              "unidad": "cluster",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "~25–30% 1RM · Máximo despegue",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "broad-jumps",
+                "series": 4,
+                "cantidad": "(2+2)",
+                "unidad": "cluster"
+              },
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": "15 s",
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "dominadas-explosivas-pecho",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "cluster",
+              "series": 4,
+              "cantidad": "(2+2)",
+              "unidad": "cluster",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Máxima aceleración",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2–3 min",
+                "intra_cluster": "15 s",
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "fondos-explosivos-paralelas",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Velocidad máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "remo-explosivo-anillas",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Explosivo",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "soleo-isometrico-punta-pie",
+              "orden": "7A",
+              "grupo": "7",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "25",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Rigidez",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "7B",
+                "transicion": "Tras 7A"
+              }
+            },
+            {
+              "ejercicio_id": "tibial-pared-punteras",
+              "orden": "7B",
+              "grupo": "7",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "15",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "dragon-flags-espaldera",
+              "orden": "8A",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8B",
+                "transicion": "Tras 8A"
+              }
+            },
+            {
+              "ejercicio_id": "suspension-barra-toalla",
+              "orden": "8B",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "15–20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "pancake-cargado-disco",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "apertura-hombros-espaldera",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "gimnasia-regular-3dias-v1": {
+      "id": "gimnasia-regular-3dias-v1",
+      "titulo": "Mesociclo Regular de Fuerza y Potencia (Con Gimnasia M-J-S)",
+      "enfoque_principal": "fuerza_potencia",
+      "enfoques_secundarios": [
+        "potencia_reactividad",
+        "tecnica_especifica",
+        "movilidad_flexibilidad"
+      ],
+      "enfoque_descripcion": "Rutina híbrida de 3 días (L-X-V) diseñada para convivir con 3 días de gimnasia artística (M-J-S) sin interferencia ni fatiga en el suelo.",
+      "contexto_deportivo": "gimnasia_artistica_masculina",
+      "slot_reemplazable": "bloque_gimnasio_general",
+      "es_provisional": false,
+      "disponibilidad": {
+        "dias_semana": 3,
+        "modo": "dias_fijos",
+        "secuencia": [
+          "A",
+          "GIMNASIA",
+          "B",
+          "GIMNASIA",
+          "C",
+          "GIMNASIA",
+          "DESCANSO"
+        ],
+        "adaptable_a_dias": [
+          2,
+          3
+        ],
+        "prioridad_si_menos_dias": {
+          "2": [
+            "A",
+            "B"
+          ],
+          "3": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "regla_adaptacion": "Mantener lunes/miércoles/viernes en gimnasio, martes/jueves/sábado en club y domingo de descanso total. La pierna pesada va solo el miércoles para llegar elástico al sábado."
+      },
+      "usa_tracker_externo_pesos": true,
+      "tracker_pesos": "Symmetry",
+      "periodizacion": {
+        "semanas_totales": 6,
+        "notas_semanas": {
+          "1": "Introducción: RIR 2 en básicos y RIR 3 en SAS; priorizar velocidad de rebote y codos bloqueados.",
+          "2": "Consolidación: ligera subida de carga o tempo más controlado en bajadas SAS.",
+          "3": "Pico de volumen: +1 serie en principal si hay energía o ligera progresión de carga.",
+          "4": "Sobrecarga neural: máxima carga dentro de RIR 2 manteniendo palancas SAS estables.",
+          "5": "Pico del ciclo: buscar +1 rep o ligera subida manteniendo técnica limpia.",
+          "6": "Descarga (deload): reducir series al 50%, intensidad moderada, sin pliometría pesada."
+        }
+      },
+      "notas_generales": [
+        "Los pesos se registran externamente en Symmetry.",
+        "Nunca entrenar al fallo en ejercicios principales: mantener RIR 2 en básicos y RIR 2–3 en SAS.",
+        "Cortar bloques explosivos si cae la velocidad de despegue (~10%)."
+      ],
+      "calentamientos_reutilizables": {
+        "empuje": {
+          "duracion_min": "10",
+          "ejercicios": [
+            {
+              "ejercicio_id": "movilidad-munecas-suelo",
+              "series": null,
+              "cantidad": "2",
+              "unidad": "minutos",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "scapular-push-ups",
+              "series": 2,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "rotaciones-externas-polea",
+              "series": 2,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": true,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "dislocaciones-banda-pica",
+              "series": 1,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "aproximacion-primer-ejercicio",
+              "series": 3,
+              "cantidad": "5 / 3 / 2",
+              "unidad": "progresivo",
+              "unilateral": false,
+              "notas_sesion": null
+            }
+          ]
+        },
+        "traccion_pierna": {
+          "duracion_min": "10",
+          "ejercicios": [
+            {
+              "ejercicio_id": "movilidad-munecas-suelo",
+              "series": null,
+              "cantidad": "2",
+              "unidad": "minutos",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "scapular-pull-ups",
+              "series": 2,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "soporte-anillas-rto",
+              "series": 2,
+              "cantidad": "10",
+              "unidad": "segundos",
+              "unilateral": false,
+              "notas_sesion": "Calentamiento ligero"
+            },
+            {
+              "ejercicio_id": "movilidad-cadera-dinamica",
+              "series": null,
+              "cantidad": "2",
+              "unidad": "minutos",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "aproximacion-primer-ejercicio",
+              "series": 3,
+              "cantidad": "5 / 3 / 2",
+              "unidad": "progresivo",
+              "unilateral": false,
+              "notas_sesion": null
+            }
+          ]
+        },
+        "colocacion_pino": {
+          "duracion_min": "10",
+          "ejercicios": [
+            {
+              "ejercicio_id": "movilidad-munecas-suelo",
+              "series": null,
+              "cantidad": "2",
+              "unidad": "minutos",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "scapular-push-ups",
+              "series": 2,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "face-pulls-polea",
+              "series": 2,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": "Ligero"
+            },
+            {
+              "ejercicio_id": "dislocaciones-banda-pica",
+              "series": 1,
+              "cantidad": "10",
+              "unidad": "reps",
+              "unilateral": false,
+              "notas_sesion": null
+            },
+            {
+              "ejercicio_id": "pino-pared-calentamiento",
+              "series": 2,
+              "cantidad": "20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "notas_sesion": null
+            }
+          ]
+        }
+      },
+      "sesiones": [
+        {
+          "id": "A",
+          "etiqueta_dia": "Lunes (Día A)",
+          "prioridad": 1,
+          "titulo": "Empuje, Pino, Bloqueo y Rebote Reactivo",
+          "enfoque_sesion": "fuerza_potencia",
+          "descripcion": "Rigidez de tobillo para rebote, contraste PAPE de empuje, brazo recto (SAS) y compresión en pica.",
+          "calentamiento_ref": "empuje",
+          "ejercicios": [
+            {
+              "ejercicio_id": "pogos-reactivos-dos-piernas",
+              "orden": "1",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "20",
+              "unidad": "botes",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Contacto <200 ms",
+              "notas_sesion": "Tobillo rígido",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "press-banca-barra",
+              "orden": "2A",
+              "grupo": "2",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "~85%",
+              "notas_sesion": "Pausa 0,5 s abajo",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "2B",
+                "transicion": "3–4 min"
+              }
+            },
+            {
+              "ejercicio_id": "flexiones-pliometricas",
+              "orden": "2B",
+              "grupo": "2",
+              "modalidad": "cluster",
+              "series": 4,
+              "cantidad": "(2+2+2)",
+              "unidad": "cluster",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Máximo vuelo",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "flexiones-pliometricas-banco",
+                "series": 4,
+                "cantidad": "(2+2+2)",
+                "unidad": "cluster"
+              },
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": "15 s",
+                "siguiente_orden": "2A",
+                "transicion": "3 min"
+              }
+            },
+            {
+              "ejercicio_id": "press-zanetti-banco",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "6–8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2–3",
+              "intensidad": "Codos 100%",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "planche-leans",
+                "series": 4,
+                "cantidad": "10–12",
+                "unidad": "segundos"
+              },
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "press-militar-estricto-barra",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "4–5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Empuje de hombros arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "triceps-overhead-polea-cuerda",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Bloqueo firme",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "elevacion-piernas-espaldera",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Sin balanceo",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "seated-pike-lifts",
+              "orden": "7",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "10–12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Piernas rectas",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "face-pulls-polea",
+              "orden": "8A",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Ligero-moderado",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8B",
+                "transicion": "Tras 8A"
+              }
+            },
+            {
+              "ejercicio_id": "curl-biceps-excentrico",
+              "orden": "8B",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 2,
+              "cantidad": "8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Ligero-moderado",
+              "notas_sesion": "Bajada 4 s",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "15–20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "6–8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "apertura-hombros-espaldera",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "etiqueta_dia": "Miércoles (Día B)",
+          "prioridad": 2,
+          "titulo": "Tracción, Anillas, Potencia de Pierna y Agarre",
+          "enfoque_sesion": "fuerza_potencia",
+          "descripcion": "Único día pesado de pierna, tracción máxima, anillas SAS, agarre falso y tensión corporal.",
+          "calentamiento_ref": "traccion_pierna",
+          "ejercicios": [
+            {
+              "ejercicio_id": "peso-muerto-barra-hexagonal",
+              "orden": "1A",
+              "grupo": "1",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "~80–85%",
+              "notas_sesion": "Aceleración máxima",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "1B",
+                "transicion": "3–4 min"
+              }
+            },
+            {
+              "ejercicio_id": "saltos-cajon-parado",
+              "orden": "1B",
+              "grupo": "1",
+              "modalidad": "contraste_pape",
+              "series": 4,
+              "cantidad": "3",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Altura máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "1A",
+                "transicion": "3 min"
+              }
+            },
+            {
+              "ejercicio_id": "curl-nordico-excentrico",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "Bajada lenta",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "dominadas-estrictas-lastradas",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "3–4 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "skin-the-cat-lever-anillas",
+              "orden": "4",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "3–5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2–3",
+              "intensidad": "Codos 100%",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "isometrico-lever-anillas",
+                "series": 4,
+                "cantidad": "8–10",
+                "unidad": "segundos"
+              },
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "remo-horizontal-anillas",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "6–8",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "pullover-polea-alta-brazos-rectos",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "8–10",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Codos rectos",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "suspension-false-grip-anillas",
+              "orden": "7A",
+              "grupo": "7",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "15–20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "7B",
+                "transicion": "Tras 7A"
+              }
+            },
+            {
+              "ejercicio_id": "flexo-extension-muneca-mancuerna",
+              "orden": "7B",
+              "grupo": "7",
+              "modalidad": "combinado",
+              "series": 2,
+              "cantidad": "15",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": "Flexión y extensión",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "hollow-body-lastrado",
+              "orden": "8",
+              "grupo": null,
+              "modalidad": "isometrico",
+              "series": 3,
+              "cantidad": "25–30",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Máxima rigidez",
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "dragon-flags-espaldera",
+                "series": 3,
+                "cantidad": "5–6",
+                "unidad": "reps"
+              },
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "15–20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "pancake-cargado-disco",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "6–8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "etiqueta_dia": "Viernes (Día C)",
+          "prioridad": 3,
+          "titulo": "Colocación, Pino a Fuerza, Soporte Anillas y Rebote Rápido",
+          "enfoque_sesion": "tecnica_especifica",
+          "descripcion": "Rebote rápido y ligero para llegar elástico al sábado, pino a fuerza, soporte RTO y compresión straddle.",
+          "calentamiento_ref": "colocacion_pino",
+          "ejercicios": [
+            {
+              "ejercicio_id": "drop-jumps-cajon-bajo",
+              "orden": "1",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Contacto <180 ms",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "lanzamientos-balon-medicinal-block",
+              "orden": "2",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Velocidad máxima",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "entradas-excentricos-pino-fuerza",
+              "orden": "3",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 4,
+              "cantidad": "3–4",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "Codos rectos",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "soporte-anillas-rto",
+              "orden": "4A",
+              "grupo": "4",
+              "modalidad": "isometrico",
+              "series": 4,
+              "cantidad": "15–20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": "Hombros abajo",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": null,
+                "intra_cluster": null,
+                "siguiente_orden": "4B",
+                "transicion": "90 s"
+              }
+            },
+            {
+              "ejercicio_id": "fondos-anillas-estrictos",
+              "orden": "4B",
+              "grupo": "4",
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": "Bloqueo RTO arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "2–3 min",
+                "intra_cluster": null,
+                "siguiente_orden": "4A",
+                "transicion": "2–3 min"
+              }
+            },
+            {
+              "ejercicio_id": "pike-push-ups-elevados-cajon",
+              "orden": "5",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "5–6",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "2",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": {
+                "ejercicio_id": "hspu-asistido",
+                "series": 3,
+                "cantidad": "5–6",
+                "unidad": "reps"
+              },
+              "descanso": {
+                "entre_series": "2–3 min",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "elevaciones-y-banco-inclinado",
+              "orden": "6",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "10–12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": null,
+              "intensidad": "Control total",
+              "notas_sesion": "Pausa 2 s arriba",
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "seated-straddle-lifts",
+              "orden": "7",
+              "grupo": null,
+              "modalidad": "normal",
+              "series": 3,
+              "cantidad": "10–12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Piernas rectas",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "60–90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            },
+            {
+              "ejercicio_id": "soleo-escalon-carga",
+              "orden": "8A",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "12",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": "Pausa abajo",
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8B",
+                "transicion": "Tras 8A"
+              }
+            },
+            {
+              "ejercicio_id": "tibial-pared-punteras",
+              "orden": "8B",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "15",
+              "unidad": "reps",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": "8C",
+                "transicion": "Tras 8B"
+              }
+            },
+            {
+              "ejercicio_id": "suspension-barra",
+              "orden": "8C",
+              "grupo": "8",
+              "modalidad": "combinado",
+              "series": 3,
+              "cantidad": "20",
+              "unidad": "segundos",
+              "unilateral": false,
+              "rir": "1",
+              "intensidad": null,
+              "notas_sesion": null,
+              "alternativa": null,
+              "descanso": {
+                "entre_series": "90 s",
+                "intra_cluster": null,
+                "siguiente_orden": null,
+                "transicion": null
+              }
+            }
+          ],
+          "flexibilidad_cargada": {
+            "duracion_min": "15–20",
+            "ejercicios": [
+              {
+                "ejercicio_id": "jefferson-curls",
+                "series": 3,
+                "cantidad": "6–8",
+                "unidad": "reps",
+                "unilateral": false,
+                "notas_sesion": null
+              },
+              {
+                "ejercicio_id": "apertura-hombros-espaldera",
+                "series": 3,
+                "cantidad": "30",
+                "unidad": "segundos",
+                "unilateral": false,
+                "notas_sesion": null
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
